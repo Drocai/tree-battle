@@ -1,0 +1,12 @@
+# never commit secrets or local state
+.env
+.env.*
+*.pem
+*.key
+supabase/.temp/
+.vercel/
+node_modules/
+.DS_Store
+# working copies that are not the source of truth
+polish/index.live.html
+*.diff
