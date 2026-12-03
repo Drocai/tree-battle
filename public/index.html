@@ -7213,12 +7213,19 @@ class RemoteGame {
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
   async setInvite(style, note, opening) { return this.rpc('tree_set_invite', { p_code: this.match.code, p_token: this.token, p_style: style, p_note: note, p_opening: opening || null }); }
   async refresh() {
-    if (this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.draftName != null || this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
     this._ref = true;
     try { const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token }); if (this.accept(m, true)) this.emit(); } catch (e) { console.warn('TB refresh failed', e); }
     this._ref = false;
   }
   async create(name) { this.bind(await this.rpc('tree_create_match', { p_name: name })); return this.match; }
+  // A dare that isn't on the server yet. The real match is made when they tap READY,
+  // so opening a dare and backing out leaves nothing behind (and no code to wait on).
+  draft(name) {
+    this.seat = 'A'; this.draftName = name;
+    this.match = newMatch('', name);
+    return this.match;
+  }
   async join(code, name) { this.bind(await this.rpc('tree_join_match', { p_code: code, p_name: name })); return this.match; }
   bind(d) { this.seat = d.seat; this.token = d.token; this.match = d.match; this.save(); this.subscribe(); }
   // sent: the dare really went out (saved on the server, then shared), so home may say it is waiting
@@ -7246,6 +7253,7 @@ class RemoteGame {
   }
   async readyUp(pieces) {
     if (!validPieces(pieces)) throw new Error('Hang every decoration first');
+    if (this.draftName != null) { this.bind(await this.rpc('tree_create_match', { p_name: this.draftName })); this.draftName = null; }
     this.pieces = fatPieces(pieces); this.save();
     this.accept(await this.rpc('tree_ready_up', { p_code: this.match.code, p_token: this.token, p_pieces: slimPieces(pieces) }));
     this.emit(); return this.match;
@@ -8313,10 +8321,10 @@ $('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dar
 async function makeDare(tree) {
   if (busy) return; busy = true;
   try {
-    const g = new RemoteGame(); attach(g); await g.create(myName());
+    const g = new RemoteGame(); attach(g); g.draft(myName());
     pieces = tree && tree.length ? JSON.parse(JSON.stringify(tree)) : ((typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces());
     selected = 'top'; vert = false;
-    goDecorate(); toast('Match created: ' + g.match.code, 2200);
+    goDecorate();
   }
   catch (e) { console.warn('TB action failed', e); toast('Could not create: ' + e.message, 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
@@ -8371,7 +8379,7 @@ function renderDecorate() {
   else { $('decStatus').textContent = done ? 'Looking festive! Tap READY when you like it.' : `Tap the tree to hang the ${PIECES[selected].name}. Tap a decoration to take it down. ${BOARD_CELLS - placed} ${BOARD_CELLS - placed === 1 ? 'spot' : 'spots'} left.`; $('decPill').textContent = 'Decorate!'; }
   b.classList.toggle('locked', locked());
   if (m && game.kind === 'online') {
-    $('decSub').textContent = 'Match code ' + m.code;
+    $('decSub').textContent = m.code ? 'Match code ' + m.code : 'Your dare, not sent yet';
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
     $('btnShare').hidden = !(waiting && m.a_ready);
     if (sender && !m.a_ready) $('decStatus').textContent += ' Then send your challenge.';
