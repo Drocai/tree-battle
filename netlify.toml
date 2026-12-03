@@ -21,6 +21,11 @@
   to = "/index.html"
   status = 200
 
+# The vendored database library has its version in its name, so it can be cached for a year.
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 [[headers]]
   for = "/og/*"
   [headers.values]

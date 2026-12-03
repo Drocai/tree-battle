@@ -1,6 +1,6 @@
 // Builds the itch.io upload: one index.html in a zip.
 // itch serves an upload from its own folder (/html/<id>/index.html), so links that start at the
-// site root would miss. Icons point at the live site instead, and the install manifest is left
+// site root would miss. Icons and the database library point at the live site instead, and the install manifest is left
 // out, because a game inside itch's frame can't be added to a home screen anyway.
 // Run: node tools/itch/build.mjs   ->  dist/tree-battle-itch.zip
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -16,6 +16,7 @@ const swaps = [
   ['<link rel="icon" href="/favicon.ico" sizes="any">', `<link rel="icon" href="${SITE}/favicon.ico" sizes="any">`],
   ['<link rel="apple-touch-icon" href="/apple-touch-icon.png">', `<link rel="apple-touch-icon" href="${SITE}/apple-touch-icon.png">`],
   ['<link rel="manifest" href="/manifest.webmanifest">\n', ''],
+  ["loadScript('/vendor/supabase-js-2.120.0.js')", `loadScript('${SITE}/vendor/supabase-js-2.120.0.js')`],
 ];
 for (const [from, to] of swaps) {
   if (!html.includes(from)) throw new Error(`itch build: expected to find ${from.trim()}`);
