@@ -2272,9 +2272,9 @@ const Paint = (() => {
     }
     // bulbs on top of everything
     for (const l of lights) {
-      ctx.fillStyle = l.dead ? '#2a2a2a' : BULB[l.c].replace('A', 1);
+      ctx.fillStyle = l.dead || o.unlit ? '#2a2a2a' : BULB[l.c].replace('A', 1);
       ctx.beginPath(); ctx.ellipse(l.x, l.y, 1.9 * s, 2.6 * s, 0, 0, TAU); ctx.fill();
-      if (!l.dead) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(l.x - .4 * s, l.y - .6 * s, .8 * s, 0, TAU); ctx.fill(); }
+      if (!l.dead && !o.unlit) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(l.x - .4 * s, l.y - .6 * s, .8 * s, 0, TAU); ctx.fill(); }
     }
     if (o.damage > 0) scars(ctx, tiers, o, r);
     if (o.face) face(ctx, tiers, o);
@@ -7752,6 +7752,7 @@ const Sound = (() => {
     },
     turn() { [784, 988, 1175].forEach((fq, i) => tone(fq, .25, 'sine', .1, i * .09)); },
     win() { [523, 659, 784, 1047, 1319].forEach((fq, i) => { tone(fq, .5, 'triangle', .14, i * .12); tone(fq * 2, .3, 'sine', .05, i * .12); }); },
+    chime() { [1568, 2093, 2637].forEach((fq, i) => tone(fq, .9, 'sine', .07, i * .06)); },
     ding() { for (let i = 0; i < 9; i++) tone(520 + i * 95, .05, 'square', .035, i * .042); [1568, 2093, 2637].forEach((fq, i) => { tone(fq, 1.1, 'sine', .13, .42 + i * .07); tone(fq * 2.01, .6, 'sine', .04, .42 + i * .07); }); noise(.5, .05, 9000, .42); },
     lose() { [392, 349, 311, 262].forEach((fq, i) => tone(fq, .45, 'triangle', .12, i * .16)); },
   };
@@ -7896,7 +7897,10 @@ const HeroScene = (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let look = { bg: 'night', pal: null, top: 'star', lights: 50 };
   let W = 0, H = 0, dpr = 1, s = 1, base = null, ctx = null, Lt = null, Rt = null, G = null, ok = true;
-  let skyL = null, treeL = null;
+  let skyL = null, treeL = null, offL = null;
+  // First visit only: your tree's lights come on bulb by bulb, left to right, then the star lands.
+  let reveal = (prefsGet().litUp || reduce) ? null : { t: 0 };
+  const REV = { wait: .35, sweep: 1.2, drop: .32, end: 2.5 };
   let raf = 0, last = 0, t = 0, nextShot = .9, step = 0, streak = 0, shots = [], shards = [], splats = [];
   const PATTERN = ['P', 'F', 'P', 'P', 'F', 'P', 'P', 'P', 'F'];
   const rnd = Paint.rng(77);
@@ -7904,6 +7908,11 @@ const HeroScene = (() => {
   function palCols() {
     const k = look.pal || profile().pal, cols = Array.isArray(k) ? k : (PALETTES[k] || PALETTES.classic).cols;
     return { orn: cols.map(c => PAL_HEX[c] || PAL_HEX.red), bulbs: cols.map(c => PAL_BULB[c] || 'gold') };
+  }
+  function paintTop(c, x, y, R) {
+    if (look.top === 'star') { Paint.star(c, x, y, R, true); return; }
+    if (look.top && look.top !== 'none' && typeof Cosmetics !== 'undefined')
+      try { Cosmetics._paint.topper(c, look.top, x, y, R); } catch (e) { console.warn('Home tree topper could not paint', look.top, e); }
   }
   function build() {
     const r = stage.getBoundingClientRect();
@@ -7917,16 +7926,23 @@ const HeroScene = (() => {
     const bg = Paint.SCENES[look.bg] ? look.bg : 'night', fy = Hd * Paint.SCENES[bg].floor, wide = W / H > 1.5, th = heroTreeH(Wd, Hd);
     const gap = Math.min(Wd * .27, Hd * .78), lx = Wd / 2 - gap, rx = Wd / 2 + gap;
     Paint.scene(k, Wd, Hd, bg, { s, seed: 5 });
-    const pc = palCols();
-    Lt = Paint.tree(b, { cx: lx, top: fy - th, base: fy + 4 * s, width: th * .78, s, look: 'frost', seed: 11, lights: look.lights, ornCols: pc.orn, bulbs: look.bulbs || pc.bulbs, star: look.top === 'star' });
-    if (look.top && look.top !== 'star' && look.top !== 'none' && typeof Cosmetics !== 'undefined')
-      try { Cosmetics._paint.topper(b, look.top, lx, fy - th - 2 * s, 13 * s); } catch (e) { console.warn('Home tree topper could not paint', look.top, e); }
-    Rt = Paint.tree(b, { cx: rx, top: fy - th * 1.05, base: fy + 4 * s, width: th * .82, s, look: 'warm', seed: 12, lights: 50, damage: .2 });
-    const sh = Math.min(Hd * (wide ? .27 : .25), th * .5), sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
-    Paint.snowman(b, sx, sb, sh, { face: 'left' });
+    const pc = palCols(), sh = Math.min(Hd * (wide ? .27 : .25), th * .5), sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
+    const mineOpts = { cx: lx, top: fy - th, base: fy + 4 * s, width: th * .78, s, look: 'frost', seed: 11, lights: look.lights, ornCols: pc.orn, bulbs: look.bulbs || pc.bulbs };
+    // Both trees and the snowman. `dark` paints your tree with its lights off and nothing on top, for the first-visit reveal.
+    const trees = (c, dark) => {
+      const T = Paint.tree(c, { ...mineOpts, star: !dark && look.top === 'star', unlit: dark });
+      if (!dark && look.top !== 'star') paintTop(c, lx, fy - th - 2 * s, 13 * s);
+      Rt = Paint.tree(c, { cx: rx, top: fy - th * 1.05, base: fy + 4 * s, width: th * .82, s, look: 'warm', seed: 12, lights: 50, damage: .2 });
+      Paint.snowman(c, sx, sb, sh, { face: 'left' });
+      return T;
+    };
+    Lt = trees(b, false);
+    offL = reveal ? paintMake(Wd, Hd) : null;
+    if (offL) trees(offL.getContext('2d'), true);
     G = { lx, rx, fy, th, hand: [sx - 44 * sh / 100, sb - 84 * sh / 100], from: [-30 * s, Hd * .78],
       band: wide ? [fy - th + Hd * .08, fy - th + Hd * .18] : [fy - th - Hd * .035, fy - th + Hd * .035] };
     const bc = base.getContext('2d'); bc.drawImage(skyL, 0, 0); bc.drawImage(treeL, 0, 0);
+    if (reveal) { reveal.lit = Lt.lights.slice().sort((a, b) => a.x - b.x); reveal.top = [lx, fy - th - 2 * s]; }
     tag.style.left = (lx / dpr) + 'px'; paintTag();
     splats = []; shots = []; shards = [];
   }
@@ -7962,16 +7978,47 @@ const HeroScene = (() => {
     c.fillStyle = 'rgba(150,180,230,.55)'; c.beginPath(); c.arc(p.x + p.r * .2, p.y + p.r * .2, p.r * .35, 0, 6.283); c.fill();
     c.restore();
   }
+  // The first-visit reveal: your tree dark, its bulbs switching on left to right, then the star drops and lands with a burst.
+  function drawReveal(dt) {
+    const R = reveal; if (!R.t) prefsSet({ litUp: true });
+    R.t += dt;
+    ctx.drawImage(skyL, 0, 0); ctx.drawImage(offL, 0, 0);
+    const lit = R.lit || [], k = Math.max(0, Math.min(1, (R.t - REV.wait) / REV.sweep)), n = Math.round(k * lit.length);
+    R.on = lit.slice(0, n);
+    if (n) {  // a lit bulb is the same spot of the finished tree showing through
+      ctx.save(); ctx.beginPath();
+      for (const l of R.on) { ctx.moveTo(l.x + 3.4 * s, l.y); ctx.arc(l.x, l.y, 3.4 * s, 0, 6.283); }
+      ctx.clip(); ctx.drawImage(treeL, 0, 0); ctx.restore();
+    }
+    const d = (R.t - REV.wait - REV.sweep) / REV.drop;
+    if (d <= 0 || !R.top) return;
+    const [x, y] = R.top, q = Math.min(1, d);
+    paintTop(ctx, x, y - (1 - q) * (1 - q) * 90 * s, 13 * s);
+    if (q >= 1 && !R.landed) {
+      R.landed = R.t;
+      for (let i = 0; i < 22; i++) { const a = rnd() * 6.283, v = (1.2 + rnd() * 3) * s * 60; shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90 * s, r: (1 + rnd() * 2.2) * s, life: .6 + rnd() * .5, age: 0, c: rnd() < .5 ? '#ffe08a' : '#fff6c8' }); }
+      // a soft ding, only once the page may play sound (never the first thing on a cold load)
+      if (navigator.userActivation && navigator.userActivation.hasBeenActive) Sound.chime();
+    }
+    if (R.landed) {
+      const f = Math.max(0, 1 - (R.t - R.landed) / .7); if (!f) return;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 46 * s);
+      g.addColorStop(0, `rgba(255,236,160,${.8 * f})`); g.addColorStop(1, 'rgba(255,220,120,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 46 * s, 0, 6.283); ctx.fill();
+    }
+  }
   function frame(dt) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bg = Paint.SCENES[look.bg] ? look.bg : 'night';
-    if (typeof Santa !== 'undefined' && Santa.inSky(t)) {
+    if (reveal && offL) drawReveal(dt);
+    else if (typeof Santa !== 'undefined' && Santa.inSky(t)) {
       ctx.drawImage(skyL, 0, 0);
       try { Santa.drawSky(ctx, cv.width, cv.height, t, { s, scene: bg, band: G.band }); } catch (e) { console.warn('Santa sleigh could not paint', e); }
       ctx.drawImage(treeL, 0, 0);
     } else ctx.drawImage(base, 0, 0);
     Paint.sceneAnim(ctx, cv.width, cv.height, bg, t, { s });
-    Paint.glow(ctx, paintMake, Lt.lights, t, { s, size: 1.2, alpha: .55 });
+    Paint.glow(ctx, paintMake, reveal ? reveal.on || [] : Lt.lights, t, { s, size: 1.2, alpha: .55 });
+    if (reveal && reveal.t >= REV.end) { reveal = null; offL = null; nextShot = .9; }
     Paint.glow(ctx, paintMake, Rt.lights, t, { s, size: 1.4 });
     for (const p of splats) { p.age += dt; drawSplat(ctx, p); }
     splats = splats.filter(p => p.age < 7);
@@ -7985,8 +8032,7 @@ const HeroScene = (() => {
       if (sh.t >= 1 && !sh.done) { sh.done = true; impact(sh); }
     }
     shots = shots.filter(x => !x.done);
-    ctx.fillStyle = '#fff';
-    for (const p of shards) { p.age += dt; p.vy += 520 * s * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = Math.max(0, 1 - p.age / p.life); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
+    for (const p of shards) { p.age += dt; p.vy += 520 * s * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.fillStyle = p.c || '#fff'; ctx.globalAlpha = Math.max(0, 1 - p.age / p.life); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
     ctx.globalAlpha = 1; shards = shards.filter(p => p.age < p.life);
   }
   const live = () => ok && !document.hidden && !$('lobby').hidden && !reduce;
@@ -7995,7 +8041,7 @@ const HeroScene = (() => {
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016);
     if (dt >= .03 || !last) {
       last = now; t += dt; nextShot -= dt;
-      if (nextShot <= 0) { fire(); nextShot = 1.15 + rnd() * .5; }
+      if (nextShot <= 0 && !reveal) { fire(); nextShot = 1.15 + rnd() * .5; }
       try { frame(dt); } catch (e) { ok = false; console.warn('Home stage stopped', e); return; }
     }
     raf = requestAnimationFrame(loop);
@@ -8036,6 +8082,11 @@ const HeroScene = (() => {
   }
   $('nameInput').addEventListener('input', paintTag);
   tag.addEventListener('click', () => { const i = $('nameInput'); i.focus(); i.select(); });
+  // Reduced motion gets a gentle fade-in on the first visit instead of the light show.
+  if (reduce && !prefsGet().litUp) {
+    prefsSet({ litUp: true }); cv.style.opacity = '0';
+    requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.transition = 'opacity .8s ease'; cv.style.opacity = '1'; }));
+  }
   return {
     setLook(o) { look = { ...look, ...(o || {}) }; rebuild(); },
     rebuild, wake,
