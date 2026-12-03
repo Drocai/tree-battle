@@ -419,6 +419,14 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .wBox .cell{border-color:rgba(255,220,200,.2)}
 .wTitle{font-family:'Luckiest Guy',var(--disp)!important;font-weight:400;letter-spacing:1px;color:#ffd0a0!important;text-shadow:0 3px 0 #3a0600,0 0 14px rgba(255,90,30,.6)!important}
 @media (min-width:700px){.stage{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);height:clamp(380px,58vh,560px)}.profile{margin-top:-30px}}
+/* Big screens: your tree fills the left side, everything you can do sits beside it, above the fold. */
+@media (min-width:1100px) and (min-height:560px){
+  body[data-screen="lobby"] .app{max-width:none;padding-left:calc(54vw + 28px);padding-right:28px}
+  body[data-screen="lobby"] #lobby{width:100%;max-width:500px;margin:0 auto}
+  body[data-screen="lobby"] .stage{position:fixed;left:0;top:0;width:54vw;height:100vh;margin:0;z-index:1;
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  body[data-screen="lobby"] .profile{margin-top:max(16px,env(safe-area-inset-top))}
+}
 @media (prefers-reduced-motion:reduce){.mode.top,.mode.advent.has,.unl .rays,.unl .art{animation:none!important}.pop{animation-duration:.01s}}
 /* ---------- share sheet (modules/share) ---------- */
 /* Tree Battle share sheet. All classes start with "sh". */
@@ -1691,7 +1699,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
 }
 </style>
 </head>
-<body>
+<body data-screen="lobby">
 <svg id="defs" aria-hidden="true"><defs id="artDefs"></defs></svg>
 <canvas id="snow"></canvas>
 
@@ -7815,6 +7823,7 @@ addEventListener('resize', () => sizeBoards());
 /* ---------- helpers ---------- */
 function setScreen(which) {
   for (const id of ['lobby', 'decorate', 'battle', 'world']) $(id).hidden = id !== which;
+  document.body.dataset.screen = which;
   if (which !== 'world' && typeof World !== 'undefined') World.leave();
   screen = which; sizeBoards();
   if (which !== 'battle' && clock && clock.iv) clockStop();
