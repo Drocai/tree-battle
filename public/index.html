@@ -7957,8 +7957,8 @@ const HeroScene = (() => {
     const bc = base.getContext('2d'); bc.drawImage(skyL, 0, 0); bc.drawImage(treeL, 0, 0);
     if (reveal) { reveal.lit = Lt.lights.slice().sort((a, b) => a.x - b.x); reveal.top = [lx, fy - th - 2 * s]; }
     tag.style.left = (lx / dpr) + 'px'; paintTag();
-    // SHARE hugs the right side of your tree, a little under halfway up, clear of the snowman.
-    shareBtn.style.left = ((lx + th * .34) / dpr) + 'px'; shareBtn.style.top = ((fy - th * .4) / dpr) + 'px';
+    // SHARE hugs the right side of your tree, above the snowman's hat so it never covers him.
+    shareBtn.style.left = ((lx + th * .27) / dpr) + 'px'; shareBtn.style.top = ((fy - th * .6) / dpr) + 'px';
     shareBtn.classList.toggle('wait', !!reveal);
     splats = []; shots = []; shards = [];
   }
@@ -13282,7 +13282,8 @@ var Studio = (() => {
     const il = glob('inviteLink'), sl = glob('siteLink');
     const url = res.code && typeof il === 'function' ? il(res.code) : (typeof sl === 'function' ? sl('/') : '');
     const text = res.code ? `I decorated my tree! Every decoration is hidden. Battle my tree and find them. Code ${res.code}`
-      : 'I decorated my tree in Tree Battle! Decorate yours and dare me.';
+      : pieces ? 'I decorated my tree in Tree Battle! Decorate yours and dare me.'
+      : "Here's my Christmas tree in Tree Battle! Decorate yours and dare me.";
     const heading = res.code ? 'SHARE YOUR TREE' : res.why ? 'SHARE THE PICTURE' : 'SHARE YOUR TREE';
     if (res.why === 'busy') toast(`Finish your battle with ${res.with || 'your friend'} to send a battle link. The picture is ready.`, 3200);
     else if (res.why === 'waiting') toast('Your last challenge is still waiting for a friend. The picture is ready.', 3200);
