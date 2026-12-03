@@ -10,15 +10,17 @@
 // Response: {ok, ticket, opponent:{handle,loadout,level,rating}|null, myRating, rival?}
 // Player ids never leave the server: rivals are keyed by id inside the caller's own (private) row.
 import { svc, pidOf, CORS, J, sanitizeBot, randCode, fail, clientIp, rateOk, casUpdate, withRetry, CONFLICT, cleanName } from "./_shared.ts";
+import { paintOf } from "./_paint.ts";
 import { rivalView } from "./_rival.ts";
 
 const TICKET_ALPHA='abcdefghijklmnopqrstuvwxyz234567';
 const num=(v:any,d=0)=>{ const n=Number(v); return Number.isFinite(n)?n:d; };
-const FOE_COLS='id,handle,loadout,defense,level,rating,owned';
+const FOE_COLS='id,handle,loadout,defense,level,rating,owned,skin,aura';
 
 function toOpponent(row:any){
   // rebuild the defender's rig from what they own (a tampered defense can't field parts they lack)
   const bot=sanitizeBot(row.defense||row.loadout||{}, row);
+  bot.paint=paintOf(row);                      // v0.25: rivals show their own paint, finish and aura
   return {handle:cleanName(row.handle,14)||'A RIG', loadout:bot, level:bot.lvl, rating:Math.round(num(row.rating,1000))};
 }
 

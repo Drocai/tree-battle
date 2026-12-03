@@ -11,7 +11,8 @@
 //
 // POST {playerId, action:'host', bot?}        -> {ok, code, seat, row}
 // POST {playerId, action:'join', code, bot?}  -> {ok, code, seat, row}   (row = the live rng_matches row)
-import { svc, pidOf, CORS, J, statsOf, sanitizeBot, randCode, fail, clientIp, rateOk } from "./_shared.ts";
+import { svc, pidOf, CORS, J, statsOf, sanitizeBot, randCode, fail, clientIp, rateOk, cleanName } from "./_shared.ts";
+import { paintOf } from "./_paint.ts";
 
 const HP_MULT=2.0;                                   // same pool scaling as the client and rng-move
 const SEAT_ALPHA='abcdefghijklmnopqrstuvwxyz234567';  // 32 symbols -> unbiased
@@ -24,11 +25,12 @@ Deno.serve(async (req)=>{
     const uid=pidOf(body); if(!uid)return J({error:'bad player id'},401);
     const sb=svc();
     if(!(await rateOk(sb,'match:'+uid,40,3600)) || !(await rateOk(sb,'match:'+clientIp(req),120,3600))) return J({error:'slow down'},429);
-    const {data:p,error:perr}=await sb.from('rng_players').select('id,handle,level,rating,owned,loadout').eq('id',uid).maybeSingle();
+    const {data:p,error:perr}=await sb.from('rng_players').select('id,handle,level,rating,owned,loadout,skin,aura').eq('id',uid).maybeSingle();
     if(perr) return fail(perr);
     if(!p) return J({error:'no profile'},404);
     // client may send the rig it is showing; anything it doesn't own is dropped
-    const bot=sanitizeBot((body.bot&&typeof body.bot==='object')?body.bot:p.loadout, p);
+    const bot:any=sanitizeBot((body.bot&&typeof body.bot==='object')?body.bot:p.loadout, p);
+    bot.paint=paintOf(p);                              // v0.25: the other player sees your real paint
     const maxhp=Math.round(statsOf(bot).maxhp*HP_MULT);
 
     if(body.action==='host'){
@@ -62,8 +64,14 @@ Deno.serve(async (req)=>{
       const {data:claimed}=await sb.from('rng_match_seats').update({guest_pid:uid,guest_seat:guestSeat})
         .eq('code',code).is('guest_pid',null).select('code').maybeSingle();
       if(!claimed) return J({error:'Room not found or already full.'},404);
+      // v0.25 coin toss: the host used to open every room. A fair, server-side flip now picks who goes first.
+      const {data:hr}=await sb.from('rng_matches').select('host_bot').eq('code',code).maybeSingle();
+      const flip=new Uint8Array(1); crypto.getRandomValues(flip);
+      const first=(flip[0]&1)?'guest':'host';
+      const hostName=cleanName(hr&&hr.host_bot&&hr.host_bot.name,14)||'HOST', guestName=cleanName(bot.name,14)||'CHALLENGER';
       const {data:row,error:ue}=await sb.from('rng_matches').update({
-          guest_id:guestSeat, guest_bot:bot, guest_hp:maxhp, guest_max:maxhp, status:'live', updated_at:new Date().toISOString() })
+          guest_id:guestSeat, guest_bot:bot, guest_hp:maxhp, guest_max:maxhp, status:'live',
+          active:first, last_log:'// coin toss: '+(first==='host'?hostName:guestName)+' opens.', updated_at:new Date().toISOString() })
         .eq('code',code).eq('status','waiting').is('guest_id',null).select('*').maybeSingle();
       if(ue||!row){ await sb.from('rng_match_seats').update({guest_pid:null,guest_seat:null}).eq('code',code).eq('guest_pid',uid);
         return ue?fail(ue):J({error:'Room not found or already full.'},404); }

@@ -15,16 +15,22 @@
 //  * redeem_ref: referee and inviter writes are compare-and-set, so parallel redeems can't pay twice,
 //    the inviter cap can't be raced past, and redeems are rate-limited per IP (sockpuppet farming).
 //  * buy_skin: compare-and-set on the balance (parallel buys / races with other spend fns).
+//  * v0.25: save checks custom colours and the finish against what the player has unlocked; buy_skin is free;
+//    buy_finish (carbon/hazard, 3 cores) is compare-and-set like every other spend.
 //  * Crew names are restricted to the handle charset (the crew ladder renders them with innerHTML).
 //  * crew_join and new-account creation are rate-limited; generic 500s.
-import { svc, pidOf, CORS, J, pubProfile, own, PARTS, SLOTS, TRAINS, MAX_PART_LVL, casUpdate, withRetry, CONFLICT, fail, randCode, cleanName, clientIp, rateOk } from "./_shared.ts";
+import { svc, pidOf, CORS, J, pubProfile as pubBase, own, PARTS, SLOTS, TRAINS, MAX_PART_LVL, casUpdate, withRetry, CONFLICT, fail, randCode, cleanName, clientIp, rateOk } from "./_shared.ts";
+import { allowedColors, finishOk, FINISHES, FINISH_IDS, FINISH_SKIN_BASE } from "./_paint.ts";
+// the Paint Bay needs the deepest expedition cleared (Molten finish), so the profile carries exp_best too
+function pubProfile(p:any){ const o=pubBase(p); o.exp_best=(p&&p.exp_best)|0; return o; }
 
 async function sha256(s:string){
   const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function code(){ const s=randCode(8); return 'RNG-'+s.slice(0,4)+'-'+s.slice(4); }   // same RNG-XXXX-XXXX format
-const SKIN_PRICES:Record<number,number>={3:5,4:8,5:8,6:10,7:10,8:12,9:15};   // same table as rng-cosmetic and the Forge
+// v0.25 paint pass: stock schemes are free (they used to cost 5-15 cores and nobody bought them),
+// rare finishes come from milestones; Carbon and Hazard can also be bought for 3 cores.
 function crewCode(){ return randCode(5); }
 function refCode(){ return randCode(6); }
 const REFEREE_CORES=2, INVITER_CORES=3, INVITER_CAP=50;
@@ -117,27 +123,50 @@ Deno.serve(async (req)=>{
       clean.train=TRAINS.includes(L.train)?L.train:'agg';
       clean.name=handle||cleanName(p.loadout?.name,14)||'';
       if(['preset','custom'].includes(L.skinMode))clean.skinMode=L.skinMode;
-      if(Array.isArray(L.skinCustom)&&L.skinCustom.length===2&&L.skinCustom.every((c:any)=>typeof c==='string'&&/^#[0-9a-f]{3,8}$/i.test(c)))clean.skinCustom=L.skinCustom;
+      // custom paint: only colours this player has unlocked (base, stock schemes, House at 3 parts, earned by wins)
+      const okc=allowedColors(p);
+      if(Array.isArray(L.skinCustom)&&L.skinCustom.length===2&&L.skinCustom.every((c:any)=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)&&okc.has(c.toLowerCase())))
+        clean.skinCustom=L.skinCustom.map((c:string)=>c.toLowerCase());
+      else if(clean.skinMode==='custom') clean.skinMode='preset';
+      if(typeof L.finish==='string'&&finishOk(p,L.finish)) clean.finish=L.finish;
       upd.loadout=clean;
-      if(Number.isInteger(body.skin)){ const owned=Array.isArray(p.skins)?p.skins:[0,1,2]; if(owned.includes(body.skin)) upd.skin=body.skin; }
+      if(Number.isInteger(body.skin)&&body.skin>=0&&body.skin<=9){
+        upd.skin=body.skin;
+        const owned=Array.isArray(p.skins)?p.skins:[0,1,2]; if(!owned.includes(body.skin)) upd.skins=[...owned,body.skin];
+      }
       // only cosmetic/loadout columns are written, so a plain update can't clobber a balance
       const {data,error}=await sb.from('rng_players').update(upd).eq('id',uid).select('*').single();
       if(error) return fail(error);
       p=data;
     }
 
-    if(action==='buy_skin'){
-      const idx=body.idx|0; const price=own(SKIN_PRICES as any,String(idx)) as number|undefined;
-      if(!price)return J({error:'bad skin'},400);
+    if(action==='buy_skin'){            // stock schemes are free now: equip, nothing is charged
+      const idx=body.idx|0; if(idx<0||idx>9)return J({error:'bad skin'},400);
       let out:any=null;
       const r=await withRetry(async()=>{
         const {data:cur}=await sb.from('rng_players').select('*').eq('id',uid).maybeSingle();
         if(!cur)return J({error:'no profile'},404);
         const owned=Array.isArray(cur.skins)?[...cur.skins]:[0,1,2];
-        if(owned.includes(idx))return J({error:'already owned'},409);
-        if((cur.cores||0)<price)return J({error:'not enough cores'},402);
-        owned.push(idx);
-        const w=await casUpdate(sb,uid,cur.updated_at,{cores:cur.cores-price,skins:owned,skin:idx},'*');
+        if(!owned.includes(idx))owned.push(idx);
+        const w=await casUpdate(sb,uid,cur.updated_at,{skins:owned,skin:idx},'*');
+        if(!w)return CONFLICT; out=w; return J({ok:true});
+      });
+      if(!out) return r;
+      p=out;
+    }
+
+    if(action==='buy_finish'){          // Carbon / Hazard: 3 cores, or free once the milestone is reached
+      const fi=FINISH_IDS.indexOf(String(body.finish||'')); const d=fi>=0?FINISHES[fi]:null;
+      if(!d||!d.cores)return J({error:'not for sale'},400);
+      let out:any=null;
+      const r=await withRetry(async()=>{
+        const {data:cur}=await sb.from('rng_players').select('*').eq('id',uid).maybeSingle();
+        if(!cur)return J({error:'no profile'},404);
+        if(finishOk(cur,d.id))return J({error:'already unlocked'},409);
+        if((cur.cores||0)<d.cores)return J({error:'not enough cores'},402);
+        const owned=Array.isArray(cur.skins)?[...cur.skins]:[0,1,2]; owned.push(FINISH_SKIN_BASE+fi);
+        const lo=(cur.loadout&&typeof cur.loadout==='object')?{...cur.loadout,finish:d.id}:{finish:d.id};
+        const w=await casUpdate(sb,uid,cur.updated_at,{cores:cur.cores-d.cores,skins:owned,loadout:lo},'*');
         if(!w)return CONFLICT; out=w; return J({ok:true});
       });
       if(!out) return r;
