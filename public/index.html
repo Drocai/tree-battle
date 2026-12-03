@@ -9380,7 +9380,9 @@ var Profile = (() => {
   // Before another player takes over this device, every change of the current one must be saved,
   // or the switch stops here with the progress still on the phone.
   // Returns true once everything on the phone is saved for the current player.
-  async function drain() {
+  // recover: make a new player if the server lost this one (only before a switch starts,
+  // never while the new player is being put in place).
+  async function drain(recover) {
     const had = me;
     switching = true;
     try {
@@ -9393,6 +9395,7 @@ var Profile = (() => {
       while (inflight) await inflight;
     } finally { switching = false; }
     if (had && !me) {
+      if (!recover) return false;
       // The server no longer knows this player. Make a new one that keeps this phone's progress,
       // and let the switch wait until that is saved.
       load().catch(e => console.warn('Profile: could not make a new player', e));
@@ -9401,7 +9404,7 @@ var Profile = (() => {
     return !me || hash(snapshot()) === me.hash;
   }
   async function settle() {
-    if (!(await drain())) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
+    if (!(await drain(true))) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
   }
   async function takeOver(r) {
     const old = me, other = !!(old && old.id !== r.id);
