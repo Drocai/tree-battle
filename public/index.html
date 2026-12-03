@@ -9253,18 +9253,27 @@ function seatLink() {
   const pcs = Array.isArray(s.pieces) && s.pieces.length ? '.' + b64u(JSON.stringify(s.pieces.map(p => [p.type, p.r, p.c, p.vert ? 1 : 0, p.hue || 0]))) : '';
   return CFG.SHARE_URL.replace(/\/$/, '') + '/#seat=' + [s.code, s.seat, s.token, s.sent ? 1 : 0].join('.') + pcs;
 }
-// Reads #seat=... once at start. Returns true when it saved a match to open.
+// Reads #seat=... once at start and tidies the address. Returns the seat to try, or null.
+// A link with a broken decorations part is refused whole, so it can never swap a saved tree for an empty one.
 function takeSeatLink() {
-  const m = SEAT_RE.exec(location.hash || ''); if (!m) return false;
+  const m = SEAT_RE.exec(location.hash || ''); if (!m) return null;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { console.warn('TB could not tidy the seat address', e); }
   let pcs = null;
   if (m[5]) {
     try { pcs = JSON.parse(unb64u(m[5])).map(a => ({ type: a[0], r: a[1], c: a[2], vert: !!a[3], hue: +a[4] || 0 })); }
-    catch (e) { console.warn('TB seat link decorations unreadable', e); pcs = null; }
-    if (pcs && !validPieces(pcs)) { console.warn('TB seat link decorations failed the board check'); pcs = null; }
+    catch (e) { console.warn('TB seat link decorations unreadable, link ignored', e); return null; }
+    if (!validPieces(pcs)) { console.warn('TB seat link decorations failed the board check, link ignored'); return null; }
   }
-  store.set(LS_ONLINE, { code: m[1], seat: m[2], token: m[3], pieces: pcs, sent: m[4] === '1' });
-  return true;
+  return { code: m[1], seat: m[2], token: m[3], pieces: pcs, sent: m[4] === '1' };
+}
+// The server checks the seat before it replaces anything saved here, so a bad link can't cost a good match.
+async function openSeatLink(cand) {
+  let m = null;
+  try { m = await new RemoteGame().rpc('tree_get_match', { p_code: cand.code, p_token: cand.token }); }
+  catch (e) { console.warn('TB seat link refused', e); }
+  if (!m) { toast("That match link didn't open. Your saved games are as they were.", 2600); return; }
+  store.set(LS_ONLINE, cand);
+  resumeGame(true);
 }
 function wireKeep(box) {
   const a = box.querySelector('.keepGo');
@@ -9413,9 +9422,9 @@ goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revea
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
 addEventListener('resize', () => { clearTimeout(paintModeArt.t); paintModeArt.t = setTimeout(() => { for (const cv of document.querySelectorAll('canvas[data-art]')) cv.dataset.done = ''; paintModeArt(); worldBanner(); }, 250); });
 
-const seatLinked = ONLINE && takeSeatLink();
+const seatLinked = ONLINE ? takeSeatLink() : null;
 goLobby();
-if (seatLinked) resumeGame(true);
+if (seatLinked) openSeatLink(seatLinked);
 else (() => {
   let j = null;
   try { j = new URLSearchParams(location.search).get('join') || ((/^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname) || [])[1]); } catch (e) { console.warn('TB join link unreadable', e); }
