@@ -2937,7 +2937,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
   /* ------------------------------------------------------------------ */
   /* Sheet                                                               */
   /* ------------------------------------------------------------------ */
-  const HEADINGS = { invite: 'SEND YOUR CHALLENGE', battle: 'SHARE THE BATTLE', tree: 'SHARE MY TREE', brag: 'SHARE YOUR TREE' };
+  const HEADINGS = { nudge: 'TEXT YOUR NUDGE', invite: 'SEND YOUR CHALLENGE', battle: 'SHARE THE BATTLE', tree: 'SHARE MY TREE', brag: 'SHARE YOUR TREE' };
   let wrap = null, sheet = null, cur = null, lastFocus = null, objUrl = '', closeTimer = 0, bodyOverflow = '';
 
   function emit(ch) {
@@ -7377,7 +7377,10 @@ class RemoteGame {
     const s = store.get(LS_ONLINE); if (!s || !s.code) return null;
     const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null });
     let data = null;
-    try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) { console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) store.del(LS_ONLINE); return null; }
+    try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) {
+      // Only a match that is gone (or a seat that isn't ours) means "nothing to resume". A dropped connection
+      // is thrown on, so the caller can say so instead of treating the saved match as lost.
+      console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) { store.del(LS_ONLINE); return null; } throw e; }
     if (!data) { store.del(LS_ONLINE); return null; }
     g.match = data; g.inviteSent = inviteWent(s, data); g.subscribe(); return g;
   }
@@ -8551,19 +8554,21 @@ async function clockTick() {
   busy = false;
 }
 // online: open the friend match first (a seat link just brought it here).
-async function resumeGame(online) {
+// quiet: say nothing when there is no match to open, and answer false so the caller can do something else.
+async function resumeGame(online, quiet) {
   try {
     let g = online ? null : LocalGame.load();
     if (g && window.Saga) Saga.adopt(g);
     if (!g && ONLINE) g = await RemoteGame.resume();
-    if (!g) { toast('Nothing to resume'); goLobby(); return; }
+    if (!g) { if (quiet) return false; toast('Nothing to resume'); goLobby(); return false; }
     attach(g); pieces = g.pieces || [];
     if (typeof MM !== 'undefined' && MM.isRandom(g)) MM.adopt(g.match);
     const m = g.match, mine = g.seat === 'A' ? m.a_ready : m.b_ready;
     seen.A = shotsOf(m, 'A').length; seen.B = shotsOf(m, 'B').length;
     if (m.a_ready && m.b_ready && mine) goBattle(); else goDecorate();
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
-  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); }
+    return true;
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return true; }
 }
 $('btnResume').onclick = () => resumeGame(false);
 // One way into a friend dare: the home card, the /c link and the victory screen.
@@ -9157,7 +9162,17 @@ $('ivCopy').onclick = async () => {
 /* friend */
 let ivInfo = null;
 const ivSleep = ms => new Promise(r => setTimeout(r, ms));
-async function openInvite(code) { return Iv2.open(code, { online: ONLINE, setInfo: v => { ivInfo = v; }, montage: ivMontage }); }
+// The invite link sits in the text thread, so it is the natural way back into a friend match.
+// When this phone already holds a seat in that match, open the match, not the invite ("two players" would be wrong).
+const sameCode = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === String(b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function openInvite(code) {
+  const saved = ONLINE ? store.get(LS_ONLINE) : null;
+  if (saved && saved.token && sameCode(saved.code, code)) {
+    try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the invite address', e); }
+    if (await resumeGame(true, true)) return;   // gone from the server: show the invite as usual
+  }
+  return Iv2.open(code, { online: ONLINE, setInfo: v => { ivInfo = v; }, montage: ivMontage });
+}
 
 async function ivMontage(from) {
   Sound.unlock();
@@ -9244,17 +9259,41 @@ $('btnNudge').onclick = async () => {
   if (!game || game.kind !== 'online' || busy) return; busy = true;
   try { await game.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
   busy = false;
+  nudgeText();
 };
+// The in-game nudge only reaches a friend whose game is open. Like a text that says "your move!",
+// hand the player a ready message too, with the match link (it reopens the match on their friend's phone).
+function nudgeText() {
+  if (!game || game.kind !== 'online' || !game.match || !game.match.code) return;
+  if (typeof MM !== 'undefined' && MM.isRandom(game)) return;   // a random opponent can't be texted, and the link would not let anyone else in
+  const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
+  ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! \ud83c\udf84`, url: inviteLink(game.match.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
+}
 const _onMatch0 = onMatch;
 onMatch = m => { _onMatch0(m); if (game) { checkNudges(m); rematchState(m); if (typeof MM !== 'undefined') MM.onMatch(m); } };
 
 /* ---------- result as text: travels well in group chats ---------- */
+// The tree you threw at as an 8x8 emoji grid, one row per line, like a Wordle share:
+// star topper hit, any other hit, a miss, and branches nobody threw at.
+function resultGrid(shots) {
+  const at = new Map(shots.map(x => [x.k, x]));
+  const lines = [];
+  for (let r = 0; r < SIZE; r++) {
+    let line = '';
+    for (let c = 0; c < SIZE; c++) {
+      const x = at.get(key(r, c));
+      line += !x ? '\ud83d\udfe9' : !x.hit ? '\u2744\ufe0f' : x.t === 'top' ? '\u2b50' : '\ud83d\udca5';
+    }
+    lines.push(line);
+  }
+  return lines.join('\n');
+}
 function resultText() {
   const m = lastResult; if (!m) return '';
   const me = game ? game.seat : 'A', op = oppOf(me), win = m.over.winner === me, s = me.toLowerCase();
   const myN = (me === 'A' ? m.a_name : m.b_name) || 'I', opN = (op === 'A' ? m.a_name : m.b_name) || 'Frasty';
   const shots = shotsOf(m, me), acc = shots.length ? Math.round(m[s + '_hits'] / shots.length * 100) : 0;
-  const row = shots.slice(0, 40).map(x => !x.hit ? '\u2744\ufe0f' : x.t === 'top' ? '\u2b50' : '\ud83d\udca5').join('') + (shots.length > 40 ? '\u2026' : '');
+  const row = resultGrid(shots);
   let t = `\ud83c\udf84 Tree Battle: ${win ? `${myN} crushed ${opN}'s tree!` : `${opN} crushed ${myN}'s tree!`}\n${row}\n${shots.length} ${shots.length === 1 ? 'throw' : 'throws'} \u00b7 ${acc}% accuracy\nCan you beat my tree? \ud83c\udf84`;
   const link = shareLink('battle'); if (link) t += `\n${link}`;
   return t;
