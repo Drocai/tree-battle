@@ -3,7 +3,7 @@
    NETWORK-FIRST (always latest when online; cached copy only as an offline
    fallback). Other same-origin assets are stale-while-revalidate. Cross-origin
    (Supabase API, CDN) always hits the network so live data is never cached. */
-const CACHE='rngers-v6';
+const CACHE='rngers-v7';
 const SHELL=['./','./index.html','./manifest.webmanifest'];
 
 self.addEventListener('install',e=>{
