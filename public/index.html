@@ -7905,7 +7905,7 @@ const HeroScene = (() => {
     if (look.top && look.top !== 'star' && look.top !== 'none' && typeof Cosmetics !== 'undefined')
       try { Cosmetics._paint.topper(b, look.top, lx, fy - th - 2 * s, 13 * s); } catch (e) { console.warn('Home tree topper could not paint', look.top, e); }
     Rt = Paint.tree(b, { cx: rx, top: fy - th * 1.05, base: fy + 4 * s, width: th * .82, s, look: 'warm', seed: 12, lights: 50, damage: .2 });
-    const sh = Hd * (wide ? .27 : .25), sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
+    const sh = Math.min(Hd * (wide ? .27 : .25), th * .5), sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
     Paint.snowman(b, sx, sb, sh, { face: 'left' });
     G = { lx, rx, fy, th, hand: [sx - 44 * sh / 100, sb - 84 * sh / 100], from: [-30 * s, Hd * .78],
       band: wide ? [fy - th + Hd * .08, fy - th + Hd * .18] : [fy - th - Hd * .035, fy - th + Hd * .035] };
@@ -13441,7 +13441,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     const s = Math.max(.85, Math.min(1.5, Math.min(W, H * 1.1) / 390));
     const TH = dep('heroTreeH');
     const fy = H * floor, wide = W / H > 1.5, th = TH ? TH(W, H) : H * (wide ? .64 : .5), gap = Math.min(W * .27, H * .78);
-    const lx = W / 2 - gap, sh = H * (wide ? .27 : .25), sx = W / 2 + gap * .18, sb = fy + 10 * s;
+    const lx = W / 2 - gap, sh = Math.min(H * (wide ? .27 : .25), th * .5), sx = W / 2 + gap * .18, sb = fy + 10 * s;
     return { W, H, dpr, s, fy, th, lx, rect: r, bg, top: fy - th, width: th * .78, hand: [sx - .44 * sh, sb - .84 * sh], lights: (H0 && H0.look && H0.look.lights) || 50 };
   }
   // Where the home tree's ornaments are: the same painter call as the home stage, on a spare canvas.
