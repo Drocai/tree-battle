@@ -76,7 +76,7 @@ export function rollDamage(atkStat:number,defStat:number,mv:any,train:string){
   const crit=Math.random()<cc;
   let base=(atkStat*mv.mult)-(defStat*(mv.pierce?0.15:0.5));
   base=Math.max(2,base)*(0.85+Math.random()*0.3);
-  if(crit)base*=1.8; if(train==='agg')base*=1.3;
+  if(crit)base*=1.8;   // Aggression's +30% is already in statsOf (atk x1.3); it was applied twice
   return{d:Math.round(base),crit,miss:false};
 }
 export function rankFor(wins:number){return RANKS[Math.min(RANKS.length-1,Math.floor(wins/3))];}

@@ -14,6 +14,7 @@
 //    rng_matches.host_id/guest_id only hold opaque per-match seat tags; legacy rows still work.
 //  * Generic 500s (no internal error text).
 import { svc, pidOf, CORS, J, statsOf, MOVES, rollDamage, houseAbility, CHARGE_GAIN, CHARGE_MAX, own, sanitizeBot, cleanName, fail } from "./_shared.ts";
+import { cleanPaint } from "./_paint.ts";
 // FAIR FIGHT (server parity with client v0.18): HP pools are seeded x2 by the client, so scale
 // server maxhp to match, then clamp every hit to a soft cap (no 1-shots) + floor (no stalemates).
 const HP_MULT=2.0, DMG_CAP=0.40, OD_CAP=0.55, DMG_FLOOR=0.15, OD_FLOOR=0.26;
@@ -48,7 +49,9 @@ Deno.serve(async (req) => {
     if(perr) return fail(perr);
     const hp = (pl||[]).find((x:any)=>x.id===hostPid), gp = (pl||[]).find((x:any)=>x.id===guestPid);
     if(!hp||!gp) return J({error:"match not live"},409);
-    const hostBot = sanitizeBot(m.host_bot, hp), guestBot = sanitizeBot(m.guest_bot, gp);
+    const hostBot:any = sanitizeBot(m.host_bot, hp), guestBot:any = sanitizeBot(m.guest_bot, gp);
+    // keep the paint rng-match stamped on each rig (sanitizeBot only rebuilds parts)
+    hostBot.paint=cleanPaint(m.host_bot&&m.host_bot.paint); guestBot.paint=cleanPaint(m.guest_bot&&m.guest_bot.paint);
     const hostS = statsOf(hostBot); hostS.maxhp=Math.round(hostS.maxhp*HP_MULT);
     const guestS = statsOf(guestBot); guestS.maxhp=Math.round(guestS.maxhp*HP_MULT);
 

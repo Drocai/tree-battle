@@ -1,5 +1,6 @@
 import { svc, pidOf, CORS, J, own, casUpdate, withRetry, CONFLICT, fail } from "./_shared.ts";
-const PRICES:Record<string,Record<number,number>>={skin:{3:5,4:8,5:8,6:10,7:10,8:12,9:15},aura:{1:6,2:6,3:10,4:12,5:15,6:14,7:18},title:{1:3,2:3,3:5,4:5,5:8,6:8,7:12,8:10,9:15}};
+// v0.25: stock paint schemes are free (skin: no prices); a skin 'buy' or equip just adds and equips it.
+const PRICES:Record<string,Record<number,number>>={skin:{},aura:{1:6,2:6,3:10,4:12,5:15,6:14,7:18},title:{1:3,2:3,3:5,4:5,5:8,6:8,7:12,8:10,9:15}};
 const MAXIDX:Record<string,number>={skin:9,aura:7,title:9};
 const OWNCOL:Record<string,string>={skin:'skins',aura:'auras',title:'titles'};
 const EQCOL:Record<string,string>={skin:'skin',aura:'aura',title:'title'};
@@ -18,6 +19,13 @@ Deno.serve(async (req)=>{
       if(!p)return J({error:'no profile'},404);
       const raw=(p as any)[oc];
       const owned:number[]=Array.isArray(raw)?[...raw]:(type==='skin'?[0,1,2]:[0]);
+      if(type==='skin'){                      // free: add if missing, equip
+        if(!owned.includes(idx))owned.push(idx);
+        const upd:any={skins:owned,skin:idx};
+        const np=await casUpdate(sb,uid,p.updated_at,upd,'cores,'+oc+','+ec);
+        if(!np)return CONFLICT;
+        return J({ok:true,profile:np});
+      }
       if(body.action==='buy'){
         const price=PRICES[type][idx];
         if(!price)return J({error:'not for sale'},400);
