@@ -44,7 +44,8 @@ export async function buildMeta(url) {
     const code = `${im[1]}-${im[2]}`.toUpperCase();
     const info = await peekInvite(code);
     if (!info) return { title: 'You\u2019re invited to a Tree Battle', desc: `A friendly Christmas challenge: decorate your tree, then find their hidden ornaments. ${DESC_PLAY}`, img: 'card' };
-    const st = INVITE[info.style] || INVITE.card;
+    // 'card:fire' and the other card backgrounds use the card preview.
+    const st = INVITE[String(info.style || '').split(':')[0]] || INVITE.card;
     const from = cleanName(info && info.from);
     if (info && info.open === false) {
       return { title: `${from}'s Tree Battle challenge`, desc: 'This challenge already started. Start your own free game and challenge someone back.', img: st.img };
