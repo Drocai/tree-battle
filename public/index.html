@@ -390,7 +390,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .mode.timed:not(.top){-webkit-mask:radial-gradient(circle 10px at 0 58%,transparent 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 58%,transparent 96%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 10px at 0 58%,transparent 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 58%,transparent 96%,#000) right/51% 100% no-repeat;background:linear-gradient(180deg,#5a2410,#2a0f06)}
 .mode.timed:not(.top) .mArt::after{background:linear-gradient(180deg,transparent,#2a0f06)}
 .mode.friend:not(.top){background:linear-gradient(180deg,#123a5a,#08203a)}
-.mode.world,.mode.advent,.mode.top{grid-column:1/-1}
+.mode.world,.mode.advent,.mode.top,.mode.friend.locked{grid-column:1/-1}
 .mode.top{order:-1;flex-direction:row;align-items:stretch;text-align:left;padding:0;min-height:112px;border-radius:22px;
   background:linear-gradient(180deg,#ff8a3a,#e0321e 55%,#8e0e12);box-shadow:inset 0 0 0 3px #ffe08a,inset 0 3px 0 4px rgba(255,255,255,.25),0 6px 0 #4a0510,0 0 0 0 rgba(255,150,60,.6);animation:ctaGlow 2.4s ease-in-out infinite}
 .mode.top .mArt{width:42%;max-width:190px;height:auto;flex:none}
@@ -2228,13 +2228,13 @@ const HeroScene = (() => {
     cv.width = Wd; cv.height = Hd; ctx = cv.getContext('2d');
     s = dpr * Math.max(.85, Math.min(1.5, Math.min(W, H * 1.1) / 390));
     base = paintMake(Wd, Hd); const b = base.getContext('2d');
-    const bg = Paint.SCENES[look.bg] ? look.bg : 'night', fy = Hd * Paint.SCENES[bg].floor, th = Hd * .56;
+    const bg = Paint.SCENES[look.bg] ? look.bg : 'night', fy = Hd * Paint.SCENES[bg].floor, wide = W / H > 1.5, th = Hd * (wide ? .64 : .5);
     const gap = Math.min(Wd * .27, Hd * .78), lx = Wd / 2 - gap, rx = Wd / 2 + gap;
     Paint.scene(b, Wd, Hd, bg, { s, seed: 5 });
     const pc = palCols();
     Lt = Paint.tree(b, { cx: lx, top: fy - th, base: fy + 4 * s, width: th * .78, s, look: 'frost', seed: 11, lights: look.lights, ornCols: pc.orn, bulbs: pc.bulbs, star: look.top !== 'none' });
     Rt = Paint.tree(b, { cx: rx, top: fy - th * 1.05, base: fy + 4 * s, width: th * .82, s, look: 'warm', seed: 12, lights: 50, damage: .2 });
-    const sh = Hd * .25, sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
+    const sh = Hd * (wide ? .27 : .25), sx = Wd / 2 + gap * .18, sb = fy + 10 * s;
     Paint.snowman(b, sx, sb, sh, { face: 'left' });
     G = { lx, rx, fy, th, hand: [sx - 44 * sh / 100, sb - 84 * sh / 100], from: [-30 * s, Hd * .78] };
     tag.style.left = (lx / dpr) + 'px'; tag.textContent = myName() === 'PLAYER' ? 'YOUR TREE' : myName();
