@@ -358,7 +358,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .treeShare:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .treeShare:active{transform:translate(-50%,-50%) scale(.95)}
 .treeShare[aria-busy="true"]{opacity:.6}
-.treeShare.wait{opacity:0;pointer-events:none}
+.treeShare.wait{opacity:0;visibility:hidden;pointer-events:none}   /* hidden from taps, Tab and screen readers until the star lands */
 .profile{position:relative;z-index:2;display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:7px 12px 7px 8px;margin-top:-26px;border-radius:999px;border:2px solid transparent;
   background:linear-gradient(180deg,rgba(14,34,72,.94),rgba(8,20,46,.94)) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 .lvl{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:20px;color:#3a2000;background:radial-gradient(circle at 35% 30%,#fff6c8,#f3c440 55%,#a86a0c);border:2px solid #fff1b0}
