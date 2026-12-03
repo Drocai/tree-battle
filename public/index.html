@@ -7262,6 +7262,21 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { console.warn('TB delete failed', k, e); } },
 };
 
+// Recording mode for trailer shots: ?rec=1 gives solo matches one fixed Frasty tree, so a take can be
+// planned (end on a lone ornament for the pop) and repeated. Not linked anywhere. Play stays real.
+const REC_MODE = (() => { try { return /[?&]rec=1(&|$)/.test(location.search); } catch (e) { console.warn('TB could not read the address for recording mode', e); return false; } })();
+// Hand-placed so every decoration stands apart on camera and no two ornaments touch.
+const REC_TREE = [
+  { type: 'top', r: 1, c: 2, vert: false }, { type: 'lig', r: 3, c: 6, vert: true }, { type: 'gar', r: 6, c: 1, vert: false },
+  { type: 'orn', r: 3, c: 3 }, { type: 'orn', r: 4, c: 1 }, { type: 'orn', r: 5, c: 4 }, { type: 'orn', r: 1, c: 7 }, { type: 'orn', r: 7, c: 6 },
+];
+function recPieces() {
+  let orn = 0;
+  const pcs = fatPieces(REC_TREE.map(p => ({ ...p, vert: !!p.vert, hue: p.type === 'orn' ? orn++ : 0 })));
+  if (validPieces(pcs)) return pcs;
+  console.warn('TB recording tree no longer fits the board, using a random one'); return autoPieces();
+}
+
 class LocalGame {
   constructor() { this.kind = 'cpu'; this.seat = 'A'; this.cpuBusy = false; this.stopped = false; }
   static load() {
@@ -7277,7 +7292,7 @@ class LocalGame {
     const load = Loadout.take();
     for (const [w, n] of Object.entries(load)) if (WEAPONS[w] && w !== 'snowball') this.match['a_' + w] = (this.match['a_' + w] || 0) + n;
     if (Object.keys(load).length) setTimeout(() => toast('Your power-ups are loaded!'), 600);
-    this.piecesB = autoPieces();
+    this.piecesB = REC_MODE && !this.timed ? recPieces() : autoPieces();
     this.match.b_ready = true; this.pieces = null;
     // A player's very first battle is gentle: Frasty's first 3 snowballs land in empty branches.
     if (!this.timed && played() === 0) this.match.gentle = 3;
@@ -8765,7 +8780,7 @@ function renderBattle(animate = true) {
   const mine = myName(); setRibbon($('mineRibbon'), !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your Tree' : `${mine}'s Tree`));
   setRibbon($('oppRibbon'), `${oppName()}'s Tree`);
   $('btnNudge').hidden = !(game.kind === 'online' && !myTurn && !m.over);
-  b.classList.toggle('teach', myTurn && myShots.length === 0 && game.kind === 'cpu' && !(prefsGet().taught));
+  b.classList.toggle('teach', myTurn && myShots.length === 0 && game.kind === 'cpu' && !REC_MODE && !(prefsGet().taught));
   if (myShots.length && !prefsGet().taught) prefsSet({ taught: true });
   checkNudges(m);
   renderWeapons(m, myTurn);
