@@ -828,11 +828,13 @@ const ID_ROTATE=true;   // ship with sql 003 + rng-profile rotate_id, after Part
 // retired ids, so a retry after a lost response answers 'already' and the client finishes the swap.
 async function rotateIdOnce(){
   if(!ID_ROTATE||!ONLINE_OK)return true;
-  try{ if(localStorage.getItem('rng_idv2'))return true; }catch(e){return true;}
+  try{ if(localStorage.getItem('rng_idv2'))return true;
+       if(!localStorage.getItem('rng_pid')){ myId(); return true; } }catch(e){return true;}   // fresh device: new-format id, nothing to move
   let nid=null; try{ nid=localStorage.getItem('rng_pid_next'); if(!nid){ nid=newPid(); localStorage.setItem('rng_pid_next',nid); } }catch(e){return true;}
   for(let i=0;i<3;i++){
     const r=await api('rng-profile',{action:'rotate_id',newId:nid});
     if(r&&r.ok&&r.id===nid){ try{ localStorage.setItem('rng_pid',nid); localStorage.setItem('rng_idv2','1'); localStorage.removeItem('rng_pid_next'); }catch(e){} PID=nid; return true; }
+    if(r&&r.status===409&&r.error==='already moved'){ try{ localStorage.setItem('rng_idv2','1'); localStorage.removeItem('rng_pid_next'); }catch(e){} return true; }   // this id never needs a move
     if(r&&r.status&&r.status>=400&&r.status<500&&r.status!==429) break;   // a real refusal: retrying won't help
     await new Promise(z=>setTimeout(z,800*(i+1)));
   }
@@ -1889,7 +1891,12 @@ function coinToss(){
 }
 // RIVALS + TICKETS: rng-arena picks the rig and issues a one-use ticket that rng-bank needs to pay out.
 const RIVAL_SERVER=true;   // ship with the new rng-arena / rng-bank; the old ones ignore actions and tickets
+// A finished fight may still be waiting out its ticket's minimum age. A new fight would replace that
+// ticket on the server, so new fights wait for the previous result to bank first.
+let BANKING=null;
+async function waitBanking(){ while(BANKING){ try{ await BANKING; }catch(e){} } }
 async function fightRogue(){
+  await waitBanking();
   const foe=makeFoe(); let tk=null;
   if(ONLINE_OK&&RIVAL_SERVER){ const r=await api('rng-arena',{action:'pve',foeLevel:foe.lvl});
     if(r&&r.ok){ tk=r.ticket; if(r.foeLevel)foe.lvl=r.foeLevel; } }
@@ -1897,6 +1904,7 @@ async function fightRogue(){
 }
 async function fightArena(action,extra){
   if(!S.bot.name){toast('NAME YOUR RIG FIRST');return;}
+  if(BANKING){ toast('SYNCING REWARDS…'); await waitBanking(); }
   const r=await api('rng-arena',Object.assign({action},extra||{}));
   if(r&&r.ok&&r.opponent){ sfx('click'); go('battle'); startGhost(r.opponent,r.ticket,r.rival); return true; }
   if(r&&r.status===404){ toast('RIG NOT FOUND'); return false; }
@@ -2142,6 +2150,8 @@ async function bankResult(win,foeLevel,mode,opponentRating){
   track('battle_end',{win:win?1:0,mode:mode||'pve',foeLevel:foeLevel||1});
   if(mode==='ghost'&&BT&&BT.p2) recordRivalry(BT.p2.name,win);   // head-to-head record vs real rigs
   if(win&&BT){ setTimeout(()=>{const a=document.getElementById('arena');if(a){const r=a.getBoundingClientRect();burst(r.left+r.width/2,r.top+40,'#c9f73a',40);}},150); }
+  let doneBanking; if(ONLINE_OK&&bt){ BANKING=new Promise(z=>doneBanking=z); }
+  try{
   if(ONLINE_OK&&bt){
     if(mode!=='pvp'&&bt.ticket&&bt.ticketAt){ const wait=TICKET_MIN_MS-(Date.now()-bt.ticketAt); if(wait>0) await new Promise(z=>setTimeout(z,wait)); }
     const body=mode==='pvp'
@@ -2153,6 +2163,7 @@ async function bankResult(win,foeLevel,mode,opponentRating){
       if(r.rival){ bt.rival=r.rival; if(r.rival.tier&&BT===bt) setTimeout(()=>streakCelebrate(r.rival),700); } }
     else { bt.reward=null; bt.bankFailed=true; if(r&&r.reload){ bt.needReload=true; } }   // online: never local-bank (avoids desync); show delayed
   }else{ localBank(win,foeLevel); }
+  }finally{ if(doneBanking){ BANKING=null; doneBanking(); } }
   render();
   if(S.bot&&S.bot.lvl>lvl0) setTimeout(()=>levelUpCelebrate(lvl0,S.bot.lvl),650);  // the big moment
 }

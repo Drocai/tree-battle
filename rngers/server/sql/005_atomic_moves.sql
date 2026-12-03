@@ -20,7 +20,7 @@ begin
   if p_old ~* '^pl_[a-z0-9]{24,}$' then return 'done'; end if;
   if exists (select 1 from rng_retired_ids where new_id = p_old) then return 'done'; end if;
   if exists (select 1 from rng_players where id = p_new) then return 'taken'; end if;
-  update rng_players set id = p_new where id = p_old;
+  update rng_players set id = p_new, updated_at = now() where id = p_old;
   if not found then return 'missing'; end if;
   insert into rng_retired_ids(old_id, new_id) values (p_old, p_new);
   update rng_events set pid   = p_new where pid   = p_old;
@@ -29,9 +29,11 @@ begin
   update rng_banked set pid   = p_new where pid   = p_old;
   delete from rng_rate where right(k, length(p_new) + 1) = ':' || p_new;
   update rng_rate set k = left(k, length(k) - length(p_old)) || p_new where right(k, length(p_old) + 1) = ':' || p_old;
-  update rng_players set rivals = (rivals - p_old) || jsonb_build_object(p_new, rivals -> p_old) where rivals ? p_old;
-  update rng_players set rivals = jsonb_set(rivals, '{_last}', to_jsonb(p_new)) where rivals ->> '_last' = p_old;
-  update rng_players set pending = jsonb_set(pending, '{id}', to_jsonb(p_new)) where pending ->> 'id' = p_old;
+  -- every rewrite of another player's row advances updated_at, so a stale compare-and-set write
+  -- from a bank that read before this rotation fails and re-reads instead of undoing the rename
+  update rng_players set rivals = (rivals - p_old) || jsonb_build_object(p_new, rivals -> p_old), updated_at = now() where rivals ? p_old;
+  update rng_players set rivals = jsonb_set(rivals, '{_last}', to_jsonb(p_new)), updated_at = now() where rivals ->> '_last' = p_old;
+  update rng_players set pending = jsonb_set(pending, '{id}', to_jsonb(p_new)), updated_at = now() where pending ->> 'id' = p_old;
   if to_regclass('public.rng_match_seats') is not null then
     execute 'update public.rng_match_seats set host_pid=$2 where host_pid=$1' using p_old, p_new;
     execute 'update public.rng_match_seats set guest_pid=$2 where guest_pid=$1' using p_old, p_new;
