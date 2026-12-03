@@ -209,6 +209,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .ivStyle.on{border-color:var(--gold);background:rgba(255,214,107,.18);box-shadow:0 0 0 3px rgba(255,214,107,.25)}
 .ivNote{width:100%;min-height:74px;resize:none;border-radius:14px;border:3px solid rgba(255,214,107,.45);background:#fffaf0;color:#2a1a08;font:700 17px/1.35 'Nunito',system-ui,sans-serif;padding:10px 12px;outline:none}
 .ivNote:focus{border-color:var(--gold)}
+.ivNote::placeholder{color:rgba(42,26,8,.42);font-style:italic}
 .ivCount{font-size:12px;color:var(--muted);text-align:right;margin-top:2px}
 .ivAim{position:relative;width:min(70vw,250px);aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;border:3px solid var(--gold2)}
 .ivAim .art,.ivAim .grid{position:absolute;inset:0}
@@ -2142,7 +2143,16 @@ $('btnResultLobby').onclick = () => { $('overlay').classList.remove('show'); goL
 
 /* ---------- invites: card, gift, tree or snowball ---------- */
 const IV_STYLES = [['card', 'Card'], ['gift', 'Gift'], ['tree', 'Tree'], ['snow', 'Snowball']];
-const IV_NOTE = 'Merry Christmas! I decorated my tree. Come battle me!';
+// Old prefilled note. A note saved before Dec 2026 that still equals it is treated as blank.
+const IV_NOTE_OLD = 'Merry Christmas! I decorated my tree. Come battle me!';
+// What the friend reads when the sender leaves the note blank, matched to how it was wrapped.
+const IV_NOTES = {
+  card: 'Merry Christmas! My tree is waiting for yours.',
+  gift: 'You unwrapped it. Now come knock my tree down.',
+  tree: 'I hung this on your tree. Think yours can beat mine?',
+  snow: 'Gotcha! Throw one back.',
+};
+const ivDefaultNote = s => IV_NOTES[s] || IV_NOTES.card;
 const ivEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IvArt = {
   icon(s) {
@@ -2188,17 +2198,18 @@ function ivShareText(code, style, from, loaded) {
 const ivMk = { style: 'card', aim: null };
 function ivRenderStyles() {
   $('ivStyles').innerHTML = IV_STYLES.map(([s, l]) => `<button type="button" class="ivStyle ${s === ivMk.style ? 'on' : ''}" data-s="${s}" aria-pressed="${s === ivMk.style}">${IvArt.icon(s)}${l}</button>`).join('');
+  $('ivNote').placeholder = ivDefaultNote(ivMk.style);
 }
 function ivHonest() {
   const label = (IV_STYLES.find(x => x[0] === ivMk.style) || IV_STYLES[0])[1].toLowerCase();
-  $('ivHonest').textContent = `They'll open a ${label} that says "${myName()} challenged you to Tree Battle!", then see your note.`;
+  $('ivHonest').textContent = `They'll open a ${label} that says "${myName()} challenged you to Tree Battle!", then see your note. Leave it blank and they get the line shown in the box.`;
 }
 function openMaker() {
   if (!game || game.kind !== 'online') return;
   const m = game.match, p = prefsGet().inv || {};
   $('ivMakeCode').textContent = m.code;
   ivMk.style = p.s || 'card'; ivMk.aim = null;
-  $('ivNote').value = typeof p.n === 'string' ? p.n : IV_NOTE;
+  $('ivNote').value = typeof p.n === 'string' && p.n !== IV_NOTE_OLD ? p.n : '';
   $('ivCount').textContent = `${$('ivNote').value.length}/140`;
   $('ivAimArt').innerHTML = Art.richTree(ivTreeSeed(m.code + 'x'), {});
   const g = $('ivAimGrid'); g.innerHTML = '';
@@ -2216,7 +2227,7 @@ $('ivStyles').addEventListener('click', e => { const b = e.target.closest('[data
 $('ivNote').addEventListener('input', () => { $('ivCount').textContent = `${$('ivNote').value.length}/140`; });
 $('ivMakeClose').onclick = () => $('ivMaker').classList.remove('show');
 async function ivCommit() {
-  const note = $('ivNote').value.slice(0, 140);
+  const note = $('ivNote').value.trim().slice(0, 140);
   prefsSet({ inv: { s: ivMk.style, n: note } });
   await game.setInvite(ivMk.style, note, ivMk.aim);
   return ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim);
@@ -2252,7 +2263,7 @@ async function openInvite(code) {
   $('ivOpenHead').textContent = `A Tree Battle challenge from ${from}`;
   $('ivOpenSub').textContent = style === 'snow' ? 'Incoming! Tap to catch it.' : `${from} sent you a ${style === 'card' ? 'card' : style === 'gift' ? 'gift' : 'tree'}. Tap to open it.`;
   $('ivAccept').classList.add('ivHide');
-  const note = info.note || 'Come battle me!';
+  const note = (info.note || '').trim() || ivDefaultNote(style);
   const tag = `<div class="ivTag"><div class="noteKind">Tree Battle challenge</div><div class="noteTxt"></div><div class="noteFrom"></div></div>`;
   let html = '';
   if (style === 'card') html = `<div class="ivStage icard" id="ivStage"><div class="in"><div class="noteKind">Tree Battle challenge</div><div class="noteTxt"></div><div class="noteFrom"></div></div><div class="front">${IvArt.icon('tree')}<div class="mc">Merry Christmas</div><div class="fr"></div></div><div class="ivTapHint">Tap to open</div></div>`;
