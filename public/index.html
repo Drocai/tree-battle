@@ -2992,6 +2992,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
       const field = box.querySelector('textarea');
       field.value = cur.message; box.hidden = false;
       box.querySelector('.shHint').textContent = 'Press and hold the text, then tap Copy. Paste it in a text or Messenger.';
+      field.style.height = 'auto'; field.style.height = Math.min(field.scrollHeight + 8, 240) + 'px'; // the whole invite shows, no scrolling
       field.focus(); field.select();
       try { field.setSelectionRange(0, cur.message.length); } catch (err) { console.warn('ShareSheet: could not select copy field', err); }
     } else sheet.focus();
