@@ -1,6 +1,7 @@
 // Link previews for Tree Battle links shared by text (iMessage, Android Messages, Messenger, Facebook).
 // Unfurlers don't run JavaScript, so the title and picture have to be in the HTML the server sends.
 //   /i/CODE              invite: sender's name and invite style come from the match on the server
+//                        (style 'brag:<room>.<ornaments>.<topper>.<lights>' is a shared tree: look only, never placement)
 //   /v?w=NAME&l=NAME     a shared battle result (both trees)
 //   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
 const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
@@ -12,7 +13,14 @@ const INVITE = {
   gift: { img: 'gift', title: n => `${n} sent you a gift`, lead: 'It’s a Tree Battle challenge: unwrap it, decorate your tree, then find their hidden ornaments.' },
   tree: { img: 'tree', title: n => `${n} sent you a decorated tree`, lead: 'It’s a Tree Battle challenge: can you find their hidden ornaments first?' },
   snow: { img: 'snowball', title: n => `${n} threw you a snowball`, lead: 'It’s a Tree Battle challenge, and their first snowball is already on the way.' },
+  brag: { img: 'brag', ext: 'jpg', title: n => `${n} decorated a tree. Battle it!`, lead: 'Every decoration is hidden under the frost. Snowball the tree and find them all.' },
 };
+// A shared tree's preview shows its room behind the frosted globe. Nothing about the decorations is in the link.
+const BRAG_ROOMS = ['night', 'aurora', 'fire', 'candy', 'lake', 'starfall'];
+export function bragImg(style) {
+  const m = /^brag:([a-z]+)\./.exec(String(style || ''));
+  return m && BRAG_ROOMS.includes(m[1]) ? `brag-${m[1]}` : 'brag';
+}
 
 // Same rule as the game server's tree_clean_name.
 export function cleanName(s, fallback = 'A friend') {
@@ -45,12 +53,13 @@ export async function buildMeta(url) {
     const info = await peekInvite(code);
     if (!info) return { title: 'You\u2019re invited to a Tree Battle', desc: `A friendly Christmas challenge: decorate your tree, then find their hidden ornaments. ${DESC_PLAY}`, img: 'card' };
     // 'card:fire' and the other card backgrounds use the card preview.
-    const st = INVITE[String(info.style || '').split(':')[0]] || INVITE.card;
-    const from = cleanName(info && info.from);
+    const kind = String(info.style || '').split(':')[0], st = INVITE[kind] || INVITE.card;
+    const from = cleanName(info && info.from), img = kind === 'brag' ? bragImg(info.style) : st.img, ext = st.ext;
     if (info && info.open === false) {
+      if (kind === 'brag') return { title: `${from}'s tree already has a challenger`, desc: `Decorate your own tree for free and dare ${from} back. ${DESC_PLAY}`, img, ext };
       return { title: `${from}'s Tree Battle challenge`, desc: 'This challenge already started. Start your own free game and challenge someone back.', img: st.img };
     }
-    return { title: st.title(from), desc: `${st.lead} ${DESC_PLAY}`, img: st.img };
+    return { title: st.title(from), desc: `${st.lead} ${DESC_PLAY}`, img, ext };
   }
   if (p === '/v' || p === '/v/') {
     const w = cleanName(q.get('w'), ''), l = cleanName(q.get('l'), '');
@@ -66,7 +75,7 @@ export async function buildMeta(url) {
 }
 
 export function metaTags(meta, url) {
-  const img = `${url.origin}/og/${meta.img}.png`;
+  const ext = meta.ext === 'jpg' ? 'jpg' : 'png', img = `${url.origin}/og/${meta.img}.${ext}`;
   return [
     `<title>${esc(meta.title)}</title>`,
     `<meta name="description" content="${esc(meta.desc)}">`,
@@ -77,7 +86,7 @@ export function metaTags(meta, url) {
     `<meta property="og:url" content="${esc(url.href)}">`,
     `<meta property="og:image" content="${esc(img)}">`,
     `<meta property="og:image:secure_url" content="${esc(img)}">`,
-    `<meta property="og:image:type" content="image/png">`,
+    `<meta property="og:image:type" content="${ext === 'jpg' ? 'image/jpeg' : 'image/png'}">`,
     `<meta property="og:image:width" content="1200">`,
     `<meta property="og:image:height" content="630">`,
     `<meta property="og:image:alt" content="${esc(meta.title)}">`,
