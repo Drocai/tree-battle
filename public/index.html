@@ -1138,12 +1138,12 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 /* Tinsel Trail (saga.js). Every class here starts with sg-. */
 
 /* ---------- lobby card ---------- */
-.mode.sg-card{grid-column:1/-1;padding:0 0 10px;background:linear-gradient(180deg,#1c3f7a,#0b1f44);
+.mode.sg-lobby{grid-column:1/-1;padding:0 0 10px;background:linear-gradient(180deg,#1c3f7a,#0b1f44);
   box-shadow:inset 0 0 0 3px #ffe08a,inset 0 3px 0 4px rgba(255,255,255,.14),0 5px 0 #06122a,0 0 20px rgba(255,214,107,.22)}
-.mode.sg-card .mArt{height:104px}
-.mode.sg-card .mArt::after{background:linear-gradient(180deg,transparent,#0b1f44)}
-.mode.sg-card b{font-family:'Luckiest Guy',var(--disp);font-size:25px;letter-spacing:1px;color:#fff3c4;text-shadow:0 3px 0 #5a2a00,0 0 12px rgba(255,200,90,.55)}
-.mode.sg-card small{color:#dfe9ff}
+.mode.sg-lobby .mArt{height:104px}
+.mode.sg-lobby .mArt::after{background:linear-gradient(180deg,transparent,#0b1f44)}
+.mode.sg-lobby b{font-family:'Luckiest Guy',var(--disp);font-size:25px;letter-spacing:1px;color:#fff3c4;text-shadow:0 3px 0 #5a2a00,0 0 12px rgba(255,200,90,.55)}
+.mode.sg-lobby small{color:#dfe9ff}
 
 /* ---------- the map screen ---------- */
 html.sg-lock,html.sg-lock body{overflow:hidden;overscroll-behavior:none}
@@ -1293,7 +1293,7 @@ html.sg-lock,html.sg-lock body{overflow:hidden;overscroll-behavior:none}
   .sg-halo,.sg-halo::after,.sg-star,.sg-star::before,.sg-litdot,.sg-card,.sg-sheet,.sg-node.sg-wig{animation:none}
   .sg-banner.sg-on{animation:none;opacity:1;transform:translate(-50%,-50%)}
   .sg-door,.sg-bow{transition:none}
-  .mode.sg-card{transition:none}
+  .mode.sg-lobby{transition:none}
 }
 #vic .sg-goals b{margin-left:auto;padding-left:10px;font-family:var(--disp);font-weight:400;font-size:13px;color:#ffe9a8;white-space:nowrap}
 #vic .sg-goals[hidden]{display:none}
@@ -1709,7 +1709,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
       <button class="mode world" id="btnWorld" type="button"><span class="mArt"><canvas data-art="world"></canvas></span><span class="mTx"><b>WORLD TREE</b><small id="wBanSub">Everyone vs one giant tree</small></span><span class="wbHp" id="wBanHpBox" hidden><i id="wBanHp"></i></span></button>
       <button class="mode timed" id="btnTimed" type="button"><span class="mArt"><canvas data-art="timed"></canvas></span><span class="mTx"><b>TIMED BATTLE</b><small>10 seconds a throw</small></span></button>
-      <button class="mode sg-card" id="btnTrail" type="button"><span class="mArt"><canvas id="sgCardCv" aria-hidden="true"></canvas></span><span class="mTx"><b>TINSEL TRAIL</b><small id="sgCardSub">30 levels from the woods to the North Pole</small></span></button>
+      <button class="mode sg-lobby" id="btnTrail" type="button"><span class="mArt"><canvas id="sgCardCv" aria-hidden="true"></canvas></span><span class="mTx"><b>TINSEL TRAIL</b><small id="sgCardSub">30 levels from the woods to the North Pole</small></span></button>
       <button class="mode advent" id="btnAdvent" type="button"><span class="mArt"><canvas data-art="advent"></canvas></span><span class="mTx"><b>ADVENT CALENDAR</b><small id="advSmall">A door a day until Christmas</small></span><span class="advBadge" id="advBadge" hidden>0</span></button>
       <button class="mode locker" id="btnLocker" type="button"><span class="mArt"><canvas id="lkCardCv"></canvas></span><span class="mTx"><b>MY LOCKER</b><small>Rooms, toppers, lights and ornaments</small></span><span class="advBadge" id="lkBadge" hidden>0</span></button>
     </div>
