@@ -31,8 +31,11 @@ test('other keys and bad spots do nothing', () => {
   assert.equal(stepSpot('9,9', 'ArrowUp'), null);
 });
 
-test('their tree has one tab stop, and the weapons are reachable', () => {
-  assert.match(game, /cell\.setAttribute\('role', 'button'\); cell\.tabIndex = r \|\| c \? -1 : 0;/);
+test('their tree is a grid with one tab stop, and the weapons are reachable', () => {
+  assert.match(game, /cell\.setAttribute\('role', 'gridcell'\); cell\.tabIndex = r \|\| c \? -1 : 0;/);
+  assert.match(game, /row\.setAttribute\('role', 'row'\)/);
+  assert.match(game, /b\.setAttribute\('role', 'grid'\)/);
+  assert.match(game, /\.gridrow\{display:contents\}/);
   assert.match(game, /tabindex="\$\{usable \? 0 : -1\}" aria-pressed=/);
   assert.match(game, /\.board \.cell:focus-visible\{outline:3px solid/);
 });

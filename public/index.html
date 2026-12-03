@@ -120,6 +120,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 /* weapon / tray bar */
 .tray{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:7px;margin-top:10px}
 .tray.four{grid-template-columns:repeat(4,1fr)}
+.gridrow{display:contents}
 .board .cell:focus-visible{outline:3px solid #ffd65a;outline-offset:-3px;position:relative;z-index:2}
 .slot:focus-visible{outline:3px solid #ffd65a;outline-offset:2px}
 .slot{position:relative;aspect-ratio:1/1;border-radius:12px;border:2px solid rgba(255,214,107,.35);background:radial-gradient(circle at 50% 35%,#2a7a46,#0c3a1f 75%);display:grid;place-items:center;cursor:pointer;padding:6px;user-select:none;max-height:76px;margin:0 auto;width:100%}
@@ -274,7 +275,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .ribbon.long{font-size:13px;padding:4px 12px}
 .ribbon.them.long{font-size:12px;padding:3px 10px}
 .nudgeBtn{font-size:14px;padding:6px 12px;flex:none}
-.board.teach .cell.open:nth-child(29),.board.teach .cell.open:nth-child(36){animation:teachPulse 1s ease-in-out infinite}
+.board.teach .cell.open[data-k="3,4"],.board.teach .cell.open[data-k="4,3"]{animation:teachPulse 1s ease-in-out infinite}
 @keyframes teachPulse{50%{background:rgba(255,214,107,.55);box-shadow:inset 0 0 0 3px #ffd66b}}
 @media (prefers-reduced-motion:reduce){.board.teach .cell.open{animation:none!important}}
 .joinRow{display:grid;grid-template-columns:1fr auto;gap:8px}.joinRow .pill{padding-inline:22px}
@@ -8719,12 +8720,18 @@ function goDecorate() { setScreen('decorate'); renderDecorate(); }
 /* ---------- battle ---------- */
 function buildBattleBoards() {
   const b = $('batBoard'); b.innerHTML = ''; delete b.dataset.revealed;
-  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
-    const cell = document.createElement('div'); cell.className = 'cell open'; placeInGrid(cell, r, c);
-    cell.dataset.k = key(r, c); cell.setAttribute('role', 'button'); cell.tabIndex = r || c ? -1 : 0;
-    cell.setAttribute('aria-label', coord(cell.dataset.k)); b.appendChild(cell);
+  // A real grid (rows of gridcells) so screen readers hand the arrow keys to the board.
+  // Each row wrapper is display:contents, so the spots still sit straight in the board's CSS grid.
+  for (let r = 0; r < SIZE; r++) {
+    const row = document.createElement('div'); row.className = 'gridrow'; row.setAttribute('role', 'row');
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement('div'); cell.className = 'cell open'; placeInGrid(cell, r, c);
+      cell.dataset.k = key(r, c); cell.setAttribute('role', 'gridcell'); cell.tabIndex = r || c ? -1 : 0;
+      cell.setAttribute('aria-label', coord(cell.dataset.k)); row.appendChild(cell);
+    }
+    b.appendChild(row);
   }
-  b.setAttribute('role', 'group'); b.setAttribute('aria-label', `${oppName()}'s tree. Arrow keys pick a spot, Enter throws.`);
+  b.setAttribute('role', 'grid'); b.setAttribute('aria-label', `${oppName()}'s tree. Arrow keys pick a spot, Enter throws.`);
   const mb = $('mineBoard'); mb.innerHTML = '';
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
     const cell = document.createElement('div'); cell.className = 'cell'; placeInGrid(cell, r, c); cell.dataset.k = key(r, c); mb.appendChild(cell);
@@ -8743,10 +8750,15 @@ function goBattle() {
 }
 function charges(m, w) { return w === 'snowball' ? m.ammo : (m[game.seat.toLowerCase() + '_' + w] || 0); }
 function renderWeapons(m, myTurn) {
+  const had = document.activeElement, keep = had && had.closest && had.closest('#weapons .slot') ? had.dataset.w : null;
   $('weapons').innerHTML = WEAPON_ORDER.filter(w => w !== 'blaster' || charges(m, w) > 0).map(w => {
     const n = charges(m, w), usable = myTurn && n > 0;
     return `<div class="slot ${nextAction === w && usable ? 'on' : ''} ${usable ? '' : 'off'} ${w === 'santa' && usable && nextAction !== 'santa' ? 'ready' : ''}" data-w="${w}" role="button" tabindex="${usable ? 0 : -1}" aria-pressed="${nextAction === w && usable}" aria-label="${WEAPONS[w].name}, ${n} left">${Art.weaponIcon(w)}<span class="n">${n}</span><span class="lab">${WEAPONS[w].name}</span></div>`;
   }).join('');
+  if (keep) {   // the slots were redrawn; keep a keyboard player's place, or hand it to the board if that weapon is spent
+    const n = $('weapons').querySelector(`.slot[data-w="${keep}"]`);
+    if (n && n.tabIndex === 0) n.focus(); else { const t = $('batBoard').querySelector('.cell[tabindex="0"]'); if (t) t.focus(); }
+  }
   const W = WEAPONS[nextAction];
   $('tip').textContent = !myTurn ? '' : nextAction === 'snowball' ? `Tap ${oppName()}'s tree to throw.` : `${W.name}: ${W.tip}`;
   const left = Math.max(0, Math.min(TURN_AMMO, m.ammo | 0)), am = $('ammo');
@@ -8758,9 +8770,7 @@ $('weapons').addEventListener('click', e => {
   const m = game.match, myTurn = m.turn === game.seat && !m.over, w = s.dataset.w;
   if (!myTurn) return;
   if (charges(m, w) < 1) { toast(w === 'santa' ? 'Land 3 hits in a row to call Santa.' : `No ${WEAPONS[w].name} left.`); return; }
-  const focused = document.activeElement === s;
   nextAction = nextAction === w ? 'snowball' : w; Sound.place(); renderBattle(false);
-  if (focused) { const n = $('weapons').querySelector(`.slot[data-w="${w}"]`); if (n) n.focus(); }   // the slots are redrawn; keep a keyboard player's place
 });
 function renderBattle(animate = true) {
   if (!game || screen !== 'battle') return;
@@ -8785,7 +8795,7 @@ function renderBattle(animate = true) {
   if (m.over && m.reveal && !b.dataset.revealed) {
     b.dataset.revealed = '1';
     const hitSet = new Set(myShots.filter(x => x.hit).map(x => x.k));
-    fatPieces(m.reveal[op.toLowerCase()]).forEach(p => b.appendChild(pieceEl(p, p.cells.every(k => hitSet.has(k)) ? 'sunk' : '')));
+    fatPieces(m.reveal[op.toLowerCase()]).forEach(p => { const el = pieceEl(p, p.cells.every(k => hitSet.has(k)) ? 'sunk' : ''); el.setAttribute('aria-hidden', 'true'); b.appendChild(el); });
     $('oppBox').classList.remove('frost');
   }
   const theirFresh = theirShots.slice(animate ? seen[op] : theirShots.length);
@@ -8912,8 +8922,13 @@ $('batBoard').addEventListener('keydown', e => {
   if (next) {
     e.preventDefault();
     const t = $('batBoard').querySelector(`.cell[data-k="${next}"]`);
-    if (t) { cell.tabIndex = -1; t.tabIndex = 0; t.focus(); }
+    if (t) t.focus();   // focusin below makes it the one tab stop
   } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cell.click(); }
+});
+$('batBoard').addEventListener('focusin', e => {
+  const cell = e.target.closest && e.target.closest('.cell[data-k]'); if (!cell || cell.tabIndex === 0) return;
+  $('batBoard').querySelectorAll('.cell[tabindex="0"]').forEach(x => { x.tabIndex = -1; });
+  cell.tabIndex = 0;
 });
 $('weapons').addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.slot')) { e.preventDefault(); e.target.closest('.slot').click(); }
