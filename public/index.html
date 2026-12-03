@@ -7377,7 +7377,10 @@ class RemoteGame {
     const s = store.get(LS_ONLINE); if (!s || !s.code) return null;
     const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null });
     let data = null;
-    try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) { console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) store.del(LS_ONLINE); return null; }
+    try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) {
+      // Only a match that is gone (or a seat that isn't ours) means "nothing to resume". A dropped connection
+      // is thrown on, so the caller can say so instead of treating the saved match as lost.
+      console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) { store.del(LS_ONLINE); return null; } throw e; }
     if (!data) { store.del(LS_ONLINE); return null; }
     g.match = data; g.inviteSent = inviteWent(s, data); g.subscribe(); return g;
   }
@@ -9262,6 +9265,7 @@ $('btnNudge').onclick = async () => {
 // hand the player a ready message too, with the match link (it reopens the match on their friend's phone).
 function nudgeText() {
   if (!game || game.kind !== 'online' || !game.match || !game.match.code) return;
+  if (typeof MM !== 'undefined' && MM.isRandom(game)) return;   // a random opponent can't be texted, and the link would not let anyone else in
   const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
   ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! \ud83c\udf84`, url: inviteLink(game.match.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
 }
