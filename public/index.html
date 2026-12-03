@@ -56,9 +56,10 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .who .sub{font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .turnPill{font-family:var(--disp);font-size:17px;padding:6px 12px;border-radius:999px;color:#fff8d8;white-space:nowrap;text-shadow:0 2px 0 #6b3c00;background:linear-gradient(180deg,#ffd96b,#e39b1f);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 2px 0 #7a4a08}
 .turnPill.them{background:linear-gradient(180deg,#d8efff,#6aaee6);color:#08294a;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 2px 0 #2a5a8a}
-.endBtn{width:52px;height:40px;border-radius:12px;border:3px solid transparent;cursor:pointer;flex:0 0 auto;display:grid;place-items:center;padding:0;
+.endBtn{width:60px;height:44px;gap:1px;align-content:center;border-radius:12px;border:3px solid transparent;cursor:pointer;flex:0 0 auto;display:grid;place-items:center;padding:0;
   background:linear-gradient(180deg,#ff5a6e,#c8102e 60%,#7c0815) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 3px 0 #4a0510}
-.endBtn svg{width:22px;height:22px}
+.endBtn svg{width:16px;height:16px}
+.endBtn span{font-family:var(--disp);font-size:10px;line-height:1;color:#fff8e6;white-space:nowrap;text-shadow:0 1px 0 #4a0510}
 .endBtn[disabled]{filter:grayscale(.8) brightness(.7);cursor:not-allowed}
 .corner{position:absolute;top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;z-index:5}
 .mini-btn{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,214,107,.6);background:rgba(8,22,48,.7);color:var(--gold);display:grid;place-items:center;cursor:pointer;padding:0}
@@ -7132,6 +7133,13 @@ function cpuMove(m) {
   return { k: pickOne(par.length ? par : open), action: 'snowball' };
 }
 
+// A snowball aimed at an empty spot on the player's tree, for the gentle first battle. null if none is left.
+function gentleMiss(m, mine) {
+  const shot = new Set(m.b_shots.map(s => s.k)), open = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) { const k = key(r, c); if (!shot.has(k) && !mine.has(k)) open.push(k); }
+  return open.length ? { k: pickOne(open), action: 'snowball' } : null;
+}
+
 /* ---------------- Games ---------------- */
 const LS_LOCAL = 'TB_LOCAL_V3', LS_ONLINE = 'TB_ONLINE_V3', LS_PREFS = 'TB_PREFS_V2';
 const store = {
@@ -7156,7 +7164,10 @@ class LocalGame {
     for (const [w, n] of Object.entries(load)) if (WEAPONS[w] && w !== 'snowball') this.match['a_' + w] = (this.match['a_' + w] || 0) + n;
     if (Object.keys(load).length) setTimeout(() => toast('Your power-ups are loaded!'), 600);
     this.piecesB = autoPieces();
-    this.match.b_ready = true; this.pieces = null; this.save();
+    this.match.b_ready = true; this.pieces = null;
+    // A player's very first battle is gentle: Frasty's first 3 snowballs land in empty branches.
+    if (!this.timed && played() === 0) this.match.gentle = 3;
+    this.save();
     return this.match;
   }
   save() { store.set(LS_LOCAL, { match: this.match, timed: this.timed, piecesB: slimPieces(this.piecesB), pieces: this.pieces ? slimPieces(this.pieces) : null }); }
@@ -7177,9 +7188,11 @@ class LocalGame {
     if (this.cpuBusy) return; this.cpuBusy = true;
     await sleep(1000);
     while (!this.stopped && this.match && this.match.turn === 'B' && !this.match.over) {
-      const mv = cpuMove(this.match);
+      const soft = this.match.gentle > 0 && !this.match.trail;
+      const mv = (soft && gentleMiss(this.match, boardMap(this.pieces))) || cpuMove(this.match);
       try { this.match = this.host(applyTurn(this.match, 'B', boardMap(this.pieces), mv.k, mv.action)); }
       catch (e) { console.warn('TB Frasty move failed, ending its turn', e); this.match = applyTurn(this.match, 'B', boardMap(this.pieces), '0,0', 'endturn'); }
+      if (soft) this.match.gentle = Math.max(0, (this.match.gentle | 0) - 1);
       this.save(); this.emit();
       await sleep((mv.action === 'firework' ? 1300 : 800) * (this.timed ? .7 : 1));
     }
@@ -7213,12 +7226,19 @@ class RemoteGame {
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
   async setInvite(style, note, opening) { return this.rpc('tree_set_invite', { p_code: this.match.code, p_token: this.token, p_style: style, p_note: note, p_opening: opening || null }); }
   async refresh() {
-    if (this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
+    if (this.draftName != null || this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
     this._ref = true;
     try { const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token }); if (this.accept(m, true)) this.emit(); } catch (e) { console.warn('TB refresh failed', e); }
     this._ref = false;
   }
   async create(name) { this.bind(await this.rpc('tree_create_match', { p_name: name })); return this.match; }
+  // A dare that isn't on the server yet. The real match is made when they tap READY,
+  // so opening a dare and backing out leaves nothing behind (and no code to wait on).
+  draft(name) {
+    this.seat = 'A'; this.draftName = name;
+    this.match = newMatch('', name);
+    return this.match;
+  }
   async join(code, name) { this.bind(await this.rpc('tree_join_match', { p_code: code, p_name: name })); return this.match; }
   bind(d) { this.seat = d.seat; this.token = d.token; this.match = d.match; this.save(); this.subscribe(); }
   // sent: the dare really went out (saved on the server, then shared), so home may say it is waiting
@@ -7246,6 +7266,12 @@ class RemoteGame {
   }
   async readyUp(pieces) {
     if (!validPieces(pieces)) throw new Error('Hang every decoration first');
+    if (this.draftName != null) {
+      const made = await this.rpc('tree_create_match', { p_name: this.draftName });
+      // They left while the dare was being saved: don't start watching a match nobody is in.
+      if (this.stopped) return this.match;
+      this.bind(made); this.draftName = null;
+    }
     this.pieces = fatPieces(pieces); this.save();
     this.accept(await this.rpc('tree_ready_up', { p_code: this.match.code, p_token: this.token, p_pieces: slimPieces(pieces) }));
     this.emit(); return this.match;
@@ -7740,7 +7766,7 @@ $('mineArt').innerHTML = Art.richTree(7, { bare: true });
 $('oppArt').innerHTML = Art.richTree(19, { bare: true });
 $('coinIco').innerHTML = Art.coin(); $('giftIco').innerHTML = Art.gift();
 $('rCoinIco').innerHTML = Art.coin(); $('rGiftIco').innerHTML = Art.gift();
-$('btnEndTurn').innerHTML = ICON.play;
+$('btnEndTurn').innerHTML = ICON.play + '<span>END TURN</span>';
 $('btnToLobby').innerHTML = ICON.home; $('btnDecLobby').innerHTML = ICON.home;
 ['lettersDec', 'lettersOpp', 'lettersMine'].forEach(id => { $(id).innerHTML = [...LETTERS].map(l => `<div>${l}</div>`).join(''); });
 function paintSoundBtn() { for (const id of ['btnSound', 'btnSound2']) { $(id).innerHTML = Art.speaker(Sound.on); $(id).setAttribute('aria-label', Sound.on ? 'Sound on' : 'Sound off'); } }
@@ -8313,10 +8339,10 @@ $('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dar
 async function makeDare(tree) {
   if (busy) return; busy = true;
   try {
-    const g = new RemoteGame(); attach(g); await g.create(myName());
+    const g = new RemoteGame(); attach(g); g.draft(myName());
     pieces = tree && tree.length ? JSON.parse(JSON.stringify(tree)) : ((typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces());
     selected = 'top'; vert = false;
-    goDecorate(); toast('Match created: ' + g.match.code, 2200);
+    goDecorate();
   }
   catch (e) { console.warn('TB action failed', e); toast('Could not create: ' + e.message, 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
@@ -8371,7 +8397,7 @@ function renderDecorate() {
   else { $('decStatus').textContent = done ? 'Looking festive! Tap READY when you like it.' : `Tap the tree to hang the ${PIECES[selected].name}. Tap a decoration to take it down. ${BOARD_CELLS - placed} ${BOARD_CELLS - placed === 1 ? 'spot' : 'spots'} left.`; $('decPill').textContent = 'Decorate!'; }
   b.classList.toggle('locked', locked());
   if (m && game.kind === 'online') {
-    $('decSub').textContent = 'Match code ' + m.code;
+    $('decSub').textContent = m.code ? 'Match code ' + m.code : 'Your dare, not sent yet';
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
     $('btnShare').hidden = !(waiting && m.a_ready);
     if (sender && !m.a_ready) $('decStatus').textContent += ' Then send your challenge.';
@@ -8409,7 +8435,8 @@ $('decBoard').addEventListener('pointerover', e => {
 $('decBoard').addEventListener('pointerleave', clearGhost);
 $('btnReady').onclick = async () => {
   if (busy) return; busy = true;
-  try { await game.readyUp(pieces); if (typeof Defense !== 'undefined') Defense.saveTree(pieces, game); Sound.turn(); renderDecorate(); if (game.kind === 'online' && game.seat === 'A' && !game.match.b_ready && !game.rematchOf && !(typeof MM !== 'undefined' && MM.isRandom())) openMaker(); }
+  const g = game;
+  try { await g.readyUp(pieces); if (game !== g) { busy = false; return; } if (typeof Defense !== 'undefined') Defense.saveTree(pieces, game); Sound.turn(); renderDecorate(); if (game.kind === 'online' && game.seat === 'A' && !game.match.b_ready && !game.rematchOf && !(typeof MM !== 'undefined' && MM.isRandom())) openMaker(); }
   catch (e) { console.warn('TB action failed', e); toast(e.message, 1800); }
   busy = false;
   if (game && game.match.a_ready && game.match.b_ready) goBattle();
@@ -13048,8 +13075,7 @@ var Studio = (() => {
       g = new RG(); attach(g); await g.create(myName());
       close(); useSaved(); gd(); useSaved();
       await g.readyUp(clone(saved()));
-      const rd = glob('renderDecorate'); if (typeof rd === 'function') rd();
-      om();
+      if (!g.stopped) { const rd = glob('renderDecorate'); if (typeof rd === 'function') rd(); om(); }
     } catch (e) {
       console.warn('Studio: dare could not start', e); toast('Could not start the dare: ' + e.message, 2400);
       const gl = glob('goLobby'); if (g && !g.match && typeof gl === 'function') gl();
