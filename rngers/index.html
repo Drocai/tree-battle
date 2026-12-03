@@ -1228,8 +1228,8 @@ async function boot(){
   // a friend-challenge link drops you straight into a fight vs their rig; a referral grants cores;
   // otherwise first-run onboarding for new rigs
   if(VS){ setTimeout(challengeFromLink,600); }
+  else if(S.onb&&!S.tutDone){ setTimeout(resumeOpening,400); }   // a half-done opening beats a re-opened referral link
   else if(REF){ setTimeout(redeemReferral,500); }
-  else if(S.onb&&!S.tutDone){ setTimeout(resumeOpening,400); }
   else if(!S.tutDone){ if(S.bot.name){S.tutDone=true;save();} else setTimeout(bootReveal,400); }
 }
 
@@ -1352,7 +1352,9 @@ async function firstCrateOpen(){
     let pulls=null;
     if(ONLINE_OK){ const r=await api('rng-crate',{action:'first'});
       if(r&&r.ok){ applyProfile(r.profile); pulls=r.pulls; }
-      else if(!(r&&r.status===409)){ toast(((r&&r.error)||'offline').toUpperCase()); return; } }
+      else if(!(r&&r.status===409&&r.error!=='busy, try again')){   // offline / busy: keep the crate waiting
+        toast(((r&&r.error)||'offline').toUpperCase()); setTimeout(()=>{ if(!document.getElementById('firstCrate'))firstCrateModal(); },900); return; }
+      else { const l=await api('rng-profile',{action:'load'}); if(l&&l.profile)applyProfile(l.profile); } }   // claimed before (maybe a lost reply): check what we own
     else { const id='p18'; if(!S.owned.includes(id))S.owned.push(id); if(!S.ownedMap[id])S.ownedMap[id]={count:1,level:1}; pulls=[{id,rar:'r',isNew:true,level:1}]; save(); }
     track('onb_crate');
     const id=pulls?pulls[0].id:'p18', part=partById(id);
@@ -1366,18 +1368,22 @@ async function firstCrateOpen(){
   } finally { FC_BUSY=false; }
 }
 // Step 4: in the Forge the slot glows; one tap fits the part, the rig updates live, and the world opens.
-function boltOn(){
-  const L=S._lit; if(!L)return;
+let BOLT_BUSY=false;
+async function boltOn(){
+  const L=S._lit; if(!L||BOLT_BUSY)return;
   if(!S.owned.includes(L.id)){ S._lit=null; save(); render(); return; }
-  const before=botStats(S.bot);
+  const before=botStats(S.bot), prev=S.bot[L.slot];
   S.bot[L.slot]=L.id;
+  if(ONLINE_OK){ BOLT_BUSY=true;
+    let r; try{ r=await api('rng-profile',{action:'save',handle:S.bot.name,loadout:loadoutOf()}); } finally{ BOLT_BUSY=false; }
+    if(!(r&&r.ok&&r.profile)){ S.bot[L.slot]=prev; render(); toast('COULD NOT SAVE. TAP THE SLOT AGAIN.'); return; }   // slot keeps glowing
+    applyProfile(r.profile); }
   const after=botStats(S.bot), up=[];
   if(after.atk>before.atk)up.push('ATK +'+(after.atk-before.atk));
   if(after.def>before.def)up.push('DEF +'+(after.def-before.def));
   if(after.maxhp>before.maxhp)up.push('HP +'+(after.maxhp-before.maxhp));
   finishOpening(); track('onb_bolt');
   sfx('rare'); haptic(25); flash('rgba(201,247,58,.35)'); announce(up.join(' · ')||'BOLTED ON','#c9f73a');
-  if(ONLINE_OK) api('rng-profile',{action:'save',handle:S.bot.name,loadout:loadoutOf()}).then(r=>{ if(r&&r.profile)applyProfile(r.profile); });
   render();
   const m=document.getElementById('main'); if(m)m.scrollTo({top:0,behavior:'smooth'});
   setTimeout(()=>{ if(cur==='build'){ go('yard'); toast('RIG UPGRADED. NOW GO CLIMB.'); } },2400);
