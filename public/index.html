@@ -54,6 +54,18 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .who .nm{font-family:var(--disp);font-size:20px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who .nm .heart{color:#ff4d63;margin-right:4px}
 .who .sub{font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+/* The score, big enough to read at a glance: your hits vs theirs, out of 14. */
+.who .sub.score{display:flex;align-items:baseline;gap:5px;margin-top:3px;color:#fff;font-family:var(--disp);font-weight:normal}
+.score .sc{font-size:22px;line-height:1;color:#ffe08a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.score .sc.them{color:#cfe8ff}
+.score .sc i{font-style:normal;font-size:12px;color:var(--muted);text-shadow:none;margin-left:1px}
+.score .vs{font-size:11px;color:var(--muted);letter-spacing:.5px}
+.score .stk{font-size:11px;color:#2a1600;background:linear-gradient(180deg,#ffe08a,#f0a92a);border-radius:999px;padding:1px 6px;align-self:center}
+/* Throws left this turn, as dots beside the weapons. */
+.ammo{display:flex;gap:4px;flex:none;align-items:center}
+.ammo:empty{display:none}
+.ammo i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#e6f2ff 40%,#9cc3ea);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.ammo i.used{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(207,232,255,.45)}
 .turnPill{font-family:var(--disp);font-size:17px;padding:6px 12px;border-radius:999px;color:#fff8d8;white-space:nowrap;text-shadow:0 2px 0 #6b3c00;background:linear-gradient(180deg,#ffd96b,#e39b1f);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 2px 0 #7a4a08}
 .turnPill.them{background:linear-gradient(180deg,#d8efff,#6aaee6);color:#08294a;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 2px 0 #2a5a8a}
 .endBtn{width:60px;height:44px;gap:1px;align-content:center;border-radius:12px;border:3px solid transparent;cursor:pointer;flex:0 0 auto;display:grid;place-items:center;padding:0;
@@ -333,6 +345,11 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 @keyframes popIn{0%{transform:translate(-50%,-50%) scale(.2) rotate(-10deg);opacity:0}22%{transform:translate(-50%,-62%) scale(1.18) rotate(-5deg);opacity:1}70%{transform:translate(-50%,-80%) scale(1) rotate(-4deg);opacity:1}100%{transform:translate(-50%,-100%) scale(.96) rotate(-4deg);opacity:0}}
 .myTag{position:absolute;bottom:9%;transform:translateX(-50%);z-index:2;font-family:var(--disp);font-size:13px;letter-spacing:.5px;color:#fff;padding:2px 10px;border-radius:999px;background:linear-gradient(180deg,#2f9a52,#145a2e);border:2px solid #ffe08a;box-shadow:0 2px 0 #0a2f17;white-space:nowrap;max-width:44%;overflow:hidden;text-overflow:ellipsis}
 .myTag:empty{display:none}
+.myTag{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:normal;-webkit-tap-highlight-color:transparent}
+.myTag .tagTxt{overflow:hidden;text-overflow:ellipsis}
+.myTag .pen{width:11px;height:11px;flex:none;color:#ffe08a}
+.myTag:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+.myTag:active{transform:translateX(-50%) scale(.96)}
 .profile{position:relative;z-index:2;display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:7px 12px 7px 8px;margin-top:-26px;border-radius:999px;border:2px solid transparent;
   background:linear-gradient(180deg,rgba(14,34,72,.94),rgba(8,20,46,.94)) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 .lvl{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:20px;color:#3a2000;background:radial-gradient(circle at 35% 30%,#fff6c8,#f3c440 55%,#a86a0c);border:2px solid #fff1b0}
@@ -1711,12 +1728,12 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <canvas id="heroCv" aria-hidden="true"></canvas>
       <h1 class="logo" aria-label="Tree Battle Ultimate"><span class="lw l1" data-t="TREE" aria-hidden="true">TREE</span><span class="lw l2" data-t="BATTLE" aria-hidden="true">BATTLE</span><span class="ult" aria-hidden="true"><i>ULTIMATE</i></span></h1>
       <div class="pops" id="heroPops" aria-hidden="true"></div>
-      <div class="myTag" id="myTag" aria-hidden="true"></div>
+      <button type="button" class="myTag" id="myTag"></button>
     </div>
     <div class="profile" id="profileBar">
       <div class="lvl" id="lvl">1</div>
       <div class="xp">
-        <label class="playAs"><span>Playing as</span><input class="nameChip" id="nameInput" maxlength="16" placeholder="PLAYER" autocomplete="off" spellcheck="false" aria-label="Your name"></label>
+        <label class="playAs"><span>Playing as</span><input class="nameChip" id="nameInput" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false" aria-label="Your name"></label>
         <div class="tr"><i id="xpBar" style="width:0%"></i></div>
         <div class="lb" id="xpLab">Level 1</div>
       </div>
@@ -1770,7 +1787,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <section class="screen" id="battle" hidden>
     <div class="bar gframe">
       <div class="ava" id="batAva"></div>
-      <div class="who"><div class="nm"><span class="heart">&#10084;</span><span id="batOpp">Frasty</span></div><div class="sub" id="batSub"></div></div>
+      <div class="who"><div class="nm"><span class="heart">&#10084;</span><span id="batOpp">Frasty</span></div><div class="sub score" id="batSub"></div></div>
       <div class="shotClock" id="shotClock" hidden role="timer" aria-live="off"><span id="shotN">10</span></div>
       <div class="turnPill" id="turnPill">Your Move!</div>
       <button class="endBtn" id="btnEndTurn" type="button" aria-label="End turn"></button>
@@ -1783,7 +1800,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="boardBox mine" id="mineBox"><div class="art" id="mineArt"></div><div class="board" id="mineBoard"></div><div class="ribbon" id="mineRibbon">Your Tree</div></div>
     </div>
     <div class="tray gframe" id="weapons"></div>
-    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
+    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
   </section>
 
   <!-- WORLD TREE -->
@@ -1875,7 +1892,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div id="ivAccept" class="ivHide">
       <div class="ivGift"><span id="ivGiftIco"></span><span><b>Welcome gift: a free Snowball Blaster</b>Accept the challenge and it's yours this match. It fires 3 snowballs across a row.</span></div>
       <div class="ivLab">Your name</div>
-      <input class="nameIn" id="ivName" maxlength="16" placeholder="PLAYER" autocomplete="off" spellcheck="false">
+      <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
       <div class="ivBtns">
         <button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button>
         <button class="linkBtn" id="ivOpenClose" type="button">Not now</button>
@@ -7910,7 +7927,7 @@ const HeroScene = (() => {
     G = { lx, rx, fy, th, hand: [sx - 44 * sh / 100, sb - 84 * sh / 100], from: [-30 * s, Hd * .78],
       band: wide ? [fy - th + Hd * .08, fy - th + Hd * .18] : [fy - th - Hd * .035, fy - th + Hd * .035] };
     const bc = base.getContext('2d'); bc.drawImage(skyL, 0, 0); bc.drawImage(treeL, 0, 0);
-    tag.style.left = (lx / dpr) + 'px'; tag.textContent = myName() === 'PLAYER' ? 'YOUR TREE' : myName();
+    tag.style.left = (lx / dpr) + 'px'; paintTag();
     splats = []; shots = []; shards = [];
   }
   function targetOn(tree) {
@@ -8008,7 +8025,17 @@ const HeroScene = (() => {
     const r = stage.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height);
     if (w !== lastW || (tall.matches && h !== lastH)) { lastW = w; lastH = h; rebuild(); }
   }, 180); });
-  $('nameInput').addEventListener('input', () => { tag.textContent = myName() === 'PLAYER' ? 'YOUR TREE' : myName(); });
+  // The ribbon under your tree: your name once you've set one, YOUR TREE (never PLAYER) until then.
+  // Tapping it jumps to the name box, so naming your tree is one tap from the home screen.
+  function paintTag() {
+    const n = myName(), named = n !== 'PLAYER';
+    tag.textContent = '';
+    const t = document.createElement('span'); t.className = 'tagTxt'; t.textContent = named ? n : 'YOUR TREE'; tag.appendChild(t);
+    if (!named) tag.insertAdjacentHTML('beforeend', '<svg class="pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="currentColor"/></svg>');
+    tag.setAttribute('aria-label', named ? `Your tree, ${n}. Tap to change your name` : 'Your tree. Tap to add your name');
+  }
+  $('nameInput').addEventListener('input', paintTag);
+  tag.addEventListener('click', () => { const i = $('nameInput'); i.focus(); i.select(); });
   return {
     setLook(o) { look = { ...look, ...(o || {}) }; rebuild(); },
     rebuild, wake,
@@ -8502,7 +8529,10 @@ function renderWeapons(m, myTurn) {
     return `<div class="slot ${nextAction === w && usable ? 'on' : ''} ${usable ? '' : 'off'} ${w === 'santa' && usable && nextAction !== 'santa' ? 'ready' : ''}" data-w="${w}" role="button" aria-label="${WEAPONS[w].name}, ${n} left">${Art.weaponIcon(w)}<span class="n">${n}</span><span class="lab">${WEAPONS[w].name}</span></div>`;
   }).join('');
   const W = WEAPONS[nextAction];
-  $('tip').textContent = !myTurn ? '' : nextAction === 'snowball' ? `Tap ${oppName()}'s tree to throw. ${m.ammo} ${m.ammo === 1 ? 'throw' : 'throws'} left this turn.` : `${W.name}: ${W.tip}`;
+  $('tip').textContent = !myTurn ? '' : nextAction === 'snowball' ? `Tap ${oppName()}'s tree to throw.` : `${W.name}: ${W.tip}`;
+  const left = Math.max(0, Math.min(TURN_AMMO, m.ammo | 0)), am = $('ammo');
+  am.innerHTML = myTurn ? Array.from({ length: TURN_AMMO }, (_, i) => `<i class="${i < left ? '' : 'used'}"></i>`).join('') : '';
+  if (myTurn) am.setAttribute('aria-label', `${left} ${left === 1 ? 'throw' : 'throws'} left this turn`); else am.removeAttribute('aria-label');
 }
 $('weapons').addEventListener('click', e => {
   const s = e.target.closest('.slot'); if (!s || !game) return;
@@ -8544,7 +8574,9 @@ function renderBattle(animate = true) {
   const myTurn = m.turn === me && !m.over;
   if (!myTurn || charges(m, nextAction) < 1) nextAction = 'snowball';
   $('batOpp').textContent = oppName();
-  $('batSub').textContent = `You ${m[s + '_hits']}/${BOARD_CELLS} · ${oppName()} ${m[o + '_hits']}/${BOARD_CELLS}` + (m[s + '_streak'] > 1 ? ` · ${m[s + '_streak']} in a row` : '');
+  { const mh = m[s + '_hits'] | 0, th = m[o + '_hits'] | 0, stk = m[s + '_streak'] | 0, sub = $('batSub'), N = BOARD_CELLS;
+    sub.innerHTML = `<span class="sc">${mh}<i>/${N}</i></span><span class="vs">vs</span><span class="sc them">${th}<i>/${N}</i></span>` + (stk > 1 ? `<span class="stk">${stk} IN A ROW</span>` : '');
+    sub.setAttribute('aria-label', `You ${mh} of ${N}, ${oppName()} ${th} of ${N}` + (stk > 1 ? `, ${stk} in a row` : '')); }
   const pill = $('turnPill');
   pill.textContent = m.over ? (m.over.winner === me ? 'You Win!' : 'Game Over') : myTurn ? 'Your Move!' : `${oppName()}'s Move`;
   pill.classList.toggle('them', !myTurn && !m.over);
@@ -8705,7 +8737,10 @@ function showResult(m) {
 function resultCardSVG(kind = 'battle') {
   const m = lastResult; if (!m) return null;
   const me = game ? game.seat : 'A', op = oppOf(me), win = m.over.winner === me;
-  const myN = (me === 'A' ? m.a_name : m.b_name) || 'Player', opN = (op === 'A' ? m.a_name : m.b_name) || (m.code === 'VS CPU' ? 'Frasty' : 'Friend');
+  const raw = (me === 'A' ? m.a_name : m.b_name) || '', opN = (op === 'A' ? m.a_name : m.b_name) || (m.code === 'VS CPU' ? 'Frasty' : 'Friend');
+  // No name set yet: the card speaks as the sharer ("My tree beat Frasty!"), never as PLAYER.
+  const named = !!raw && raw !== 'PLAYER', myN = named ? raw : 'Me';
+  const myTree = named ? `${raw}'s tree` : 'my tree', I = named ? raw : 'I';
   const treeOf = seat => m.reveal ? fatPieces(m.reveal[seat.toLowerCase()]) : (seat === me ? pieces : []);
   const board = seat => {  // a tree and the shots the other player landed on it
     const sh = shotsOf(m, oppOf(seat)), hits = sh.filter(x => x.hit).map(x => x.k);
@@ -8717,17 +8752,17 @@ function resultCardSVG(kind = 'battle') {
   if (kind === 'tree') {
     const b = board(me), left = BOARD_CELLS - b.knocked;
     return Art.shareCard({
-      title: win ? `${myN}'s tree beat ${opN}!` : `${opN} crushed ${myN}'s tree!`,
-      sub: win ? `${left} of ${BOARD_CELLS} decorations still standing` : `${myN} knocked ${m[me.toLowerCase() + '_hits']} of ${opN}'s ${BOARD_CELLS}`,
+      title: win ? `${myTree[0].toUpperCase() + myTree.slice(1)} beat ${opN}!` : `${opN} crushed ${myTree}!`,
+      sub: win ? `${left} of ${BOARD_CELLS} decorations still standing` : `${I} knocked ${m[me.toLowerCase() + '_hits']} of ${opN}'s ${BOARD_CELLS}`,
       boards: [b], foot2: h2h, footer,
     });
   }
   const mine = board(me), theirs = board(op);
   return Art.shareCard({
-    title: win ? `${myN} crushed ${opN}!` : `${opN} crushed ${myN}!`,
+    title: win ? `${I} crushed ${opN}!` : `${opN} crushed ${named ? raw : 'me'}!`,
     sub: 'Both trees after the battle, every hit',
     boards: [
-      { ...mine, label: myN, won: win, caption: `${mine.knocked} of ${BOARD_CELLS} knocked` },
+      { ...mine, label: named ? raw : 'ME', won: win, caption: `${mine.knocked} of ${BOARD_CELLS} knocked` },
       { ...theirs, label: opN, won: !win, caption: `${theirs.knocked} of ${BOARD_CELLS} knocked` },
     ],
     foot2: h2h, footer,
@@ -9725,7 +9760,7 @@ var Profile = (() => {
   function renderPanel() {
     const p = env.store.get(env.kPrefs) || {}, A = g('Art');
     ui.q('.pfLvl').textContent = levelOf(p.xp);
-    ui.q('.pfName').textContent = (me && me.name) || (typeof p.name === 'string' && p.name.trim() ? p.name.toUpperCase() : 'PLAYER');
+    ui.q('.pfName').textContent = (me && me.name && me.name !== 'PLAYER' ? me.name : '') || (typeof p.name === 'string' && p.name.trim() && p.name.trim().toUpperCase() !== 'PLAYER' ? p.name.toUpperCase() : 'NO NAME YET');
     const sets = Array.isArray(p.owned) ? p.owned.length : 1;
     const ic = (svg) => svg ? `<span class="pfIco">${svg}</span>` : '';
     ui.q('.pfStats').innerHTML =
@@ -9755,7 +9790,7 @@ var Profile = (() => {
         if (code.length !== 8) { toastMsg('Codes are 8 letters and numbers'); return; }
         if (hasProgress() && act.armed !== code) {
           act.armed = code; warn.hidden = false;
-          warn.textContent = `This device's player (${(me && me.name) || 'PLAYER'}, level ${levelOf((env.store.get(env.kPrefs) || {}).xp)}) will be swapped out. Tap USE IT again to switch.`;
+          warn.textContent = `This device's player (${me && me.name && me.name !== 'PLAYER' ? me.name : 'no name yet'}, level ${levelOf((env.store.get(env.kPrefs) || {}).xp)}) will be swapped out. Tap USE IT again to switch.`;
           return;
         }
         act.armed = null; warn.hidden = true;
