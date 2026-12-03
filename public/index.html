@@ -9262,10 +9262,11 @@ var Profile = (() => {
   function setStatus(s) { st = { s, at: s === 'saved' ? Date.now() : st.at }; for (const f of listeners) { try { f(st); } catch (e) { console.warn('Profile: status listener failed', e); } } paintStatus(); }
   const persist = () => { if (me) env.store.set(LS_ME, me); };
 
-  function stashPrev(m) {
+  // unsaved: progress that never reached the server, kept on the phone so it is never thrown away.
+  function stashPrev(m, unsaved) {
     if (!m || !m.id) return;
     const prev = (env.store.get(LS_PREV) || []).filter(x => x && x.id !== m.id);
-    prev.unshift({ id: m.id, token: m.token, name: m.name || 'PLAYER', at: Date.now() });
+    prev.unshift(Object.assign({ id: m.id, token: m.token, name: m.name || 'PLAYER', at: Date.now() }, unsaved ? { unsaved } : {}));
     env.store.set(LS_PREV, prev.slice(0, 3));
   }
 
@@ -9378,7 +9379,8 @@ var Profile = (() => {
   // Become the player that came back from a code or a grown-up restore.
   // Before another player takes over this device, every change of the current one must be saved,
   // or the switch stops here with the progress still on the phone.
-  async function settle() {
+  // Returns true once everything on the phone is saved for the current player.
+  async function drain() {
     switching = true;
     try {
       for (let i = 0; i < 4 && me && hash(snapshot()) !== me.hash; i++) {
@@ -9386,11 +9388,20 @@ var Profile = (() => {
         else if (!(await save())) break;
       }
     } finally { switching = false; }
-    if (me && hash(snapshot()) !== me.hash) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
+    return !me || hash(snapshot()) === me.hash;
+  }
+  async function settle() {
+    if (!(await drain())) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
   }
   async function takeOver(r) {
     const other = !!(me && me.id !== r.id);
-    if (other) { clearTimeout(timer); stashPrev(me); }
+    if (other) {
+      // Play can go on while the code is checked, so save once more right before the new player arrives.
+      const saved = await drain();
+      if (!saved) console.warn('Profile: the old player\'s last changes did not save before switching; they stay on this phone');
+      clearTimeout(timer);
+      stashPrev(me, saved ? null : sanitize(snapshot()));
+    }
     me = { id: r.id, token: r.token, rev: r.rev, name: r.name, backed: !!r.backed_up, hash: hash(r.data) };
     persist();
     applying = true;
