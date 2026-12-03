@@ -65,6 +65,7 @@ Deno.serve(async (req)=>{
       pvp={code, won:out.won, foeLvl:out.foeLvl, foeR};
     }
 
+    const bankStart=Date.now();
     let paidSlot:boolean|null=null;   // the daily paid-win slot is taken once per request, not once per retry
     let res:Response;
     try{ res=await withRetry(async ()=>{
@@ -147,8 +148,14 @@ Deno.serve(async (req)=>{
       }
       return J({ok:true,mode,won,reward,lvlup,ratingDelta,capped,rival,profile:np});
     }); }catch(e){ res=fail(e); }
-    // if the bank never landed, release the pvp claim so the player can retry
-    if(claimed && res.status!==200) await sb.from('rng_banked').delete().eq('code',pvp.code).eq('pid',uid);
+    // if the bank never landed, release the pvp claim so the player can retry. After a thrown error the
+    // payout write may still have committed, so only release when the player's last_bank shows it didn't.
+    if(claimed && res.status!==200){
+      let landed=false;
+      if(res.status>=500){ const {data:chk}=await sb.from('rng_players').select('last_bank').eq('id',uid).maybeSingle();
+        landed=!!(chk&&chk.last_bank&&new Date(chk.last_bank).getTime()>=bankStart); }
+      if(!landed) await sb.from('rng_banked').delete().eq('code',pvp.code).eq('pid',uid);
+    }
     return res;
   }catch(e){ return fail(e); }
 });

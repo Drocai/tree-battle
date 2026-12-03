@@ -91,9 +91,10 @@ Deno.serve(async (req)=>{
         const pool=PARTS_BY_RAR['l']; const b8=new Uint8Array(1); crypto.getRandomValues(b8);
         const id=pool[b8[0]%pool.length]; reward.cores=5; reward.kill=true; reward.part=id;
         // one atomic statement (sql 005, rng_grant): the kill's cores + legendary can't be lost to a write race
+        // one call, no retry: the grant is additive, so retrying after a lost response could pay twice
         let granted=false;
-        for(let i=0;i<3&&!granted;i++){ const {data:g,error:ge}=await sb.rpc('rng_grant',{p_id:uid,p_cores:5,p_part:id});
-          if(!ge&&Array.isArray(g)&&g[0]){ p=g[0]; granted=true; } }
+        const {data:g,error:ge}=await sb.rpc('rng_grant',{p_id:uid,p_cores:5,p_part:id});
+        if(!ge&&Array.isArray(g)&&g[0]){ p=g[0]; granted=true; }
         if(!granted){ console.error('boss finisher grant failed', b.cycle); reward.cores=0; reward.part=null; reward.grantFailed=true; }
       }
       return J({ok:true,dmg,bossHp:newHp,max_hp:maxHp,mine:Number(p.boss_dmg)||0,defeated,reward,cooldownMs:HIT_CD,scrap:p.scrap,cores:p.cores,owned:p.owned});

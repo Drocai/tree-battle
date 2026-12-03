@@ -102,7 +102,9 @@ Deno.serve(async (req)=>{
       if(!np) return r1;
       if(already) return J({ok:false,reason:'already',profile:pubProfile(np)});
       // inviter: one atomic statement (cap + balance), so it can't lose a race or run out of retries
-      for(let i=0;i<3;i++){ const {error:ie}=await sb.rpc('rng_credit_inviter',{p_id:inv.id,p_cores:INVITER_CORES,p_cap:INVITER_CAP}); if(!ie) break; }
+      // one call, no retry: the credit is additive, so retrying after a lost response could pay twice
+      const {error:ie}=await sb.rpc('rng_credit_inviter',{p_id:inv.id,p_cores:INVITER_CORES,p_cap:INVITER_CAP});
+      if(ie) console.error('inviter credit failed', ie);
       return J({ok:true,granted:REFEREE_CORES,inviter:cleanName(inv.handle)||'A RNGER',profile:pubProfile(np)});
     }
 
