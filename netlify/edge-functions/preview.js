@@ -1,0 +1,105 @@
+// Link previews for Tree Battle links shared by text (iMessage, Android Messages, Messenger, Facebook).
+// Unfurlers don't run JavaScript, so the title and picture have to be in the HTML the server sends.
+//   /i/CODE              invite: sender's name and invite style come from the match on the server
+//   /v?w=NAME&l=NAME     a shared battle result (both trees)
+//   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
+const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
+const SB_KEY = 'sb_publishable_ss16Tam8QkSd-jxFuHUNeA_JUZreoNI';
+const DESC_PLAY = 'Free Christmas battle game. Plays right in your browser on iPhone or Android, no app to install.';
+
+const INVITE = {
+  card: { img: 'card', title: n => `${n} sent you a Christmas card`, lead: 'It’s a Tree Battle challenge: decorate your tree, then find their hidden ornaments.' },
+  gift: { img: 'gift', title: n => `${n} sent you a gift`, lead: 'It’s a Tree Battle challenge: unwrap it, decorate your tree, then find their hidden ornaments.' },
+  tree: { img: 'tree', title: n => `${n} sent you a decorated tree`, lead: 'It’s a Tree Battle challenge: can you find their hidden ornaments first?' },
+  snow: { img: 'snowball', title: n => `${n} threw you a snowball`, lead: 'It’s a Tree Battle challenge, and their first snowball is already on the way.' },
+};
+
+// Same rule as the game server's tree_clean_name.
+export function cleanName(s, fallback = 'A friend') {
+  const n = String(s || '').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 16).toUpperCase();
+  return n || fallback;
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+async function peekInvite(code) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/tree_peek_invite`, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_code: code }),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!r.ok) { console.warn('peek_invite', code, r.status, await r.text()); return null; }
+    return await r.json();
+  } catch (e) {
+    console.warn('peek_invite failed', code, String(e));
+    return null;
+  }
+}
+
+export async function buildMeta(url) {
+  const p = url.pathname, q = url.searchParams;
+  const im = /^\/i\/([A-Za-z0-9]{4})-?([A-Za-z0-9]{4})\/?$/.exec(p);
+  if (im) {
+    const code = `${im[1]}-${im[2]}`.toUpperCase();
+    const info = await peekInvite(code);
+    if (!info) return { title: 'You\u2019re invited to a Tree Battle', desc: `A friendly Christmas challenge: decorate your tree, then find their hidden ornaments. ${DESC_PLAY}`, img: 'card' };
+    const st = INVITE[info.style] || INVITE.card;
+    const from = cleanName(info && info.from);
+    if (info && info.open === false) {
+      return { title: `${from}'s Tree Battle challenge`, desc: 'This challenge already started. Start your own free game and challenge someone back.', img: st.img };
+    }
+    return { title: st.title(from), desc: `${st.lead} ${DESC_PLAY}`, img: st.img };
+  }
+  if (p === '/v' || p === '/v/') {
+    const w = cleanName(q.get('w'), ''), l = cleanName(q.get('l'), '');
+    const title = w && l ? `${w} crushed ${l} at Tree Battle!` : 'Tree Battle: see how the battle ended';
+    return { title, desc: `See both trees after the battle, every hit and miss. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
+  }
+  if (p === '/t' || p === '/t/') {
+    const by = cleanName(q.get('by'), ''), vs = cleanName(q.get('vs'), ''), won = q.get('r') === 'w';
+    const title = by ? (vs ? (won ? `${by}'s tree beat ${vs} at Tree Battle!` : `${by}'s tree after Tree Battle with ${vs}`) : `${by}'s Christmas tree`) : 'A Tree Battle Christmas tree';
+    return { title, desc: `Can you find the hidden ornaments? ${DESC_PLAY}`, img: 'mytree' };
+  }
+  return null;
+}
+
+export function metaTags(meta, url) {
+  const img = `${url.origin}/og/${meta.img}.png`;
+  return [
+    `<title>${esc(meta.title)}</title>`,
+    `<meta name="description" content="${esc(meta.desc)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="Tree Battle">`,
+    `<meta property="og:title" content="${esc(meta.title)}">`,
+    `<meta property="og:description" content="${esc(meta.desc)}">`,
+    `<meta property="og:url" content="${esc(url.href)}">`,
+    `<meta property="og:image" content="${esc(img)}">`,
+    `<meta property="og:image:secure_url" content="${esc(img)}">`,
+    `<meta property="og:image:type" content="image/png">`,
+    `<meta property="og:image:width" content="1200">`,
+    `<meta property="og:image:height" content="630">`,
+    `<meta property="og:image:alt" content="${esc(meta.title)}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:title" content="${esc(meta.title)}">`,
+    `<meta name="twitter:description" content="${esc(meta.desc)}">`,
+    `<meta name="twitter:image" content="${esc(img)}">`,
+  ].join('\n');
+}
+
+export default async (request, context) => {
+  const url = new URL(request.url);
+  const [meta, res] = await Promise.all([buildMeta(url), context.next()]);
+  if (!meta || !res.ok) return res;
+  const html = await res.text();
+  const start = html.indexOf('<!--og-->'), end = html.indexOf('<!--/og-->');
+  if (start < 0 || end < 0) { console.warn('preview: og markers missing'); return new Response(html, res); }
+  const out = html.slice(0, start) + '<!--og-->\n' + metaTags(meta, url) + '\n' + html.slice(end);
+  const headers = new Headers(res.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.delete('content-length');
+  headers.set('cache-control', 'public, max-age=0, must-revalidate');
+  return new Response(out, { status: 200, headers });
+};
+
+export const config = { path: ['/i/*', '/v', '/t'], onError: 'bypass' };

@@ -1,0 +1,28 @@
+# Tree Battle web build: the game plus link previews for invites and shared results.
+[build]
+  publish = "public"
+  edge_functions = "netlify/edge-functions"
+
+# Invite and share links all open the game itself; the edge function adds the preview tags.
+[[redirects]]
+  from = "/i/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/v"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/t"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/og/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

@@ -1,0 +1,11 @@
+# Local and editor files
+.DS_Store
+node_modules/
+.netlify/
+.env
+.env.*
+
+# Working notes and planning docs stay out of the public repo
+*.notes.md
+notes/
+drafts/
