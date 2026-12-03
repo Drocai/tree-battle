@@ -26,7 +26,8 @@ export function bragImg(style) {
 // Same rule as the game server's tree_clean_name.
 export function cleanName(s, fallback = 'A friend') {
   const n = String(s || '').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 16).toUpperCase();
-  return n || fallback;
+  // PLAYER is the game's stand-in for "no name set yet", so a preview treats it as no name.
+  return n && n !== 'PLAYER' ? n : fallback;
 }
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

@@ -17,6 +17,9 @@ test('cleanName keeps it short, upper case and safe', () => {
   assert.equal(cleanName('   '), 'A friend');
   assert.equal(cleanName('', ''), '');
   assert.ok(cleanName('a'.repeat(40)).length <= 16);
+  // PLAYER means no name was set, so previews fall back instead of naming PLAYER.
+  assert.equal(cleanName('player'), 'A friend');
+  assert.equal(cleanName('PLAYER', ''), '');
 });
 
 test('invite link uses the sender name and invite style', async () => {
