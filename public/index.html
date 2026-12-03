@@ -237,6 +237,9 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .ivBtns{display:grid;gap:8px;margin-top:12px}
 .ivFine{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.35}
 .iabTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
+.keepTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:8px 10px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
+.keepTip a.pill{display:inline-block;margin-top:7px;font-size:15px;padding:7px 16px;text-decoration:none}
+#lobbyKeep{max-width:420px;margin:8px auto 0}
 .ivStage{position:relative;width:min(80vw,320px);aspect-ratio:10/11;margin:0 auto;perspective:1200px;cursor:pointer;border-radius:18px}
 .ivStage>*{position:absolute;inset:0}
 .ivTapHint{position:absolute;left:0;right:0;bottom:-2px;inset:auto 0 -2px 0;font-family:var(--disp);color:#fff;font-size:18px;text-shadow:0 2px 0 #000;animation:ivPulse 1.2s ease-in-out infinite;pointer-events:none}
@@ -1772,6 +1775,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="cnt giftBtn" id="btnGift" type="button" title="Unwrap a gift"><span id="giftIco"></span><span id="giftN">0</span></button>
     </div>
     <button class="pill ghost" id="btnResume" type="button" hidden>RESUME GAME</button>
+    <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="modes" id="modes">
       <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
@@ -1897,6 +1901,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivHead">Send your challenge</div>
     <div class="ivSub">Your friend types this code in Tree Battle to accept.</div>
     <div class="ivCode" id="ivMakeCode">----</div>
+    <div class="keepTip" id="ivKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="iabTip" hidden>This match stays saved in this app, so come back here to play it. For your next one, tap ••• then Open in browser.</div>
     <div class="ivLab">1. Load your opening snowball</div>
     <div class="ivSub" style="margin:0 0 6px">Tap their tree. It lands after they decorate, so they can't dodge it.</div>
@@ -8514,9 +8519,10 @@ async function clockTick() {
   catch (e) { console.warn('TB timed endturn failed', e); toast(e.message); }
   busy = false;
 }
-$('btnResume').onclick = async () => {
+// online: open the friend match first (a seat link just brought it here).
+async function resumeGame(online) {
   try {
-    let g = LocalGame.load();
+    let g = online ? null : LocalGame.load();
     if (g && window.Saga) Saga.adopt(g);
     if (!g && ONLINE) g = await RemoteGame.resume();
     if (!g) { toast('Nothing to resume'); goLobby(); return; }
@@ -8527,7 +8533,8 @@ $('btnResume').onclick = async () => {
     if (m.a_ready && m.b_ready && mine) goBattle(); else goDecorate();
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
   } catch (e) { console.warn('TB action failed', e); toast('Could not resume: ' + e.message, 2200); }
-};
+}
+$('btnResume').onclick = () => resumeGame(false);
 // One way into a friend dare: the home card, the /c link and the victory screen.
 // tree: the decorations to start from (the tree they just played), or nothing for their saved tree.
 // The sender's name goes on the invite when the match is made, so ask for it first if there is none.
@@ -9063,6 +9070,7 @@ function openMaker() {
   if (!game || game.kind !== 'online') return;
   const m = game.match, p = prefsGet().inv || {};
   $('ivMakeCode').textContent = m.code;
+  $('ivKeep').hidden = !FRAMED;
   ivMk.style = p.s || 'card'; ivMk.aim = null;
   $('ivNote').value = typeof p.n === 'string' && p.n !== IV_NOTE_OLD ? p.n : '';
   $('ivCount').textContent = `${$('ivNote').value.length}/140`;
@@ -9231,9 +9239,54 @@ function markInviteSent() {
   const first = !game.inviteSent; game.inviteSent = true; game.save();
   if (first) prefsSet({ invSent: (prefsGet().invSent | 0) + 1 });
 }
+/* Keep my match: a friend match that survives a wiped browser.
+   Inside another site's page (itch.io on iPhone), Safari can wipe saved data when it closes,
+   and the friend match goes with it. KEEP MY MATCH opens the game in its own tab with the seat
+   in the address (#seat=...). That tab saves it and tidies the address straight away, so the
+   seat token isn't left in history or bookmarks. ?framed=1 previews the tip on the game site. */
+const FRAMED = (() => { try { return self !== top || /[?&]framed=1(&|$)/.test(location.search); } catch (e) { console.warn('TB frame check blocked, treating the page as framed', e); return true; } })();
+const SEAT_RE = /^#seat=([A-Z0-9]{4}-[A-Z0-9]{4})\.([AB])\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([01])(?:\.([A-Za-z0-9_-]{0,1400}))?$/;
+const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+function seatLink() {
+  const s = store.get(LS_ONLINE); if (!s || !s.code || !s.token || !s.seat) return '';
+  const pcs = Array.isArray(s.pieces) && s.pieces.length ? '.' + b64u(JSON.stringify(s.pieces.map(p => [p.type, p.r, p.c, p.vert ? 1 : 0, p.hue || 0]))) : '';
+  return CFG.SHARE_URL.replace(/\/$/, '') + '/#seat=' + [s.code, s.seat, s.token, s.sent ? 1 : 0].join('.') + pcs;
+}
+// Reads #seat=... once at start and tidies the address. Returns the seat to try, or null.
+// A link with a broken decorations part is refused whole, so it can never swap a saved tree for an empty one.
+function takeSeatLink() {
+  const m = SEAT_RE.exec(location.hash || ''); if (!m) return null;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { console.warn('TB could not tidy the seat address', e); }
+  let pcs = null;
+  if (m[5]) {
+    try { pcs = JSON.parse(unb64u(m[5])).map(a => ({ type: a[0], r: a[1], c: a[2], vert: !!a[3], hue: +a[4] || 0 })); }
+    catch (e) { console.warn('TB seat link decorations unreadable, link ignored', e); return null; }
+    if (!validPieces(pcs)) { console.warn('TB seat link decorations failed the board check, link ignored'); return null; }
+  }
+  return { code: m[1], seat: m[2], token: m[3], pieces: pcs, sent: m[4] === '1' };
+}
+// The server checks the seat before it replaces anything saved here, so a bad link can't cost a good match.
+async function openSeatLink(cand) {
+  let m = null;
+  try { m = await new RemoteGame().rpc('tree_get_match', { p_code: cand.code, p_token: cand.token }); }
+  catch (e) { console.warn('TB seat link refused', e); }
+  if (!m) { toast("That match link didn't open. Your saved games are as they were.", 2600); return; }
+  store.set(LS_ONLINE, cand);
+  resumeGame(true);
+}
+function wireKeep(box) {
+  const a = box.querySelector('.keepGo');
+  a.addEventListener('click', ev => {
+    const url = seatLink();
+    if (!url) { ev.preventDefault(); toast('This match is already saved here.'); return; }
+    a.href = url;   // set at tap time, so the new tab gets the latest decorations and sent state
+  });
+}
+wireKeep($('ivKeep')); wireKeep($('lobbyKeep'));
 async function lobbyResume() {
   const s0 = store.get(LS_ONLINE), btn = $('btnResume');
-  btn.classList.remove('resumeTurn');
+  btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
   if (!ONLINE || !s0 || !s0.code) return;
   try {
     const g = new RemoteGame(), m = await g.rpc('tree_get_match', { p_code: s0.code, p_token: s0.token });
@@ -9244,6 +9297,7 @@ async function lobbyResume() {
     else if (!m.b_name) btn.textContent = inviteWent(s0, m) ? 'CHALLENGE SENT: WAITING' : 'FINISH YOUR DARE';
     else if (m.a_ready && m.b_ready && m.turn === s0.seat) { btn.textContent = `YOUR TURN VS ${opp}!`; btn.classList.add('resumeTurn'); }
     else btn.textContent = `${opp}'S TURN: OPEN MATCH`;
+    $('lobbyKeep').hidden = !(FRAMED && !m.over && s0.token);
   } catch (e) { console.warn('TB lobby match check failed', e); if (/not in this match|No match/.test(e.message)) { store.del(LS_ONLINE); } }
 }
 
@@ -9368,8 +9422,10 @@ goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revea
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
 addEventListener('resize', () => { clearTimeout(paintModeArt.t); paintModeArt.t = setTimeout(() => { for (const cv of document.querySelectorAll('canvas[data-art]')) cv.dataset.done = ''; paintModeArt(); worldBanner(); }, 250); });
 
+const seatLinked = ONLINE ? takeSeatLink() : null;
 goLobby();
-(() => {
+if (seatLinked) openSeatLink(seatLinked);
+else (() => {
   let j = null;
   try { j = new URLSearchParams(location.search).get('join') || ((/^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname) || [])[1]); } catch (e) { console.warn('TB join link unreadable', e); }
   const c = (j || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
