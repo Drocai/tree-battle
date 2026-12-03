@@ -1826,7 +1826,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivHead">Send your challenge</div>
     <div class="ivSub">Your friend types this code in Tree Battle to accept.</div>
     <div class="ivCode" id="ivMakeCode">----</div>
-    <div class="iabTip" hidden>Tip: open this in Safari or Chrome so your match stays saved. Tap ••• then Open in browser.</div>
+    <div class="iabTip" hidden>This match stays saved in this app, so come back here to play it. For your next one, tap ••• then Open in browser.</div>
     <div class="ivLab">1. Load your opening snowball</div>
     <div class="ivSub" style="margin:0 0 6px">Tap their tree. It lands after they decorate, so they can't dodge it.</div>
     <div class="ivAim"><div class="art" id="ivAimArt"></div><div class="grid" id="ivAimGrid"></div></div>
@@ -9088,7 +9088,7 @@ var Profile = (() => {
   };
   const RANGES = { xp: 100000000, coins: 10000000, gifts: 10000, played: 1000000 };
 
-  let env = null, me = null, timer = null, inflight = null, again = false, applying = false;
+  let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
   let st = { s: 'idle', at: 0 };
   const listeners = [];
 
@@ -9262,10 +9262,11 @@ var Profile = (() => {
   function setStatus(s) { st = { s, at: s === 'saved' ? Date.now() : st.at }; for (const f of listeners) { try { f(st); } catch (e) { console.warn('Profile: status listener failed', e); } } paintStatus(); }
   const persist = () => { if (me) env.store.set(LS_ME, me); };
 
-  function stashPrev(m) {
+  // unsaved: progress that never reached the server, kept on the phone so it is never thrown away.
+  function stashPrev(m, unsaved) {
     if (!m || !m.id) return;
     const prev = (env.store.get(LS_PREV) || []).filter(x => x && x.id !== m.id);
-    prev.unshift({ id: m.id, token: m.token, name: m.name || 'PLAYER', at: Date.now() });
+    prev.unshift(Object.assign({ id: m.id, token: m.token, name: m.name || 'PLAYER', at: Date.now() }, unsaved ? { unsaved } : {}));
     env.store.set(LS_PREV, prev.slice(0, 3));
   }
 
@@ -9366,7 +9367,7 @@ var Profile = (() => {
       throw new Error('Save kept clashing with another device');
     })().catch(e => {
       console.warn('Profile: save failed', e);
-      if (/Player not found/.test(e.message)) { stashPrev(me); me = null; env.store.del(LS_ME); load().catch(x => console.warn('Profile: could not make a new player', x)); }
+      if (/Player not found/.test(e.message)) { stashPrev(me); me = null; env.store.del(LS_ME); if (!switching) load().catch(x => console.warn('Profile: could not make a new player', x)); }
       else { setStatus(env.win && env.win.navigator && env.win.navigator.onLine === false ? 'offline' : 'error'); schedule(RETRY_DELAY); }
       return false;
     }).finally(() => { inflight = null; if (again) { again = false; schedule(400); } });
@@ -9376,14 +9377,43 @@ var Profile = (() => {
   function flushNow() { if (me && env && hash(snapshot()) !== me.hash) save({ keepalive: true }); }
 
   // Become the player that came back from a code or a grown-up restore.
+  // Before another player takes over this device, every change of the current one must be saved,
+  // or the switch stops here with the progress still on the phone.
+  // Returns true once everything on the phone is saved for the current player.
+  // recover: make a new player if the server lost this one (only before a switch starts,
+  // never while the new player is being put in place).
+  async function drain(recover) {
+    const had = me;
+    switching = true;
+    try {
+      // A save already on its way finishes first, even when nothing new is waiting.
+      while (inflight) await inflight;
+      for (let i = 0; i < 4 && me && hash(snapshot()) !== me.hash; i++) {
+        if (inflight) await inflight;
+        else if (!(await save())) break;
+      }
+      while (inflight) await inflight;
+    } finally { switching = false; }
+    if (had && !me) {
+      if (!recover) return false;
+      // The server no longer knows this player. Make a new one that keeps this phone's progress,
+      // and let the switch wait until that is saved.
+      load().catch(e => console.warn('Profile: could not make a new player', e));
+      return false;
+    }
+    return !me || hash(snapshot()) === me.hash;
+  }
+  async function settle() {
+    if (!(await drain(true))) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
+  }
   async function takeOver(r) {
-    const other = !!(me && me.id !== r.id);
+    const old = me, other = !!(old && old.id !== r.id);
     if (other) {
-      // Save the old player's last changes first, so nothing they did is lost or written onto the new player.
-      if (inflight) await inflight;
-      if (hash(snapshot()) !== me.hash && !(await save())) console.warn('Profile: the old player\'s last changes did not save before switching');
+      // Play can go on while the code is checked, so save once more right before the new player arrives.
+      const saved = await drain();
+      if (!saved) console.warn('Profile: the old player\'s last changes did not save before switching; they stay on this phone');
       clearTimeout(timer);
-      stashPrev(me);
+      stashPrev(old, saved ? null : sanitize(snapshot()));
     }
     me = { id: r.id, token: r.token, rev: r.rev, name: r.name, backed: !!r.backed_up, hash: hash(r.data) };
     persist();
@@ -9452,13 +9482,13 @@ var Profile = (() => {
     me.backed = !!r.backed_up; persist(); return r;
   }
   const listKids = accessToken => rpc('tree_profile_guardian_list', {}, accessToken);
-  async function restoreWith(accessToken, id) { const r = await rpc('tree_profile_guardian_restore', { p_id: id }, accessToken); await takeOver(r); return r; }
+  async function restoreWith(accessToken, id) { await settle(); const r = await rpc('tree_profile_guardian_restore', { p_id: id }, accessToken); await takeOver(r); return r; }
   async function stopBackup() { const r = await rpc('tree_profile_guardian_unlink', { p_id: me.id, p_token: me.token }); me.backed = false; persist(); return r; }
   async function getCode() { if (!me) throw new Error('This player is not saved online yet'); return rpc('tree_profile_transfer_code', { p_id: me.id, p_token: me.token }); }
   async function useCode(code) {
     const c = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (c.length !== 8) throw new Error('Codes are 8 letters and numbers');
-    if (me && inflight) await inflight;
+    await settle();
     const r = await rpc('tree_profile_redeem', { p_code: c });
     await takeOver(r); return r;
   }
@@ -9732,7 +9762,7 @@ var Profile = (() => {
 Profile.rules.union.push('wDays', 'seenUnl');
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
-Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidAskAt', 'raidAskN');
+Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');
 Profile.rules.unionIn.push(['cos', 'owned']);
 Profile.init({
   store, cfg: CFG, prefsKey: LS_PREFS, adventKey: 'TB_ADVENT_V1', levelXp: LEVEL_XP,
@@ -9742,6 +9772,7 @@ Profile.init({
     Art.setPalette((PALETTES[p.pal] || PALETTES.classic).cols);
     if (document.activeElement !== $('nameInput')) $('nameInput').value = prefsGet().name || '';
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
+    if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
   },
 });
 $('wPlayer').onclick = () => Profile.openPanel();
@@ -13198,7 +13229,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
   let lastInput = 0, lastIdleAt = -Infinity, sessionStart = 0, tickIv = 0;
   let idle = null;                  // { throws, timers[], prompt } while Frasty is throwing
   let srv = null, openAt = -Infinity, opening = null;
-  let pending = null, repairQueued = 0, askQueued = false, askAfter = 0, resubChecked = false;
+  let pending = null, repairQueued = 0, askQueued = false, askAfter = 0, resubChecked = null;
   let fx = null;                    // the stage overlay: canvas, balls, splats, sparks, cracks
 
   /* ---------------------------------------------------------------- game access */
@@ -13707,7 +13738,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     const j = sub.toJSON ? sub.toJSON() : sub, who = me();
     if (!who || !j || !j.endpoint || !j.keys) throw new Error('No subscription to save');
     await rpc('tree_raid_push_save', { ...who, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, ...clock() });
-    setPrefs({ raidPush: 'on', raidPushEp: j.endpoint });
+    setPrefs({ raidPush: 'on', raidPushEp: j.endpoint, raidPushFor: who.p_id });
   }
   async function enablePush() {
     if (!pushSupported()) { toast('This browser cannot show notes. Raids will show here in the game.', 2600); return false; }
@@ -13749,14 +13780,16 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     return true;
   }
   // A browser may swap the subscription; save the current one once per session.
+  // Also runs again after switching to another saved player, so the notes follow the player on this browser.
   async function recheckSub() {
-    if (resubChecked || prefs().raidPush !== 'on' || !pushSupported()) return;
-    resubChecked = true;
+    const who = me();
+    if (!who || resubChecked === who.p_id || prefs().raidPush !== 'on' || !pushSupported()) return;
+    resubChecked = who.p_id;
     try {
       if (win().Notification.permission !== 'granted') { setPrefs({ raidPush: 'off' }); return; }
       const reg = await registration();
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(dep('CFG').VAPID_PUBLIC_KEY) }));
-      if (sub.endpoint !== prefs().raidPushEp) await saveSub(sub);
+      if (sub.endpoint !== prefs().raidPushEp || prefs().raidPushFor !== who.p_id) await saveSub(sub);
     } catch (e) { console.warn('Raids: could not check the note subscription', e); }
   }
   function canAsk() {
@@ -13845,6 +13878,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
   async function refresh(force) {
     const who = me();
     if (!who || !online()) return srv;
+    recheckSub();
     if (opening) return opening;
     if (!force && now() - openAt < OPEN_EVERY) return srv;
     openAt = now();
@@ -13855,7 +13889,6 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
       if (r.unseen > 0 && !prefs().raidsOff && homeQuiet()) showCard();
       return srv;
     }, e => { console.warn('Raids: could not check for raids', e); return srv; }).then(v => { opening = null; return v; });
-    recheckSub();
     return opening;
   }
 
@@ -13887,11 +13920,11 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
 
   const api = {
     init, onLobby, onResult, refresh, tick, calm, mountSettings, openSettings, enablePush, disablePush,
-    fight, revenge, showCard,
+    fight, revenge, showCard, syncPush: recheckSub,
     IDLE_MS, COOLDOWN_MS,
     _art: ART,
     _state: () => ({ idle: idle ? { throws: idle.throws, prompt: !!idle.prompt } : null, srv, pending, repairQueued, askQueued, lastIdleAt, lastInput, quiet: homeQuiet() }),
-    _reset: () => { if (idle) calm('reset'); clearInterval(tickIv); tickIv = 0; srv = null; openAt = -Infinity; opening = null; pending = null; repairQueued = 0; askQueued = false; askAfter = 0; resubChecked = false; lastIdleAt = -Infinity; fx = null; },
+    _reset: () => { if (idle) calm('reset'); clearInterval(tickIv); tickIv = 0; srv = null; openAt = -Infinity; opening = null; pending = null; repairQueued = 0; askQueued = false; askAfter = 0; resubChecked = null; lastIdleAt = -Infinity; fx = null; },
   };
   root.Raids = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

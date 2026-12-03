@@ -9,3 +9,6 @@ node_modules/
 *.notes.md
 notes/
 drafts/
+
+# Build output
+dist/
