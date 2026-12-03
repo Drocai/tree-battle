@@ -65,7 +65,9 @@ Deno.serve(async (req)=>{
       pvp={code, won:out.won, foeLvl:out.foeLvl, foeR};
     }
 
-    const res=await withRetry(async ()=>{
+    let paidSlot:boolean|null=null;   // the daily paid-win slot is taken once per request, not once per retry
+    let res:Response;
+    try{ res=await withRetry(async ()=>{
       const {data:p,error:pe}=await sb.from('rng_players').select('*').eq('id',uid).maybeSingle();
       if(pe) return fail(pe);
       if(!p) return J({error:'no profile'},404);
@@ -102,7 +104,7 @@ Deno.serve(async (req)=>{
       }
       // daily paid-win cap (only counts wins that would pay)
       let capped=false;
-      if(won && paid && !(await rateOk(sb,'paidwin:'+uid,DAILY_PAID_WINS,86400))){ paid=false; capped=true; }
+      if(won && paid){ if(paidSlot===null) paidSlot=await rateOk(sb,'paidwin:'+uid,DAILY_PAID_WINS,86400); if(!paidSlot){ paid=false; capped=true; } }
 
       let {scrap,xp,level,wins,losses,cores,rating,season_points}=p;
       const quests=Array.isArray(p.daily_quests)?p.daily_quests:[];
@@ -144,7 +146,7 @@ Deno.serve(async (req)=>{
         }
       }
       return J({ok:true,mode,won,reward,lvlup,ratingDelta,capped,rival,profile:np});
-    });
+    }); }catch(e){ res=fail(e); }
     // if the bank never landed, release the pvp claim so the player can retry
     if(claimed && res.status!==200) await sb.from('rng_banked').delete().eq('code',pvp.code).eq('pid',uid);
     return res;

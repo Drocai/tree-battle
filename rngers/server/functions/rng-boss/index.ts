@@ -90,14 +90,11 @@ Deno.serve(async (req)=>{
       if(defeated){
         const pool=PARTS_BY_RAR['l']; const b8=new Uint8Array(1); crypto.getRandomValues(b8);
         const id=pool[b8[0]%pool.length]; reward.cores=5; reward.kill=true; reward.part=id;
-        await withRetry(async()=>{
-          const {data:cur}=await sb.from('rng_players').select('*').eq('id',uid).maybeSingle();
-          if(!cur)return J({error:'no profile'},404);
-          const owned={...(cur.owned||{})};
-          if(owned[id])owned[id]={...owned[id],count:(owned[id].count||0)+1}; else owned[id]={count:1,level:1};
-          const w=await casUpdate(sb,uid,cur.updated_at,{cores:(cur.cores||0)+5,owned},'*');
-          if(!w)return CONFLICT; p=w; return J({ok:true});
-        });
+        // one atomic statement (sql 005, rng_grant): the kill's cores + legendary can't be lost to a write race
+        let granted=false;
+        for(let i=0;i<3&&!granted;i++){ const {data:g,error:ge}=await sb.rpc('rng_grant',{p_id:uid,p_cores:5,p_part:id});
+          if(!ge&&Array.isArray(g)&&g[0]){ p=g[0]; granted=true; } }
+        if(!granted){ console.error('boss finisher grant failed', b.cycle); reward.cores=0; reward.part=null; reward.grantFailed=true; }
       }
       return J({ok:true,dmg,bossHp:newHp,max_hp:maxHp,mine:Number(p.boss_dmg)||0,defeated,reward,cooldownMs:HIT_CD,scrap:p.scrap,cores:p.cores,owned:p.owned});
     }

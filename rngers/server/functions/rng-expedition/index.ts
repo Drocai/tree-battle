@@ -33,7 +33,8 @@ Deno.serve(async (req)=>{
       let run=p.expedition;
 
       if(action==='enter'){
-        if(run && !run.done) return J({ok:true, run, power, best:best0, resumed:true});           // resume an in-progress run
+        // resume an in-progress run, and a finished one whose haul wasn't extracted yet (extract clears it)
+        if(run && (!run.done || !run.dead)) return J({ok:true, run, power, best:best0, resumed:true});
         const now=Date.now(), last=p.last_expedition?new Date(p.last_expedition).getTime():0;
         if(now-last<CD) return J({error:'cooldown', waitMs:CD-(now-last)},429);
         run={ path:genPath(), pos:0, maxd:MAXD, haul:{scrap:0,cores:0,parts:[],shards:[]}, done:false, dead:false };

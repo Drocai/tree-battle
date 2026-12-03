@@ -24,7 +24,7 @@ async function sha256(s:string){
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function code(){ const s=randCode(8); return 'RNG-'+s.slice(0,4)+'-'+s.slice(4); }   // same RNG-XXXX-XXXX format
-const SKIN_PRICES:Record<number,number>={3:5,4:8};
+const SKIN_PRICES:Record<number,number>={3:5,4:8,5:8,6:10,7:10,8:12,9:15};   // same table as rng-cosmetic and the Forge
 function crewCode(){ return randCode(5); }
 function refCode(){ return randCode(6); }
 const REFEREE_CORES=2, INVITER_CORES=3, INVITER_CAP=50;
@@ -67,6 +67,7 @@ Deno.serve(async (req)=>{
       const {data:res,error}=await sb.rpc('rng_rotate_id',{p_old:uid,p_new:nid});
       if(error) return fail(error);
       if(res==='ok'||res==='already'||res==='missing') return J({ok:true,id:nid});
+      if(res==='done') return J({error:'already moved'},409);
       return J({error:String(res)},409);
     }
     let p:any=await ensure(sb,uid,req);
@@ -100,13 +101,8 @@ Deno.serve(async (req)=>{
       });
       if(!np) return r1;
       if(already) return J({ok:false,reason:'already',profile:pubProfile(np)});
-      // inviter: CAS so the cap and the balance can't be raced
-      await withRetry(async()=>{
-        const {data:ic}=await sb.from('rng_players').select('id,cores,ref_count,updated_at').eq('id',inv.id).maybeSingle();
-        if(!ic || (ic.ref_count||0)>=INVITER_CAP) return J({ok:true});
-        const w=await casUpdate(sb,inv.id,ic.updated_at,{cores:(ic.cores||0)+INVITER_CORES,ref_count:(ic.ref_count||0)+1});
-        return w?J({ok:true}):CONFLICT;
-      });
+      // inviter: one atomic statement (cap + balance), so it can't lose a race or run out of retries
+      for(let i=0;i<3;i++){ const {error:ie}=await sb.rpc('rng_credit_inviter',{p_id:inv.id,p_cores:INVITER_CORES,p_cap:INVITER_CAP}); if(!ie) break; }
       return J({ok:true,granted:REFEREE_CORES,inviter:cleanName(inv.handle)||'A RNGER',profile:pubProfile(np)});
     }
 
@@ -201,27 +197,15 @@ Deno.serve(async (req)=>{
       const c=(body.code||'').toString().trim().toUpperCase().slice(0,32);
       if(!/^RNG-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)) return J({error:'invalid code'},404);
       const h=await sha256(c);
-      const {data:src0}=await sb.from('rng_players').select('id').eq('recovery_hash',h).maybeSingle();
-      if(!src0) return J({error:'invalid code'},404);
-      if(src0.id===uid) return J({error:'that code belongs to this device'},409);
-      // Claim the code first: exactly one redeemer can flip recovery_hash from h to null.
-      const {data:src}=await sb.from('rng_players').update({recovery_hash:null}).eq('id',src0.id).eq('recovery_hash',h).select('*').maybeSingle();
-      if(!src) return J({error:'invalid code'},404);
-      const copy:any={};
-      for(const k of ['handle','scrap','cores','level','xp','rank','rating','season_points',
-        'wins','losses','streak','last_login','last_scavenge','owned','loadout','daily_quests','pity',
-        'skin','skins','defense','raids','pass_premium','pass_claimed','bundle_bought','crew_id',
-        'aura','auras','title','titles','exp_best']) copy[k]=src[k];
-      copy.updated_at=new Date().toISOString();
-      const {data,error}=await sb.from('rng_players').update(copy).eq('id',uid).select('*').single();
-      if(error){ await sb.from('rng_players').update({recovery_hash:h}).eq('id',src.id).is('recovery_hash',null); return fail(error); }
-      // The account MOVED: the old device gets a fresh rig instead of keeping a full duplicate.
-      await sb.from('rng_players').update({
-        handle:null, scrap:120, cores:5, level:1, xp:0, rank:'SCRAPLING', rating:1000, season_points:0,
-        wins:0, losses:0, streak:0, owned:SEED_OWNED, loadout:SEED_LOAD, daily_quests:[], pity:0,
-        skin:0, skins:[0,1,2], defense:null, raids:[], pass_premium:false, pass_claimed:[], bundle_bought:false,
-        crew_id:null, aura:0, auras:[0], title:0, titles:[0], boss_dmg:0, exp_best:0, expedition:null,
-        updated_at:new Date().toISOString() }).eq('id',src.id);
+      // One database transaction (sql 005, rng_recover) locks both rows, claims the code, copies the account
+      // (timers keep the later value) and resets the source. A code issued mid-transfer waits on the lock
+      // and lands on the already-reset rig, so the account can't be cloned.
+      const {data:res,error:re}=await sb.rpc('rng_recover',{p_dst:uid,p_hash:h,p_seed_owned:SEED_OWNED,p_seed_load:SEED_LOAD});
+      if(re) return fail(re);
+      if(res==='self') return J({error:'that code belongs to this device'},409);
+      if(res!=='ok') return J({error:'invalid code'},404);
+      const {data,error}=await sb.from('rng_players').select('*').eq('id',uid).single();
+      if(error) return fail(error);
       return J({ok:true, profile:pubProfile(data)});
     }
 
