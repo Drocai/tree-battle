@@ -228,6 +228,12 @@ Deno.serve(async (req)=>{
       const c=(body.code||'').toString().trim().toUpperCase().slice(0,32);
       if(!/^RNG-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)) return J({error:'invalid code'},404);
       const h=await sha256(c);
+      // A moved account is not a new player: mark the first-crate gift as used on this device BEFORE the move,
+      // so recovering onto fresh devices can't re-earn it (rng-crate keeps the mark in rng_rate, never purged).
+      // Only when the code is real, so a bad guess never costs a new player the gift. Fails closed.
+      const {data:src}=await sb.from('rng_players').select('id').eq('recovery_hash',h).maybeSingle();
+      if(!src) return J({error:'invalid code'},404);
+      if(src.id!==uid){ const {error:me}=await sb.rpc('rng_rate_hit',{p_key:'first-crate:'+uid,p_max:1,p_window:2000000000}); if(me) return J({error:'busy, try again'},409); }
       // One database transaction (sql 005, rng_recover) locks both rows, claims the code, copies the account
       // (timers keep the later value) and resets the source. A code issued mid-transfer waits on the lock
       // and lands on the already-reset rig, so the account can't be cloned.
