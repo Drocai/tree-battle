@@ -7962,6 +7962,16 @@ function setScreen(which) {
   screen = which; sizeBoards();
   if (which !== 'battle' && clock && clock.iv) clockStop();
 }
+// Server errors are short sentences written for players ("Not your turn"), so they show as they are.
+// Anything technical (a dropped connection, a code error, a database message) becomes a plain line instead,
+// so a kid never reads "TypeError" or "Failed to fetch". The real error still goes to the console first.
+const TECH_ERR = /error|undefined|null|json|token|jwt|pgrst|status code|function|schema|permission|denied|violates|relation|column|[{}<>()_=;]/i;
+function plainErr(e, fallback) {
+  const m = String((e && e.message) || '').trim();
+  if (/fetch|network|load failed|offline|timed? ?out|abort/i.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'Lost the connection. Try again in a moment.';
+  if (m && m.length <= 90 && /^[A-Z]/.test(m) && !TECH_ERR.test(m)) return m;
+  return fallback;
+}
 function toast(t, ms = 1500) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), ms); }
 // Big festive banners, queued so they never overlap.
 const bannerQ = []; let bannerBusy = false;
@@ -8221,7 +8231,7 @@ const HeroScene = (() => {
   // The brag card of your tree, plus a Battle this tree link once you've saved a layout.
   shareBtn.addEventListener('click', () => {
     if (typeof Studio === 'undefined' || !Studio.share) { console.warn('Home SHARE: Studio is not loaded'); toast('Sharing is not ready yet. Try again in a moment.', 2200); return; }
-    Promise.resolve(Studio.share(shareBtn)).catch(e => { console.warn('Home SHARE failed', e); toast('Could not share your tree: ' + e.message, 2400); });
+    Promise.resolve(Studio.share(shareBtn)).catch(e => { console.warn('Home SHARE failed', e); toast(plainErr(e, 'Could not share your tree. Try again in a moment.'), 2400); });
   });
   // Reduced motion gets a gentle fade-in on the first visit instead of the light show.
   if (reduce && !prefsGet().litUp) {
@@ -8531,7 +8541,7 @@ async function clockTick() {
   if (!game || busy || game.match.turn !== game.seat || game.match.over) return;
   busy = true;
   try { banner("TIME'S UP!", 'miss', `${oppName()}'s turn`); await game.takeTurn('0,0', 'endturn'); renderBattle(false); }
-  catch (e) { console.warn('TB timed endturn failed', e); toast(e.message); }
+  catch (e) { console.warn('TB timed endturn failed', e); toast(plainErr(e, 'That turn did not go through. Try again.'), 2000); }
   busy = false;
 }
 // online: open the friend match first (a seat link just brought it here).
@@ -8547,7 +8557,7 @@ async function resumeGame(online) {
     seen.A = shotsOf(m, 'A').length; seen.B = shotsOf(m, 'B').length;
     if (m.a_ready && m.b_ready && mine) goBattle(); else goDecorate();
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
-  } catch (e) { console.warn('TB action failed', e); toast('Could not resume: ' + e.message, 2200); }
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); }
 }
 $('btnResume').onclick = () => resumeGame(false);
 // One way into a friend dare: the home card, the /c link and the victory screen.
@@ -8586,7 +8596,7 @@ async function makeDare(tree) {
     selected = 'top'; vert = false;
     goDecorate();
   }
-  catch (e) { console.warn('TB action failed', e); toast('Could not create: ' + e.message, 2400); game = null; if (screen !== 'lobby') goLobby(); }
+  catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the match. Try again.'), 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
 }
 $('btnCreate').onclick = () => startDare();
@@ -8679,7 +8689,7 @@ $('btnReady').onclick = async () => {
   if (busy) return; busy = true;
   const g = game;
   try { await g.readyUp(pieces); if (game !== g) { busy = false; return; } if (typeof Defense !== 'undefined') Defense.saveTree(pieces, game); Sound.turn(); renderDecorate(); if (game.kind === 'online' && game.seat === 'A' && !game.match.b_ready && !game.rematchOf && !(typeof MM !== 'undefined' && MM.isRandom())) openMaker(); }
-  catch (e) { console.warn('TB action failed', e); toast(e.message, 1800); }
+  catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not get ready. Try again.'), 1800); }
   busy = false;
   if (game && game.match.a_ready && game.match.b_ready) goBattle();
 };
@@ -8876,12 +8886,12 @@ $('batBoard').addEventListener('click', async e => {
   if (!AREA_WEAPONS.includes(nextAction) && !cell.classList.contains('open')) return;
   busy = true;
   try { await game.takeTurn(k, nextAction); nextAction = 'snowball'; renderBattle(); }
-  catch (err) { console.warn('TB action failed', err); toast(err.message); }
+  catch (err) { console.warn('TB action failed', err); toast(plainErr(err, 'That throw did not go through. Try again.'), 2000); }
   busy = false;
 });
 $('btnEndTurn').onclick = async () => {
   if (!game || busy) return; busy = true;
-  try { await game.takeTurn('0,0', 'endturn'); renderBattle(); } catch (err) { console.warn('TB action failed', err); toast(err.message); }
+  try { await game.takeTurn('0,0', 'endturn'); renderBattle(); } catch (err) { console.warn('TB action failed', err); toast(plainErr(err, 'That throw did not go through. Try again.'), 2000); }
   busy = false;
 };
 $('btnToLobby').onclick = () => goLobby();
@@ -8992,7 +9002,7 @@ $('btnAgain').onclick = async () => {
       await old.stop(); attach(g); g.rematchOf = opp; g.mm = typeof MM !== 'undefined' && MM.isRandom(old); g.bind(d); if (g.mm) MM.adopt(g.match);
       $('overlay').classList.remove('show'); pieces = autoPieces(); goDecorate(); Sound.bells();
       toast(d.seat === 'A' ? `Rematch! Decorate, then ${opp} taps REMATCH to join` : `Rematch on vs ${opp}!`, 2400);
-    } catch (e) { console.warn('TB action failed', e); toast(e.message, 2400); }
+    } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the rematch. Try again.'), 2400); }
     busy = false; return;
   }
   if (window.Saga && Saga.again()) return;
@@ -9127,14 +9137,14 @@ $('ivSend').onclick = async () => {
       subject: `${myName()} challenged you to Tree Battle`, kind: 'invite',
     });
     markInviteSent(); Sound.bells(); renderDecorate();
-  } catch (e) { console.warn('TB action failed', e); toast(e.message, 2400); }
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not send the challenge. Try again.'), 2400); }
   busy = false;
 };
 $('ivCopy').onclick = async () => {
   if (busy) return; busy = true;
   let saved = false;
   try { const text = await ivCommit(); saved = true; await navigator.clipboard.writeText(text); markInviteSent(); toast('Invite copied. Paste it in a text or post.', 2400); }
-  catch (e) { if (e.message === 'Decorate your tree first' || e.unkind) toast(e.message, 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim), url: inviteLink(game.match.code), kind: 'invite' }); if (saved) markInviteSent(); } }
+  catch (e) { if (e.message === 'Decorate your tree first' || e.unkind) toast(plainErr(e, 'Decorate your tree first'), 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim), url: inviteLink(game.match.code), kind: 'invite' }); if (saved) markInviteSent(); } }
   busy = false;
 };
 
@@ -9210,7 +9220,7 @@ $('ivGo').onclick = async () => {
     pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces(); selected = 'top'; vert = false;
     $('ivOpen').classList.remove('show'); ivInfo = null;
     goDecorate(); banner('CHALLENGE ACCEPTED!', 'green', 'Free Snowball Blaster added');
-  } catch (e) { console.warn('TB action failed', e); toast('Could not join: ' + e.message, 2400); game = null; }
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not join that match. Check the code and try again.'), 2400); game = null; }
   busy = false;
 };
 
@@ -9226,7 +9236,7 @@ function checkNudges(m) {
 }
 $('btnNudge').onclick = async () => {
   if (!game || game.kind !== 'online' || busy) return; busy = true;
-  try { await game.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(e.message, 2000); }
+  try { await game.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
   busy = false;
 };
 const _onMatch0 = onMatch;
@@ -10089,7 +10099,7 @@ var Profile = (() => {
       console.warn('Profile panel:', what, e);
       const m = e && e.message || '';
       toastMsg(/did not work|Too many|Codes are|Check the email|backs up 12|Connect|not available/.test(m) ? m
-        : /Player not found/.test(m) ? 'That player could not be found' : 'Something went wrong. Try again.', 2600);
+        : /Player not found/.test(m) ? 'That player could not be found' : 'That did not go through. Try again in a moment.', 2600);
     } finally {
       busy = false;
       if (el && el.disabled !== undefined) el.disabled = false;
@@ -13383,7 +13393,7 @@ var Studio = (() => {
       await g.readyUp(clone(saved()));
       if (!g.stopped) { const rd = glob('renderDecorate'); if (typeof rd === 'function') rd(); om(); }
     } catch (e) {
-      console.warn('Studio: dare could not start', e); toast('Could not start the dare: ' + e.message, 2400);
+      console.warn('Studio: dare could not start', e); toast(typeof plainErr === 'function' ? plainErr(e, 'Could not start the dare. Try again.') : 'Could not start the dare. Try again.', 2400);
       const gl = glob('goLobby'); if (g && !g.match && typeof gl === 'function') gl();
     }
     working(b, false);
