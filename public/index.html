@@ -189,6 +189,8 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .rewards svg{width:48px;height:48px}
 .vstats{font-size:12.5px;font-weight:800;color:var(--muted);margin-top:8px}
 .vbtns{display:grid;gap:12px;padding:14px 26px 8px}
+.vDare{display:grid;gap:5px}.vDare[hidden]{display:none}.vDareSub{font-size:12.5px;font-weight:800;color:var(--muted)}
+#dareName .nameIn{margin:12px 0 4px;text-align:center}
 .vic .fire{height:96px;margin-top:4px}
 .vic .fire svg{width:100%;height:100%;display:block}
 .linkBtn{background:none;border:0;color:var(--muted);font-weight:900;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 10px}
@@ -1810,6 +1812,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="advNote" id="rAdv"></div>
     <div class="vbtns">
       <button class="pill green big" id="btnAgain" type="button">REMATCH?</button>
+      <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">DARE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
       <div class="shareRow"><button class="pill blue" id="btnShareResult" type="button">SHARE THE BATTLE</button><button class="pill blue" id="btnShareTree" type="button">SHARE MY TREE</button></div>
       <button class="pill ghost" id="btnCopyResult" type="button">COPY RESULT TEXT</button>
       <button class="linkBtn" id="btnResultLobby" type="button">Back to lobby</button>
@@ -1821,6 +1824,17 @@ html.st-lock,html.st-lock body{overflow:hidden}
 
 <div class="overlay" id="unlockOv" role="dialog" aria-label="Nice one"><div class="unl"><div class="rays"></div><div class="kick" id="unlKick">NICE ONE!</div><div class="art"><canvas id="unlArt"></canvas></div><h2 id="unlName"></h2><p id="unlLine"></p><button class="pill green big" id="unlGo" type="button">PLAY IT NOW</button><button class="linkBtn" id="unlLater" type="button">Later</button></div></div>
 
+<div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
+  <div class="ivWrap">
+    <div class="ivHead">Who's the dare from?</div>
+    <div class="ivSub">Your friend sees this name on the invite.</div>
+    <input class="nameIn" id="dareNameIn" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false" aria-label="Your name">
+    <div class="ivBtns">
+      <button class="pill green big" id="dareNameGo" type="button">LET'S GO</button>
+      <button class="linkBtn" id="dareNameClose" type="button">Not now</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="ivMaker" role="dialog" aria-label="Send your challenge">
   <div class="ivWrap">
     <div class="ivHead">Send your challenge</div>
@@ -8268,12 +8282,45 @@ $('btnResume').onclick = async () => {
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
   } catch (e) { console.warn('TB action failed', e); toast('Could not resume: ' + e.message, 2200); }
 };
-$('btnCreate').onclick = async () => {
+// One way into a friend dare: the home card, the /c link and the victory screen.
+// tree: the decorations to start from (the tree they just played), or nothing for their saved tree.
+// The sender's name goes on the invite when the match is made, so ask for it first if there is none.
+function startDare(tree) {
+  if (busy || !ONLINE) return;
+  if (myName() === 'PLAYER') { askDareName(tree); return; }
+  makeDare(tree);
+}
+let dareTree = null;
+function askDareName(tree) {
+  dareTree = tree || null;
+  $('dareNameIn').value = '';
+  $('dareName').classList.add('show');
+  setTimeout(() => $('dareNameIn').focus(), 60);
+}
+function dareNameGo() {
+  const name = ($('dareNameIn').value || '').trim().toUpperCase().slice(0, 16);
+  if (!name) { toast('Type the name your friend will see'); const n = $('dareNameIn'); n.classList.remove('shake'); void n.offsetWidth; n.classList.add('shake'); n.focus(); return; }
+  $('nameInput').value = name; prefsSet({ name });
+  $('nameInput').dispatchEvent(new Event('input'));
+  $('dareName').classList.remove('show');
+  const tree = dareTree; dareTree = null;
+  makeDare(tree);
+}
+$('dareNameGo').onclick = dareNameGo;
+$('dareNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') dareNameGo(); });
+$('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dareTree = null; if (screen !== 'lobby') goLobby(); };
+async function makeDare(tree) {
   if (busy) return; busy = true;
-  try { const g = new RemoteGame(); attach(g); await g.create(myName()); pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces(); goDecorate(); toast('Match created: ' + g.match.code, 2200); }
-  catch (e) { console.warn('TB action failed', e); toast('Could not create: ' + e.message, 2400); game = null; }
+  try {
+    const g = new RemoteGame(); attach(g); await g.create(myName());
+    pieces = tree && tree.length ? JSON.parse(JSON.stringify(tree)) : ((typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces());
+    selected = 'top'; vert = false;
+    goDecorate(); toast('Match created: ' + g.match.code, 2200);
+  }
+  catch (e) { console.warn('TB action failed', e); toast('Could not create: ' + e.message, 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
-};
+}
+$('btnCreate').onclick = () => startDare();
 $('btnJoin').onclick = () => {
   const code = ($('joinCodeInput').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 8) { toast('Type your friend\'s code, like ABCD-1234'); return; }
@@ -8572,8 +8619,12 @@ function onMatch(m) {
 
 /* ---------- result ---------- */
 let lastResult = null;
+let lastTree = null;
 function showResult(m) {
   lastResult = m;
+  const soloDare = game.kind === 'cpu' && !(window.Saga && Saga.isTrail(game)) && ONLINE && !CFG.PORTAL;
+  lastTree = soloDare && pieces && pieces.length ? JSON.parse(JSON.stringify(pieces)) : null;
+  $('vDare').hidden = !soloDare;
   const me = game.seat, win = m.over.winner === me, s = me.toLowerCase();
   const shots = shotsOf(m, me).length, hits = m[s + '_hits'], acc = shots ? Math.round(hits / shots * 100) : 0;
   const starsN = win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : 0;
@@ -8700,6 +8751,7 @@ function rematchState(m) {
     btn.textContent = `JOIN ${oppName()}'S REMATCH!`; btn.classList.add('resumeTurn');
   }
 }
+$('btnDareResult').onclick = () => { if (busy) return; $('overlay').classList.remove('show'); startDare(lastTree); };
 $('btnResultLobby').onclick = () => { if (window.Saga && Saga.toMap()) return; $('overlay').classList.remove('show'); goLobby(); };
 
 /* ---------- invites: card, gift, tree or snowball ---------- */
@@ -9062,6 +9114,12 @@ goLobby();
   try { j = new URLSearchParams(location.search).get('join') || ((/^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname) || [])[1]); } catch (e) { console.warn('TB join link unreadable', e); }
   const c = (j || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (c.length === 8 && ONLINE) { $('joinCodeInput').value = c.slice(0, 4) + '-' + c.slice(4); openInvite(c.slice(0, 4) + '-' + c.slice(4)); }
+  // /c is the dare link from videos and bios: straight to decorating, then the challenge.
+  // The address goes back to / so a reload doesn't make a second match.
+  else if (/^\/c\/?$/.test(location.pathname) && ONLINE && !CFG.PORTAL) {
+    try { history.replaceState(null, '', '/' + location.search + location.hash); } catch (e) { console.warn('TB could not tidy the /c address', e); }
+    startDare();
+  }
 })();
 window.TreeBattle = { Art, applyTurn, autoPieces, cpuMove, newMatch, validBoard, validPieces, boardMap, fatPieces, slimPieces, LocalGame, BOARD_CELLS, WEAPONS, resultCardSVG };
 

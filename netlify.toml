@@ -16,6 +16,10 @@
   from = "/t"
   to = "/index.html"
   status = 200
+[[redirects]]
+  from = "/c"
+  to = "/index.html"
+  status = 200
 
 [[headers]]
   for = "/og/*"

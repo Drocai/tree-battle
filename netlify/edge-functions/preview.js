@@ -4,6 +4,7 @@
 //                        (style 'brag:<room>.<ornaments>.<topper>.<lights>' is a shared tree: look only, never placement)
 //   /v?w=NAME&l=NAME     a shared battle result (both trees)
 //   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
+//   /c                   the dare link from videos and bios: opens straight into decorating a tree to send
 const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
 const SB_KEY = 'sb_publishable_ss16Tam8QkSd-jxFuHUNeA_JUZreoNI';
 const DESC_PLAY = 'Free Christmas battle game. Plays right in your browser on iPhone or Android, no app to install.';
@@ -66,6 +67,9 @@ export async function buildMeta(url) {
     const title = w && l ? `${w} crushed ${l} at Tree Battle!` : 'Tree Battle: see how the battle ended';
     return { title, desc: `See both trees after the battle, every hit and miss. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
   }
+  if (p === '/c' || p === '/c/') {
+    return { title: 'Tree Battle: decorate your tree, dare someone to knock it down', desc: 'A free Christmas game for two. Plays in your browser, nothing to download.', img: 'dare' };
+  }
   if (p === '/t' || p === '/t/') {
     const by = cleanName(q.get('by'), ''), vs = cleanName(q.get('vs'), ''), won = q.get('r') === 'w';
     const title = by ? (vs ? (won ? `${by}'s tree beat ${vs} at Tree Battle!` : `${by}'s tree after Tree Battle with ${vs}`) : `${by}'s Christmas tree`) : 'A Tree Battle Christmas tree';
@@ -112,4 +116,4 @@ export default async (request, context) => {
   return new Response(out, { status: 200, headers });
 };
 
-export const config = { path: ['/i/*', '/v', '/t'], onError: 'bypass' };
+export const config = { path: ['/i/*', '/v', '/t', '/c'], onError: 'bypass' };
