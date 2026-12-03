@@ -7985,6 +7985,12 @@ const HeroScene = (() => {
     ctx.drawImage(skyL, 0, 0); ctx.drawImage(offL, 0, 0);
     const lit = R.lit || [], k = Math.max(0, Math.min(1, (R.t - REV.wait) / REV.sweep)), n = Math.round(k * lit.length);
     R.on = lit.slice(0, n);
+    // the tree waits in shadow and brightens as its lights come on
+    const dim = .55 * (1 - k); if (dim > .01) {
+      const cy = G.fy - G.th * .5, rr = G.th * .75, g = ctx.createRadialGradient(G.lx, cy, rr * .2, G.lx, cy, rr);
+      g.addColorStop(0, `rgba(4,10,28,${dim})`); g.addColorStop(1, 'rgba(4,10,28,0)');
+      ctx.fillStyle = g; ctx.fillRect(G.lx - rr, cy - rr, rr * 2, rr * 2);
+    }
     if (n) {  // a lit bulb is the same spot of the finished tree showing through
       ctx.save(); ctx.beginPath();
       for (const l of R.on) { ctx.moveTo(l.x + 3.4 * s, l.y); ctx.arc(l.x, l.y, 3.4 * s, 0, 6.283); }
