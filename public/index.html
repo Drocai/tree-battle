@@ -190,7 +190,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .vstats{font-size:12.5px;font-weight:800;color:var(--muted);margin-top:8px}
 .vbtns{display:grid;gap:12px;padding:14px 26px 8px}
 .vDare{display:grid;gap:5px}.vDare[hidden]{display:none}.vDareSub{font-size:12.5px;font-weight:800;color:var(--muted)}
-#dareName .nameIn{margin:12px 0 4px;text-align:center}
+#dareName{z-index:60}#dareName .nameIn{margin:12px 0 4px;text-align:center}
 .vic .fire{height:96px;margin-top:4px}
 .vic .fire svg{width:100%;height:100%;display:block}
 .linkBtn{background:none;border:0;color:var(--muted);font-weight:900;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 10px}
@@ -1880,7 +1880,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -8287,12 +8287,13 @@ $('btnResume').onclick = async () => {
 // The sender's name goes on the invite when the match is made, so ask for it first if there is none.
 function startDare(tree) {
   if (busy || !ONLINE) return;
-  if (myName() === 'PLAYER') { askDareName(tree); return; }
-  makeDare(tree);
+  withSenderName(() => makeDare(tree));
 }
-let dareTree = null;
-function askDareName(tree) {
-  dareTree = tree || null;
+// Every dare (home card, /c, victory screen, Decorate My Tree) goes through here: then() runs once the player has a name.
+let dareThen = null;
+function withSenderName(then) {
+  if (myName() !== 'PLAYER') { then(); return; }
+  dareThen = then;
   $('dareNameIn').value = '';
   $('dareName').classList.add('show');
   setTimeout(() => $('dareNameIn').focus(), 60);
@@ -8303,12 +8304,12 @@ function dareNameGo() {
   $('nameInput').value = name; prefsSet({ name });
   $('nameInput').dispatchEvent(new Event('input'));
   $('dareName').classList.remove('show');
-  const tree = dareTree; dareTree = null;
-  makeDare(tree);
+  const then = dareThen; dareThen = null;
+  if (then) then();
 }
 $('dareNameGo').onclick = dareNameGo;
 $('dareNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') dareNameGo(); });
-$('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dareTree = null; if (screen !== 'lobby') goLobby(); };
+$('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dareThen = null; if (screen !== 'lobby') goLobby(); };
 async function makeDare(tree) {
   if (busy) return; busy = true;
   try {
@@ -13038,6 +13039,9 @@ var Studio = (() => {
   }
   async function dare(b) {
     const RG = glob('RemoteGame'), attach = glob('attach'), gd = glob('goDecorate'), om = glob('openMaker'), myName = glob('myName');
+    // No name yet: ask first (the dialog sits above this screen), then carry on with the same dare.
+    const ask = glob('withSenderName');
+    if (typeof ask === 'function' && typeof myName === 'function' && myName() === 'PLAYER') { ask(() => dare(b)); return; }
     working(b, true, 'Getting your dare ready');
     let g = null;
     try {
