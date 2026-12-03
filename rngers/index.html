@@ -757,6 +757,8 @@ function botSVG(seed,parts,size,skin,aura,opt){
 const RAR_COL={c:'#8b9499',r:'#4ec3ff',e:'#c97aff',l:'#ffb13a'};
 const ICON_CROP={head:'38 12 44 34',chassis:'24 36 72 86',core:'44 46 32 32',weapon:'-16 12 58 62'};
 const MOD_CROP={p9:'72 22 30 30',p10:'72 56 32 30',p16:'4 24 40 26',p25:'38 16 44 40',p26:'28 30 64 32'};
+// square crop around each part's own drawing (measured from the drawing's bounds, 3 units of margin)
+const PART_CROP={"p1":"45 22.5 30 30","p2":"43 15.9 34.1 34.1","p3":"20.5 42 79 79","p4":"20.5 43 79 79","p5":"1.5 15 63 63","p6":"-3 45.5 41 41","p7":"49 51 22 22","p8":"44 46 32 32","p9":"71.5 23 29 29","p10":"76.5 58 27 27","p11":"39 14 42 42","p12":"40 13 40 40","p13":"20.5 43 79 79","p14":"-11.5 19 60 60","p15":"47 49 26 26","p16":"0 19 37 37","p17":"11 56 26 26","p18":"-6 19 52 52","p19":"-14 39.5 52 52","p20":"-7 44 45 45","p21":"19.5 41 81 81","p22":"17 36 86 86","p23":"38.4 15.4 43.2 43.2","p24":"48 50 24 24","p25":"39.5 13.5 41 41","p26":"21 14 80 80"};
 function partIcon(id,size){
   const p=partById(id); if(!p) return '<svg viewBox="0 0 60 60"></svg>';
   const hc=HOUSES[p.set]?HOUSES[p.set].color:'#8b9499';
@@ -765,7 +767,7 @@ function partIcon(id,size){
   parts[key]=id;
   const own=(S&&S.ownedMap&&S.ownedMap[id])?S.ownedMap[id].level||1:1;
   parts.lv[key]=own; parts.mx[key]=maxLvlOf(id);
-  const crop=p.slot==='mod'?(MOD_CROP[id]||'30 20 60 60'):ICON_CROP[p.slot];
+  const crop=PART_CROP[id]||(p.slot==='mod'?(MOD_CROP[id]||'30 20 60 60'):ICON_CROP[p.slot]);
   return botSVG(hashStr(id),parts,size||60,{c:[hc,shade(hc,.42)]},0,{only:p.slot,crop,rim:RAR_COL[p.rar]});
 }
 function partSVG(type,seed){ return partIcon(typeof seed==='string'?seed:'p1'); }   // legacy name
