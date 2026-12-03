@@ -352,6 +352,13 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .myTag .pen{width:11px;height:11px;flex:none;color:#ffe08a}
 .myTag:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
 .myTag:active{transform:translateX(-50%) scale(.96)}
+/* SHARE on your tree's right side. HeroScene sets left/top from the painted tree. 44px tall to tap. */
+.treeShare{position:absolute;z-index:2;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 9px;border-radius:999px;font-family:var(--disp);font-size:13px;letter-spacing:.5px;color:#4a2a00;background:linear-gradient(180deg,#ffe9a8,#f2b632);border:2px solid #fff6d6;box-shadow:0 3px 0 #8a5a0c,0 6px 14px rgba(0,0,0,.35);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .4s ease}
+.treeShare svg{width:16px;height:16px;flex:none}
+.treeShare:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.treeShare:active{transform:translate(-50%,-50%) scale(.95)}
+.treeShare[aria-busy="true"]{opacity:.6}
+.treeShare.wait{opacity:0;pointer-events:none}
 .profile{position:relative;z-index:2;display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:7px 12px 7px 8px;margin-top:-26px;border-radius:999px;border:2px solid transparent;
   background:linear-gradient(180deg,rgba(14,34,72,.94),rgba(8,20,46,.94)) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 .lvl{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:20px;color:#3a2000;background:radial-gradient(circle at 35% 30%,#fff6c8,#f3c440 55%,#a86a0c);border:2px solid #fff1b0}
@@ -1731,6 +1738,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <h1 class="logo" aria-label="Tree Battle Ultimate"><span class="lw l1" data-t="TREE" aria-hidden="true">TREE</span><span class="lw l2" data-t="BATTLE" aria-hidden="true">BATTLE</span><span class="ult" aria-hidden="true"><i>ULTIMATE</i></span></h1>
       <div class="pops" id="heroPops" aria-hidden="true"></div>
       <button type="button" class="myTag" id="myTag"></button>
+      <button type="button" class="treeShare" id="treeShare" aria-label="Share my tree. The decorations stay hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 7.5L12 3l4.5 4.5M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SHARE</span></button>
     </div>
     <div class="profile" id="profileBar">
       <div class="lvl" id="lvl">1</div>
@@ -7898,7 +7906,7 @@ function heroTreeH(W, H) {
   return Math.min(H * (W / H > 1.5 ? .64 : .5), lx / .42);
 }
 const HeroScene = (() => {
-  const cv = $('heroCv'), stage = $('stage'), pops = $('heroPops'), tag = $('myTag');
+  const cv = $('heroCv'), stage = $('stage'), pops = $('heroPops'), tag = $('myTag'), shareBtn = $('treeShare');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let look = { bg: 'night', pal: null, top: 'star', lights: 50 };
   let W = 0, H = 0, dpr = 1, s = 1, base = null, ctx = null, Lt = null, Rt = null, G = null, ok = true;
@@ -7949,6 +7957,9 @@ const HeroScene = (() => {
     const bc = base.getContext('2d'); bc.drawImage(skyL, 0, 0); bc.drawImage(treeL, 0, 0);
     if (reveal) { reveal.lit = Lt.lights.slice().sort((a, b) => a.x - b.x); reveal.top = [lx, fy - th - 2 * s]; }
     tag.style.left = (lx / dpr) + 'px'; paintTag();
+    // SHARE hugs the right side of your tree, a little under halfway up, clear of the snowman.
+    shareBtn.style.left = ((lx + th * .34) / dpr) + 'px'; shareBtn.style.top = ((fy - th * .4) / dpr) + 'px';
+    shareBtn.classList.toggle('wait', !!reveal);
     splats = []; shots = []; shards = [];
   }
   function targetOn(tree) {
@@ -8029,7 +8040,7 @@ const HeroScene = (() => {
     } else ctx.drawImage(base, 0, 0);
     Paint.sceneAnim(ctx, cv.width, cv.height, bg, t, { s });
     Paint.glow(ctx, paintMake, reveal ? reveal.on || [] : Lt.lights, t, { s, size: 1.2, alpha: .55 });
-    if (reveal && reveal.t >= REV.end) { reveal = null; offL = null; nextShot = .9; }
+    if (reveal && reveal.t >= REV.end) { reveal = null; offL = null; nextShot = .9; shareBtn.classList.remove('wait'); }
     Paint.glow(ctx, paintMake, Rt.lights, t, { s, size: 1.4 });
     for (const p of splats) { p.age += dt; drawSplat(ctx, p); }
     splats = splats.filter(p => p.age < 7);
@@ -8093,6 +8104,11 @@ const HeroScene = (() => {
   }
   $('nameInput').addEventListener('input', paintTag);
   tag.addEventListener('click', () => { const i = $('nameInput'); i.focus(); i.select(); });
+  // The brag card of your tree, plus a Battle this tree link once you've saved a layout.
+  shareBtn.addEventListener('click', () => {
+    if (typeof Studio === 'undefined' || !Studio.share) { console.warn('Home SHARE: Studio is not loaded'); toast('Sharing is not ready yet. Try again in a moment.', 2200); return; }
+    Promise.resolve(Studio.share(shareBtn)).catch(e => { console.warn('Home SHARE failed', e); toast('Could not share your tree: ' + e.message, 2400); });
+  });
   // Reduced motion gets a gentle fade-in on the first visit instead of the light show.
   if (reduce && !prefsGet().litUp) {
     prefsSet({ litUp: true }); cv.style.opacity = '0';
@@ -13180,6 +13196,8 @@ var Studio = (() => {
   function working(b, on, label) {
     busy = on; b.classList.toggle('st-busy', on); b.disabled = on;
     const small = b.querySelector('small');
+    b.setAttribute('aria-busy', on ? 'true' : 'false');
+    if (!small) return;                       // the home SHARE button has no caption to swap
     if (on) { b.dataset.was = small.textContent; small.textContent = label || 'One moment'; } else if (b.dataset.was) small.textContent = b.dataset.was;
   }
   async function dare(b) {
@@ -13250,13 +13268,16 @@ var Studio = (() => {
     const ps = prefs(); setPrefs({ invSent: (ps.invSent | 0) + 1, bragSent: (ps.bragSent | 0) + 1 });
     return { code: g.match.code };
   }
+  /* No saved layout yet (the home tree's SHARE button): the picture and the site link still go,
+     because the card is drawn from the look alone. The battle link needs a saved layout. */
   async function share(b) {
-    const pieces = saved(); if (!pieces) return;
+    if (busy) return null;
+    const pieces = saved();
     const look = equippedLook(), SS = glob('ShareSheet'), cfg = glob('CFG') || {};
     working(b, true, 'Frosting your tree');
     let file = null, res = { code: null };
     try { file = await cardFile(look); } catch (e) { console.warn('Studio: brag picture failed, sharing the link only', e); }
-    if (glob('ONLINE')) { try { res = await bragMatch(pieces, look); } catch (e) { console.warn('Studio: battle link could not be made, sharing the picture only', e); res = { code: null, why: 'net' }; } }
+    if (pieces && glob('ONLINE')) { try { res = await bragMatch(pieces, look); } catch (e) { console.warn('Studio: battle link could not be made, sharing the picture only', e); res = { code: null, why: 'net' }; } }
     working(b, false);
     const il = glob('inviteLink'), sl = glob('siteLink');
     const url = res.code && typeof il === 'function' ? il(res.code) : (typeof sl === 'function' ? sl('/') : '');
@@ -13268,7 +13289,8 @@ var Studio = (() => {
     else if (res.why === 'net') toast('Could not make the battle link. The picture is ready.', 2600);
     if (SS && SS.open) SS.open({ title: 'Tree Battle', text, url, subject: 'Battle my Christmas tree', kind: 'brag', heading, file });
     snd('bells');
-    if (res.code) { b.querySelector('small').textContent = 'Battle link ready. The first friend to open it gets the battle.'; const ri = glob('lobbyResume'); if (typeof ri === 'function') ri(); }
+    const cap = b.querySelector('small');
+    if (res.code) { if (cap) cap.textContent = 'Battle link ready. The first friend to open it gets the battle.'; const ri = glob('lobbyResume'); if (typeof ri === 'function') ri(); }
     return res;
   }
 
