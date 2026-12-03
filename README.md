@@ -17,7 +17,7 @@ No app, no sign-up, no ads. It runs on iPhone, Android and desktop.
 
 ### Ways to play
 
-- **Solo:** take on Frosty, the computer player.
+- **Solo:** take on Frasty, the computer player.
 - **Invite a Friend:** send a Christmas card, a gift, a tree or a snowball. It plays at your own pace, like a text thread, and the game tells you when it's your move.
 - **Timed Battle:** 10 seconds per throw. Run out of time and the turn passes.
 - **World Tree:** one giant tree shared by every player. You get one throw a day, so make it count. When it falls, a bigger one grows back.
