@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /i/
+Disallow: /v
+Disallow: /t
+
+Sitemap: https://tree-battle.netlify.app/sitemap.xml
