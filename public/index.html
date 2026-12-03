@@ -9349,12 +9349,23 @@ var Profile = (() => {
   function flushNow() { if (me && env && hash(snapshot()) !== me.hash) save({ keepalive: true }); }
 
   // Become the player that came back from a code or a grown-up restore.
-  function takeOver(r) {
-    if (me && me.id !== r.id) stashPrev(me);
+  async function takeOver(r) {
+    const other = !!(me && me.id !== r.id);
+    if (other) {
+      // Save the old player's last changes first, so nothing they did is lost or written onto the new player.
+      if (inflight) await inflight;
+      if (hash(snapshot()) !== me.hash && !(await save())) console.warn('Profile: the old player\'s last changes did not save before switching');
+      clearTimeout(timer);
+      stashPrev(me);
+    }
     me = { id: r.id, token: r.token, rev: r.rev, name: r.name, backed: !!r.backed_up, hash: hash(r.data) };
     persist();
     applying = true;
-    try { if (!isObj(r.data && r.data.advent)) env.store.del(env.kAdv); } finally { applying = false; }
+    try {
+      if (!isObj(r.data && r.data.advent)) env.store.del(env.kAdv);
+      // The World Tree player on this device belongs to the old player. A new player with none starts fresh.
+      if (other && !(r.world && r.world.player)) env.store.del(LS_WORLD);
+    } finally { applying = false; }
     applyLocal({ prefs: (r.data && r.data.prefs) || {}, advent: r.data && r.data.advent });
     return syncWorld(r.world);
   }
@@ -9693,6 +9704,8 @@ var Profile = (() => {
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
 Profile.rules.union.push('wDays', 'seenUnl');
 Profile.rules.max.push('invSent', 'wHits');
+// Push notes are tied to this browser, so they never travel with the player.
+Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidAskAt', 'raidAskN');
 Profile.rules.unionIn.push(['cos', 'owned']);
 Profile.init({
   store, cfg: CFG, prefsKey: LS_PREFS, adventKey: 'TB_ADVENT_V1', levelXp: LEVEL_XP,
@@ -12181,7 +12194,9 @@ var Studio = (() => {
   const LS_BRAG = 'TB_STUDIO_BRAG_V1';        // this phone's open brag challenge: { code, sig }
   const ROOMS = ['night', 'aurora', 'fire', 'candy', 'lake', 'starfall'];
   const ORNS = ['classic', 'candy', 'frost', 'golden', 'forest', 'pepper', 'plum', 'night', 'snow'];
-  const TOPS = ['star', 'snowflake', 'bow', 'radiant'];
+  const TOPS = ['star', 'snowflake', 'bow', 'radiant', 'morning'];
+  // Toppers a shared tree's invite may name. The Christmas Day bell travels as 'radiant' until the server knows it.
+  const BRAG_TOPS = ['star', 'snowflake', 'bow', 'radiant'];
   const LIGHTS = ['warm', 'rainbow', 'icy'];
   const RULES = { top: { len: 4, count: 1, ch: 't', name: 'Star Topper' }, lig: { len: 3, count: 1, ch: 'l', name: 'Lights' }, gar: { len: 2, count: 1, ch: 'g', name: 'Garland' }, orn: { len: 1, count: 5, ch: 'o', name: 'Ornament' } };
   const ORDER = ['top', 'lig', 'gar', 'orn'];
@@ -12276,7 +12291,7 @@ var Studio = (() => {
     return { bg: ROOMS.includes(l.bg) ? l.bg : 'night', orn: ORNS.includes(l.orn) ? l.orn : 'classic', top: TOPS.includes(l.top) ? l.top : 'star', lights: LIGHTS.includes(l.lights) ? l.lights : 'warm' };
   }
   // Invite style for a shared tree: 'brag:<room>.<ornaments>.<topper>.<lights>'. Nothing else fits in it.
-  function bragStyle(look) { const l = cleanLook(look); return `brag:${l.bg}.${l.orn}.${l.top}.${l.lights}`; }
+  function bragStyle(look) { const l = cleanLook(look), top = BRAG_TOPS.includes(l.top) ? l.top : 'radiant'; return `brag:${l.bg}.${l.orn}.${top}.${l.lights}`; }
   const BRAG_RE = new RegExp(`^brag:(${ROOMS.join('|')})\\.(${ORNS.join('|')})\\.(${TOPS.join('|')})\\.(${LIGHTS.join('|')})$`);
   function parseBrag(style) { const m = BRAG_RE.exec(String(style || '')); return m ? { bg: m[1], orn: m[2], top: m[3], lights: m[4] } : null; }
   function isBrag(style) { return /^brag(:|$)/.test(String(style || '')); }

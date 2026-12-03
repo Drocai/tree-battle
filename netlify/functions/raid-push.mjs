@@ -90,9 +90,9 @@ export async function run({ env = process.env, fetchImpl = globalThis.fetch, now
   const gone = []; let sent = 0, failed = 0;
   for (let i = 0; i < due.length; i += BATCH) {
     const part = due.slice(i, i + BATCH);
-    const codes = await Promise.all(part.map(s => {
-      try { return sendPush(s.endpoint, cfg, fetchImpl, now); }
-      catch (e) { console.warn('raid-push: could not sign for one subscription', e && e.message); return 0; }
+    const codes = await Promise.all(part.map(async s => {
+      try { return await sendPush(s.endpoint, cfg, fetchImpl, now); }
+      catch (e) { console.warn('raid-push: could not send to one subscription', e && e.message); return 0; }
     }));
     codes.forEach((c, k) => {
       if (c >= 200 && c < 300) sent++;
