@@ -450,6 +450,23 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .wTitle{font-family:'Luckiest Guy',var(--disp)!important;font-weight:400;letter-spacing:1px;color:#ffd0a0!important;text-shadow:0 3px 0 #3a0600,0 0 14px rgba(255,90,30,.6)!important}
 @media (min-width:700px){.stage{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);height:clamp(380px,58vh,560px)}.profile{margin-top:-30px}}
 /* Big screens: your tree fills the left side and the menu scrolls beside it, so the main battles sit above the fold. */
+/* Short, wide screens (itch's 960 x 600 embed, a laptop, a phone on its side): the battle and
+   decorate screens go side by side, so the header, both trees and the weapons all fit with no
+   scrolling. sizeBoards() uses the same query (LANDSCAPE) to pick the board sizes. */
+@media (orientation:landscape) and (min-width:720px) and (max-height:760px){
+  body[data-screen="battle"] .app,body[data-screen="decorate"] .app{max-width:1000px}
+  #battle,#decorate{display:grid;grid-template-columns:auto minmax(300px,380px);column-gap:28px;row-gap:8px;justify-content:center;align-content:start}
+  #battle{grid-template-areas:"bar bar" "opp mine" "opp tray" "opp tip";grid-template-rows:auto auto auto 1fr}
+  #battle>.bar,#decorate>.bar{grid-area:bar}
+  #fieldOpp{grid-area:opp;align-self:start;margin-top:14px}
+  #garland{display:none}
+  #fieldMine{grid-area:mine;margin-top:6px}
+  #weapons{grid-area:tray;margin-top:14px}
+  #battle>.tipRow{grid-area:tip;align-self:start}
+  #decorate{grid-template-areas:"bar bar" "board picker" "board status" "board row" "board ready" "board share";grid-template-rows:auto auto auto auto auto 1fr}
+  #decorate>.field{grid-area:board;align-self:start;margin-top:14px!important}
+  #picker{grid-area:picker;margin-top:14px}#decStatus{grid-area:status}#decorate>.row{grid-area:row}#btnReady{grid-area:ready}#btnShare{grid-area:share;align-self:start}
+}
 @media (min-width:1100px) and (min-height:560px){
   body[data-screen="lobby"] .app{max-width:none;padding-left:calc(58vw + 24px);padding-right:24px}
   body[data-screen="lobby"] #lobby{width:100%;max-width:500px;margin:0 auto}
@@ -7869,11 +7886,22 @@ $('btnSound').onclick = $('btnSound2').onclick = () => { Sound.toggle(); paintSo
 addEventListener('pointerdown', () => Sound.unlock(), { once: true });
 
 /* board sizing: both trees fit on one phone screen */
+const LANDSCAPE = matchMedia('(orientation:landscape) and (min-width:720px) and (max-height:760px)');
 function sizeBoards() {
   const W = Math.min(innerWidth, 520) - 20 - 22, H = innerHeight;
   let bs;
   const snap = v => Math.max(160, Math.floor(v / 8) * 8) + 'px';
-  if (screen === 'battle') {
+  // Side by side (see the LANDSCAPE CSS): the tree you aim at fills the left column's height,
+  // and the right column (about 400px) holds your tree, the weapons and the tip.
+  const LW = Math.min(innerWidth, 1000) - 20 - 22 - 28 - 380;
+  if (LANDSCAPE.matches && screen === 'battle') {
+    const big = Math.min(H - 120, LW, 520);
+    $('fieldOpp').style.setProperty('--bs', snap(big));
+    $('fieldMine').style.setProperty('--bs', snap(Math.min(300, H - 330)));
+    bs = big;
+  }
+  else if (LANDSCAPE.matches && screen === 'decorate') bs = Math.min(H - 120, LW, 520);
+  else if (screen === 'battle') {
     // Big squares to aim at (about 42px on a phone), your own tree smaller underneath.
     const avail = H - 304, big = Math.min(W, avail * .62, 440);
     $('fieldOpp').style.setProperty('--bs', snap(big));
@@ -7886,6 +7914,7 @@ function sizeBoards() {
   document.documentElement.style.setProperty('--bs', Math.max(220, Math.floor(bs / 8) * 8) + 'px');
 }
 addEventListener('resize', () => sizeBoards());
+LANDSCAPE.addEventListener('change', () => sizeBoards());
 
 /* snowfall */
 (() => {
