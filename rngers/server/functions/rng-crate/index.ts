@@ -5,6 +5,24 @@ Deno.serve(async (req)=>{
     const body=await req.json();
     const uid=pidOf(body); if(!uid)return J({error:'bad player id'},401);
     const sb=svc();
+    // FIRST CRATE: one free salvage crate for a brand-new rig, right after its first fight. It always holds
+    // Plasma Hammer (p18), a rare weapon that beats the starter Rust Saber. Only rigs under 2 days old with
+    // 3 wins or fewer that don't own p18 yet can claim it, so it pays once per account and never to an
+    // established player. No new column: owning p18 is the "already claimed" mark.
+    if(body.action==='first'){
+      return await withRetry(async()=>{
+        const {data:p}=await sb.from('rng_players').select('owned,wins,created_at,daily_quests,updated_at').eq('id',uid).single();
+        if(!p)return J({error:'no profile'},404);
+        const owned={...(p.owned||{})}, id='p18';
+        const young=p.created_at&&(Date.now()-new Date(p.created_at).getTime())<2*86400000;
+        if(own(owned,id)||!young||(p.wins||0)>3)return J({error:'not eligible'},409);
+        const g=grantPart(owned,id);
+        const quests=bumpQuests(Array.isArray(p.daily_quests)?p.daily_quests:[],'crate',1);
+        const np=await casUpdate(sb,uid,p.updated_at,{owned,daily_quests:quests},'owned,scrap,cores,pity,daily_quests');
+        if(!np)return CONFLICT;
+        return J({ok:true,pulls:[{id,rar:'r',isNew:g.isNew,level:g.level}],profile:np});
+      });
+    }
     // SECURITY: validate the request shape once, before touching the row. own() rejects '__proto__'/'constructor'
     // etc. (CRATES['__proto__'] used to be truthy -> NaN cost, cores written as null, and a free pity pull).
     const isBuy=body.action==='buy';
