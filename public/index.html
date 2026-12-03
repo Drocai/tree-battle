@@ -219,6 +219,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 @keyframes ivBob{50%{transform:translateY(-8%) scale(1.06)}}
 .ivBtns{display:grid;gap:8px;margin-top:12px}
 .ivFine{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.35}
+.iabTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
 .ivStage{position:relative;width:min(80vw,320px);aspect-ratio:10/11;margin:0 auto;perspective:1200px;cursor:pointer;border-radius:18px}
 .ivStage>*{position:absolute;inset:0}
 .ivTapHint{position:absolute;left:0;right:0;bottom:-2px;inset:auto 0 -2px 0;font-family:var(--disp);color:#fff;font-size:18px;text-shadow:0 2px 0 #000;animation:ivPulse 1.2s ease-in-out infinite;pointer-events:none}
@@ -465,6 +466,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .shMore{--a:#1a3566;--b:#0f2448;--c:#0a1a36;--sh:#050e20}
 
 .shCopyBox{margin-top:12px}
+.shCopyBox:not(:last-child){margin:0 0 14px}
 .shCopyBox[hidden],.shQr[hidden],.shMain[hidden],.shQrCv[hidden]{display:none!important}
 .shCopyField{display:block;width:100%;resize:none;border:3px solid #e2a93a;border-radius:14px;padding:10px 12px;font:800 16px/1.35 Nunito,ui-rounded,system-ui,sans-serif;color:#3a2410;background:#fffaf0;-webkit-user-select:text;user-select:text}
 .shCopyField:focus{outline:none;border-color:#ffd66b;box-shadow:0 0 0 3px rgba(255,214,107,.4)}
@@ -1824,6 +1826,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivHead">Send your challenge</div>
     <div class="ivSub">Your friend types this code in Tree Battle to accept.</div>
     <div class="ivCode" id="ivMakeCode">----</div>
+    <div class="iabTip" hidden>Tip: open this in Safari or Chrome so your match stays saved. Tap ••• then Open in browser.</div>
     <div class="ivLab">1. Load your opening snowball</div>
     <div class="ivSub" style="margin:0 0 6px">Tap their tree. It lands after they decorate, so they can't dodge it.</div>
     <div class="ivAim"><div class="art" id="ivAimArt"></div><div class="grid" id="ivAimGrid"></div></div>
@@ -1844,6 +1847,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <div class="ivWrap">
     <div class="ivHead" id="ivOpenHead">A Tree Battle challenge!</div>
     <div class="ivSub" id="ivOpenSub"></div>
+    <div class="iabTip" hidden>Tip: open this in Safari or Chrome so your match stays saved. Tap ••• then Open in browser.</div>
     <div id="ivOpenBody"></div>
     <div id="ivAccept" class="ivHide">
       <div class="ivGift"><span id="ivGiftIco"></span><span><b>Welcome gift: a free Snowball Blaster</b>Accept the challenge and it's yours this match. It fires 3 snowballs across a row.</span></div>
@@ -2968,6 +2972,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
     sheet.querySelector('.shPrev').textContent = cur.message;
     sheet.querySelector('.shGrid').innerHTML = tiles.join('');
     sheet.querySelector('.shCopyBox').hidden = true;
+    const stuck = /FBAN|FBAV|Instagram|musical_ly|TikTok|BytedanceWebview/i.test((root.navigator && root.navigator.userAgent) || '') || /[?&]iab=1(&|$)/.test((root.location && root.location.search) || '') || framed;
     sheet.querySelector('.shQr').hidden = true;
     sheet.querySelector('.shMain').hidden = false;
     status('');
@@ -2979,7 +2984,17 @@ if (typeof module !== 'undefined') module.exports = Paint;
       d.addEventListener('keydown', onKey, true);
     }
     wrap.classList.remove('shOut'); wrap.hidden = false;
-    sheet.focus();
+    // Where the share menu and clipboard are often blocked, the words wait on screen, ready to copy.
+    const main = sheet.querySelector('.shMain'), box = sheet.querySelector('.shCopyBox'), grid = sheet.querySelector('.shGrid');
+    main.insertBefore(box, stuck ? grid : grid.nextSibling);
+    sheet.querySelector('.shLab').hidden = stuck; sheet.querySelector('.shPrev').hidden = stuck;
+    if (stuck) {
+      const field = box.querySelector('textarea');
+      field.value = cur.message; box.hidden = false;
+      box.querySelector('.shHint').textContent = 'Press and hold the text, then tap Copy. Paste it in a text or Messenger.';
+      field.focus(); field.select();
+      try { field.setSelectionRange(0, cur.message.length); } catch (err) { console.warn('ShareSheet: could not select copy field', err); }
+    } else sheet.focus();
   }
 
   function close() {
@@ -8757,6 +8772,9 @@ $('ivAimGrid').addEventListener('click', e => {
 $('ivStyles').addEventListener('click', e => { if (!Iv2.pick(ivMk, e)) return; ivRenderStyles(); ivHonest(); Sound.place(); });
 $('ivNote').addEventListener('input', () => { $('ivCount').textContent = `${$('ivNote').value.length}/140`; });
 $('ivMakeClose').onclick = () => $('ivMaker').classList.remove('show');
+// Inside TikTok, Instagram or Facebook a match is saved in that app only, so say how to open a real browser.
+const IN_APP_BROWSER = /FBAN|FBAV|Instagram|musical_ly|TikTok|BytedanceWebview/i.test(navigator.userAgent || '') || /[?&]iab=1(&|$)/.test(location.search); // ?iab=1 previews it
+document.querySelectorAll('.iabTip').forEach(t => { t.hidden = !IN_APP_BROWSER; });
 async function ivCommit() {
   const note = $('ivNote').value.trim().slice(0, 140);
   prefsSet({ inv: { s: ivMk.style, n: note } });
