@@ -7338,7 +7338,7 @@ class RemoteGame {
   constructor() { this.kind = 'online'; this.pieces = null; }
   async client() {
     if (!this._sb) {
-      if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      if (!window.supabase) await loadScript('/vendor/supabase-js-2.120.0.js'); // our own copy (MIT), so the game asks no other site for code
       this._sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
     }
     return this._sb;
