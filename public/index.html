@@ -7965,11 +7965,17 @@ function setScreen(which) {
 // Server errors are short sentences written for players ("Not your turn"), so they show as they are.
 // Anything technical (a dropped connection, a code error, a database message) becomes a plain line instead,
 // so a kid never reads "TypeError" or "Failed to fetch". The real error still goes to the console first.
-const TECH_ERR = /error|undefined|null|json|token|jwt|pgrst|status code|function|schema|permission|denied|violates|relation|column|[{}<>()_=;]/i;
+// Only a plain Error with a short sentence counts as written for players: JavaScript's own errors
+// (TypeError, RangeError, ReferenceError...) never do, however short their message is.
+const TECH_ERR = /error|undefined|null|json|token|jwt|pgrst|status code|function|schema|permission|denied|violates|relation|column|not defined|invalid|maximum call|unexpected|missing|unknown|bad target|api\b|[{}<>()_=;:]/i;
+const NET_ERR = /fetch|network|load failed|offline|timed? ?out|abort/i;
 function plainErr(e, fallback) {
   const m = String((e && e.message) || '').trim();
-  if (/fetch|network|load failed|offline|timed? ?out|abort/i.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'Lost the connection. Try again in a moment.';
-  if (m && m.length <= 90 && /^[A-Z]/.test(m) && !TECH_ERR.test(m)) return m;
+  if (NET_ERR.test(m)) return 'Lost the connection. Try again in a moment.';
+  const own = e && typeof e === 'object' && (!e.name || e.name === 'Error');
+  if ((own || (e && e.unkind)) && m && m.length <= 90 && /^[A-Z]/.test(m) && !TECH_ERR.test(m)) return m;
+  // A technical failure while the phone is offline is most likely the connection, so say that.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Lost the connection. Try again in a moment.';
   return fallback;
 }
 function toast(t, ms = 1500) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), ms); }
