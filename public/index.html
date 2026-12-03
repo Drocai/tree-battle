@@ -7895,12 +7895,12 @@ function sizeBoards() {
   // and the right column (about 400px) holds your tree, the weapons and the tip.
   const LW = Math.min(innerWidth, 1000) - 20 - 22 - 28 - 380;
   if (LANDSCAPE.matches && screen === 'battle') {
-    const big = Math.min(H - 120, LW, 520);
+    const big = Math.min(H - 136, LW, 520);
     $('fieldOpp').style.setProperty('--bs', snap(big));
     $('fieldMine').style.setProperty('--bs', snap(Math.min(300, H - 330)));
     bs = big;
   }
-  else if (LANDSCAPE.matches && screen === 'decorate') bs = Math.min(H - 120, LW, 520);
+  else if (LANDSCAPE.matches && screen === 'decorate') bs = Math.min(H - 136, LW, 520);
   else if (screen === 'battle') {
     // Big squares to aim at (about 42px on a phone), your own tree smaller underneath.
     const avail = H - 304, big = Math.min(W, avail * .62, 440);
