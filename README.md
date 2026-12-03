@@ -53,7 +53,7 @@ npx netlify-cli dev
 
 A few ideas worth borrowing:
 
-- **All art is code.** Trees, ornaments, Santa and the snow are SVG drawn at runtime, so the game stays small and sharp on any screen.
+- **All art is code.** Trees, ornaments, Santa and the snow are SVG drawn at runtime, and the home screen and World Tree are painted on a canvas brush by brush, so the game stays small and sharp on any screen.
 - **Hidden boards stay hidden.** In online games your tree layout lives on the server and only your opponent's hits are revealed. The browser can't peek, because the database denies direct reads and only answers through a few checked functions.
 - **Async by default.** Matches survive closed tabs and sleeping phones. Live updates arrive when they can, and polling fills in the gaps.
 
@@ -66,3 +66,11 @@ Found a bug, have an idea, or want to make your own ornament set? See [CONTRIBUT
 ## What's next
 
 More is on the way this season. Watch the repo to see it land. ⭐
+
+## Fonts
+
+The fonts are embedded in `public/index.html` so the game stays one file. All three are licensed under the [SIL Open Font License 1.1](https://openfontlicense.org):
+
+- **Luckiest Guy** by Astigmatic
+- **Lilita One** by Juan Montoreano
+- **Nunito** by Vernon Adams, Cyreal and Jacques Le Bailly
