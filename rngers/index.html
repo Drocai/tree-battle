@@ -1251,6 +1251,7 @@ function nameProblem(n){
 const NAME_HINT='The name sets your rig’s markings. Everyone in the arena sees it.';
 function setOnb(step){ S.onb={step}; save(); }
 function finishOpening(){ delete S.onb; S._lit=null; S.tutDone=true; save();
+  if(BT&&BT.first&&BT.over) BT=null;   // the intro fight is done: the arena shows normal match controls again
   if(DAILY_HELD){ const d=DAILY_HELD; DAILY_HELD=null; setTimeout(()=>dailyReward(d),2800); } }
 function resumeOpening(){
   const st=S.onb&&S.onb.step;
@@ -2428,7 +2429,7 @@ function battleView(){
       else h+='<p class="dim">syncing rewards…</p>'; }
     else h+='<p class="dim">Your rig got scrapped. Patch it up and run it back.</p>';
     h+=emoBar();
-    if(BT.first&&won){ h+='<button class="btn" id="firstCrate">🎁 OPEN YOUR FIRST CRATE</button></div>'+'<div class="log" id="log">'+fmtLog(BT.log.slice(-8))+'</div>'; return h; }
+    if(BT.first&&won&&S.onb){ h+='<button class="btn" id="firstCrate">🎁 OPEN YOUR FIRST CRATE</button></div>'+'<div class="log" id="log">'+fmtLog(BT.log.slice(-8))+'</div>'; return h; }
     if(BT.ghost&&!BT.online) h+=rivalLine(BT);
     if(BT.ghost&&!BT.online&&!BT.friendly) h+='<button class="btn" id="fightAgain">⚔ FIGHT '+esc(BT.p2.name)+' AGAIN</button>';
     else if(!BT.pvp&&!BT.online&&!BT.friendly) h+='<button class="btn" id="rogueAgain">⚔ FIGHT ANOTHER ROGUE</button>';
@@ -2576,6 +2577,7 @@ function resolve(actor,mv){
 }
 function endBattle(){
   BT.over=true; BT.won=BT.hp1>0&&BT.hp2<=0;
+  if(BT.first&&BT.won&&S.onb&&S.onb.step==='fight') setOnb('crate');   // a reload after the win resumes at the crate
   if(!BT._fxDone){BT._fxDone=true;victoryFX(BT.won);}
   if(BT.pvp){ BT.friendly=true; BT.reward={xp:0,scrap:0,cores:0}; render(); return; } // local 2P = no rewards
   bankResult(BT.won, (BT.p2.lvl||1), BT.ghost?'ghost':'pve', BT.oppRating||1000);

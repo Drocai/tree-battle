@@ -7,9 +7,16 @@ Deno.serve(async (req)=>{
     const sb=svc();
     // FIRST CRATE: one free salvage crate for a brand-new rig, right after its first fight. It always holds
     // Plasma Hammer (p18), a rare weapon that beats the starter Rust Saber. Only rigs under 2 days old with
-    // 3 wins or fewer that don't own p18 yet can claim it, so it pays once per account and never to an
-    // established player. No new column: owning p18 is the "already claimed" mark.
+    // 3 wins or fewer that don't own p18 yet can claim it, and only once: the claim is marked in rng_rate
+    // under 'first-crate:<id>' with a window of ~63 years, so fusing p18 away can't reopen it. The mark is
+    // taken before the grant; if the grant then fails the player loses the bonus rather than getting two.
     if(body.action==='first'){
+      const {data:p0}=await sb.from('rng_players').select('owned,wins,created_at').eq('id',uid).single();
+      if(!p0)return J({error:'no profile'},404);
+      const young0=p0.created_at&&(Date.now()-new Date(p0.created_at).getTime())<2*86400000;
+      if(own(p0.owned||{},'p18')||!young0||(p0.wins||0)>3)return J({error:'not eligible'},409);
+      const {data:fresh,error:fe}=await sb.rpc('rng_rate_hit',{p_key:'first-crate:'+uid,p_max:1,p_window:2000000000});
+      if(fe||fresh!==true)return J({error:'not eligible'},409);   // fail closed: no mark, no crate
       return await withRetry(async()=>{
         const {data:p}=await sb.from('rng_players').select('owned,wins,created_at,daily_quests,updated_at').eq('id',uid).single();
         if(!p)return J({error:'no profile'},404);
