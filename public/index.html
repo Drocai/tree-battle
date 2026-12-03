@@ -264,6 +264,10 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .ivHide{display:none!important}
 @media (prefers-reduced-motion:reduce){.ivTapHint,.ivAim .grid div.on svg{animation:none}}
 .ribbon.them{bottom:auto;top:-12px;font-size:14px;padding:3px 14px;background:linear-gradient(180deg,#5b8fd8,#2a5aa8);box-shadow:0 3px 0 #10306a}
+/* A long name ("GRANDMA ROSE'S Tree") steps down a size, and never runs wider than the board. */
+.ribbon{max-width:calc(100% + 12px);overflow:hidden;text-overflow:ellipsis}
+.ribbon.long{font-size:13px;padding:4px 12px}
+.ribbon.them.long{font-size:12px;padding:3px 10px}
 .nudgeBtn{font-size:14px;padding:6px 12px;flex:none}
 .board.teach .cell.open:nth-child(29),.board.teach .cell.open:nth-child(36){animation:teachPulse 1s ease-in-out infinite}
 @keyframes teachPulse{50%{background:rgba(255,214,107,.55);box-shadow:inset 0 0 0 3px #ffd66b}}
@@ -7929,6 +7933,8 @@ function pieceEl(p, cls = '') {
   el.innerHTML = Art.piece(p.type, len, p.vert, p.hue || 0); return el;
 }
 // A name with a word the game won't show to other players never leaves this phone: it reads as no name.
+// The ribbon under a board: long names get the smaller size so they fit (see .ribbon.long).
+function setRibbon(el, text) { el.textContent = text; el.classList.toggle('long', text.length > 13); }
 function myName() { const n = ($('nameInput').value || '').trim().toUpperCase().slice(0, 16); return n && !Kind.unkind(n) ? n : 'PLAYER'; }
 function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || 'Waiting…'); }
 function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar((oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
@@ -8720,8 +8726,8 @@ function renderBattle(animate = true) {
   $('btnEndTurn').disabled = !myTurn;
   b.classList.toggle('aim', myTurn); b.classList.toggle('locked', !myTurn);
   $('oppBox').classList.toggle('waiting', !myTurn && !m.over);
-  const mine = myName(); $('mineRibbon').textContent = !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your Tree' : `${mine}'s Tree`);
-  $('oppRibbon').textContent = `${oppName()}'s Tree`;
+  const mine = myName(); setRibbon($('mineRibbon'), !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your Tree' : `${mine}'s Tree`));
+  setRibbon($('oppRibbon'), `${oppName()}'s Tree`);
   $('btnNudge').hidden = !(game.kind === 'online' && !myTurn && !m.over);
   b.classList.toggle('teach', myTurn && myShots.length === 0 && game.kind === 'cpu' && !(prefsGet().taught));
   if (myShots.length && !prefsGet().taught) prefsSet({ taught: true });
@@ -12944,7 +12950,7 @@ var Studio = (() => {
     else if (s) { pcs = clone(s); sel = nextType(); vert = false; }
     else { const f = fresh(); pcs = f.pcs; sel = f.sel; vert = f.vert; }
     dirty = !!draft; draft = null;
-    q('.st-rib').textContent = ribbonName();
+    { const r = q('.st-rib'), t = ribbonName(); r.textContent = t; r.classList.toggle('long', t.length > 13); }
     ov.classList.add('show'); document.documentElement.classList.add('st-lock');
     showView(o.view === 'next' && s ? 'next' : 'deco');
   }
