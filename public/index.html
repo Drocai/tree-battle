@@ -1912,6 +1912,58 @@ html.st-lock,html.st-lock body{overflow:hidden}
 </div>
 
 <script>
+/* Kind words for names and dare notes from other players. Source of truth and notes:
+   netlify/edge-functions/lib/kind-words.js (the link previews use the same file). */
+/* KIND-WORDS:BEGIN */
+const Kind = (() => {
+  const LEET = { '0': 'o', '1': 'i', '!': 'i', '|': 'i', '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's', '7': 't', '8': 'b', '9': 'g' };
+  const ROOTS = [/f+u+c+k/, /f+u+k+(?!u)/, /s+h+i+t(?!a+k)/, /b+i+t+c+h/, /w+h+o+r+e/, /s+l+u+t/, /f+a+g+o+t/, /f+a+g{2,}/,
+    /n+i+g{2,}/, /p+u+s{2,}y/, /d+i+l+d+o/, /p+o+r+n/, /r+e+t+a+r+d/, /h+i+t+l+e+r/, /b+o{2,}b/, /p+a?e+d+o+p+h+i+l/,
+    /a+s+s+h+o+l+e/, /d+o+u+c+h+e/, /b+a+s+t+a+r+d/, /w+e+t+b+a+c+k/, /t+r+a+n+n+y/, /k+i+l+l+y+o+u+r+s+e+l+f/,
+    /j+i+z+z/, /w+a+n+k+e+r/, /c+u+n+t+s?$/, /^c+u+n+t/, /d+u+m+b+a+s{2,}/, /m+o+l+e+s+t/, /d+i+c+k+(?:s|h+e+a+d)?$/];
+  // Whole words, spelled the usual way. A word typed with stretched letters (asssss, kiiilll) is
+  // squeezed and compared squeezed, but only when it was stretched, so "as" and "Bob" stay fine.
+  const WORDS = new Set(['ass', 'arse', 'asses', 'dick', 'dicks', 'cock', 'cocks', 'penis', 'vagina', 'tits', 'titty',
+    'titties', 'sex', 'sexy', 'cum', 'anal', 'rape', 'rapist', 'raped', 'nazi', 'nazis', 'kike', 'spic', 'chink', 'gook',
+    'kys', 'twat', 'prick', 'wank', 'piss', 'thot', 'nude', 'nudes', 'naked', 'horny', 'damn', 'hell', 'pedo', 'pedos']);
+  const squeeze = w => w.replace(/(.)\1+/g, '$1');
+  const SQUEEZED = new Set([...WORDS].map(squeeze));
+  function fold(s) {
+    let t = String(s == null ? '' : s).toLowerCase();
+    try { t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { console.warn('Kind: normalize unavailable', e); }
+    return t.replace(/[0-9!|@$]/g, ch => LEET[ch] || ch);
+  }
+  const bad = w => WORDS.has(w) || (w !== squeeze(w) && SQUEEZED.has(squeeze(w)));
+  // true when the text has a word the game will not show to other players
+  function unkind(s) {
+    const t = fold(s), joined = t.replace(/[^a-z]/g, '');
+    if (!joined) return false;
+    if (ROOTS.some(r => r.test(joined))) return true;
+    const words = t.split(/[^a-z]+/).filter(Boolean);
+    // Letters typed one at a time ("D I C K") are read as one word too.
+    if (words.length > 1 && words.every(w => w.length === 1)) words.push(joined);
+    return words.some(bad);
+  }
+  // A name from another player: shown as is, or the fallback when it isn't kind.
+  const name = (s, fallback) => (unkind(s) ? fallback : s);
+  // A note from another player: '' when it isn't kind, so the game shows its own friendly default.
+  const note = s => (unkind(s) ? '' : s);
+  return { unkind, name, note };
+})();
+/* KIND-WORDS:END */
+/* Every name and note that comes back from the server goes through here, so other players'
+   words are checked once, before any screen shows them. Your own name is checked as you type. */
+const KIND_NAME_KEYS = new Set(['a_name', 'b_name', 'name', 'nick', 'from', 'by']);
+function kindScrub(d, depth = 0) {
+  if (!d || typeof d !== 'object' || depth > 5) return d;
+  if (Array.isArray(d)) { for (const x of d) kindScrub(x, depth + 1); return d; }
+  for (const k of Object.keys(d)) {
+    const v = d[k];
+    if (typeof v === 'string') { if (k === 'note') d[k] = Kind.note(v); else if (KIND_NAME_KEYS.has(k)) d[k] = Kind.name(v, 'A FRIEND'); }
+    else if (v && typeof v === 'object') kindScrub(v, depth + 1);
+  }
+  return d;
+}
 /* One moment at a time: true while any sheet, overlay or celebration is on screen. Modules use it
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
@@ -7254,9 +7306,9 @@ class RemoteGame {
     const sb = await this.client();
     const { data, error } = await sb.rpc(fn, args);
     if (error) throw new Error(error.message || 'Server error');
-    return data;
+    return kindScrub(data);
   }
-  accept(m, strict) { if (m && m.code && (!this.match || (strict ? (m.rev || 0) > (this.match.rev || 0) : (m.rev || 0) >= (this.match.rev || 0)))) { this.match = m; return true; } return false; }
+  accept(m, strict) { kindScrub(m); if (m && m.code && (!this.match || (strict ? (m.rev || 0) > (this.match.rev || 0) : (m.rev || 0) >= (this.match.rev || 0)))) { this.match = m; return true; } return false; }
   async rematch() { return this.rpc('tree_rematch', { p_code: this.match.code, p_token: this.token }); }
   async nudge() { this.accept(await this.rpc('tree_nudge', { p_code: this.match.code, p_token: this.token })); this.emit(); }
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
@@ -7876,7 +7928,8 @@ function pieceEl(p, cls = '') {
   el.className = 'piece ' + cls; placeInGrid(el, p.r, p.c, p.vert ? len : 1, p.vert ? 1 : len);
   el.innerHTML = Art.piece(p.type, len, p.vert, p.hue || 0); return el;
 }
-function myName() { return ($('nameInput').value || '').trim().toUpperCase().slice(0, 16) || 'PLAYER'; }
+// A name with a word the game won't show to other players never leaves this phone: it reads as no name.
+function myName() { const n = ($('nameInput').value || '').trim().toUpperCase().slice(0, 16); return n && !Kind.unkind(n) ? n : 'PLAYER'; }
 function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || 'Waiting…'); }
 function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar((oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
 function shotsOf(m, seat) { const v = m[seat.toLowerCase() + '_shots']; return Array.isArray(v) ? v : (typeof v === 'string' ? JSON.parse(v) : []); }
@@ -7892,6 +7945,12 @@ let lastTurn = null, resultShown = false;
 const shownName = n => (typeof n === 'string' && n.trim() && n.trim().toUpperCase() !== 'PLAYER' ? n : '');
 $('nameInput').value = shownName(prefsGet().name);
 $('nameInput').addEventListener('input', () => prefsSet({ name: shownName(myName()) }));
+$('nameInput').addEventListener('change', () => {
+  const i = $('nameInput');
+  if (!Kind.unkind(i.value)) return;
+  i.value = ''; i.dispatchEvent(new Event('input'));
+  toast("That name can't be shown to other players. Pick another one.", 2800);
+});
 $('friendBox').hidden = !ONLINE;
 /* ---------- home stage: a painted snowball fight that never stops ----------
    The left tree is yours (the locker repaints it with setLook), Frasty guards the right one.
@@ -8992,6 +9051,10 @@ const IN_APP_BROWSER = /FBAN|FBAV|Instagram|musical_ly|TikTok|BytedanceWebview/i
 document.querySelectorAll('.iabTip').forEach(t => { t.hidden = !IN_APP_BROWSER; });
 async function ivCommit() {
   const note = $('ivNote').value.trim().slice(0, 140);
+  if (Kind.unkind(note)) {
+    $('ivNote').focus();
+    const e = new Error("Some words in your note can't be sent. Try saying it another way."); e.unkind = true; throw e;
+  }
   prefsSet({ inv: { s: ivMk.style, n: note } });
   await game.setInvite(ivMk.style, note, ivMk.aim);
   return ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim);
@@ -9013,7 +9076,7 @@ $('ivCopy').onclick = async () => {
   if (busy) return; busy = true;
   let saved = false;
   try { const text = await ivCommit(); saved = true; await navigator.clipboard.writeText(text); markInviteSent(); toast('Invite copied. Paste it in a text or post.', 2400); }
-  catch (e) { if (e.message === 'Decorate your tree first') toast(e.message, 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim), url: inviteLink(game.match.code), kind: 'invite' }); if (saved) markInviteSent(); } }
+  catch (e) { if (e.message === 'Decorate your tree first' || e.unkind) toast(e.message, 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim), url: inviteLink(game.match.code), kind: 'invite' }); if (saved) markInviteSent(); } }
   busy = false;
 };
 

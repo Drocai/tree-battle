@@ -5,6 +5,7 @@
 //   /v?w=NAME&l=NAME     a shared battle result (both trees)
 //   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
 //   /c                   the dare link from videos and bios: opens straight into decorating a tree to send
+import { unkind } from './lib/kind-words.js';
 const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
 const SB_KEY = 'sb_publishable_ss16Tam8QkSd-jxFuHUNeA_JUZreoNI';
 const DESC_PLAY = 'Free Christmas battle game. Plays right in your browser on iPhone or Android, no app to install.';
@@ -23,11 +24,12 @@ export function bragImg(style) {
   return m && BRAG_ROOMS.includes(m[1]) ? `brag-${m[1]}` : 'brag';
 }
 
-// Same rule as the game server's tree_clean_name.
+// Same rule as the game server's tree_clean_name, plus the game's kind-words check.
 export function cleanName(s, fallback = 'A friend') {
   const n = String(s || '').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 16).toUpperCase();
   // PLAYER is the game's stand-in for "no name set yet", so a preview treats it as no name.
-  return n && n !== 'PLAYER' ? n : fallback;
+  // A name the game won't show to other players doesn't go into a link preview either.
+  return n && n !== 'PLAYER' && !unkind(n) ? n : fallback;
 }
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
