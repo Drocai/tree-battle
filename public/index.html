@@ -55,7 +55,9 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .who .nm .heart{color:#ff4d63;margin-right:4px}
 .who .sub{font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 /* The score, big enough to read at a glance: your hits vs theirs, out of 14. */
-.who .sub.score{display:flex;align-items:baseline;gap:5px;margin-top:3px;color:#fff;font-family:var(--disp);font-weight:normal}
+.who .sub.score{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 5px;margin-top:3px;color:#fff;font-family:var(--disp);font-weight:normal;overflow:visible;white-space:normal}
+.score>span{white-space:nowrap}
+@media (max-width:380px){.score .sc{font-size:19px}}
 .score .sc{font-size:22px;line-height:1;color:#ffe08a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
 .score .sc.them{color:#cfe8ff}
 .score .sc i{font-style:normal;font-size:12px;color:var(--muted);text-shadow:none;margin-left:1px}
@@ -1787,7 +1789,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <section class="screen" id="battle" hidden>
     <div class="bar gframe">
       <div class="ava" id="batAva"></div>
-      <div class="who"><div class="nm"><span class="heart">&#10084;</span><span id="batOpp">Frasty</span></div><div class="sub score" id="batSub"></div></div>
+      <div class="who"><div class="nm"><span class="heart">&#10084;</span><span id="batOpp">Frasty</span></div><div class="sub score" id="batSub" role="img"></div></div>
       <div class="shotClock" id="shotClock" hidden role="timer" aria-live="off"><span id="shotN">10</span></div>
       <div class="turnPill" id="turnPill">Your Move!</div>
       <button class="endBtn" id="btnEndTurn" type="button" aria-label="End turn"></button>
@@ -4057,6 +4059,7 @@ const Iv2 = (() => {
     $id('ivAccept').classList.remove('ivHide');
     let saved = '';
     try { saved = (typeof prefsGet === 'function' ? prefsGet().name : '') || ''; } catch (e) { console.warn('iv2 saved name', e); }
+    if (saved.trim().toUpperCase() === 'PLAYER') saved = '';   // the stand-in for "no name yet" is not a saved name
     if (saved && api.autoAccept !== false) { const go = $id('ivGo'); if (go) go.click(); }
     else { const n = $id('ivName'); if (n && n.focus) n.focus(); }
   }
@@ -7877,8 +7880,10 @@ const seen = { A: 0, B: 0 };
 let lastTurn = null, resultShown = false;
 
 /* ---------- lobby ---------- */
-$('nameInput').value = prefsGet().name || '';
-$('nameInput').addEventListener('input', () => prefsSet({ name: myName() }));
+// PLAYER is the stand-in for "no name yet": it is never stored or shown in the name box, so the YOUR NAME hint stays.
+const shownName = n => (typeof n === 'string' && n.trim() && n.trim().toUpperCase() !== 'PLAYER' ? n : '');
+$('nameInput').value = shownName(prefsGet().name);
+$('nameInput').addEventListener('input', () => prefsSet({ name: shownName(myName()) }));
 $('friendBox').hidden = !ONLINE;
 /* ---------- home stage: a painted snowball fight that never stops ----------
    The left tree is yours (the locker repaints it with setLook), Frasty guards the right one.
@@ -9969,7 +9974,7 @@ Profile.init({
   onChange() {                       // runs after a save from another device is loaded in
     const p = profile();
     Art.setPalette((PALETTES[p.pal] || PALETTES.classic).cols);
-    if (document.activeElement !== $('nameInput')) $('nameInput').value = prefsGet().name || '';
+    if (document.activeElement !== $('nameInput')) $('nameInput').value = shownName(prefsGet().name);
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
   },
