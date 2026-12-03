@@ -72,3 +72,14 @@ test('meta tags escape quotes and point at the matching preview image', () => {
   assert.ok(html.includes('&lt;title&gt;'));
   assert.ok(html.includes('https://tree-battle.netlify.app/og/tree.png'));
 });
+
+test('the /c dare link has its own honest preview', async () => {
+  for (const path of ['/c', '/c/']) {
+    const m = await buildMeta(u(path));
+    assert.equal(m.title, 'Tree Battle: decorate your tree, dare someone to knock it down');
+    assert.equal(m.desc, 'A free Christmas game for two. Plays in your browser, nothing to download.');
+    assert.equal(m.img, 'dare');
+    assert.match(metaTags(m, u(path)), /\/og\/dare\.png/);
+  }
+  assert.equal(await buildMeta(u('/cards')), null);
+});
