@@ -10033,7 +10033,7 @@ var MM = (() => {
     return g;
   }
   // Start tracking a match without replaying old emotes.
-  function adopt(m) { seenEmote = { A: m ? m.a_emote_at || null : null, B: m ? m.b_emote_at || null : null }; endedCode = m && m.mm_left ? m.code : null; }
+  function adopt(m) { seenEmote = { A: m ? m.a_emote_at || null : null, B: m ? m.b_emote_at || null : null }; endedCode = null; }  // a match the other player already left still shows its ending once
 
   // ---------- during a random match ----------
   function isRandom(g) { g = g || game(); return !!(g && g.kind === 'online' && (g.mm || (g.match && g.match.mm))); }
@@ -10162,8 +10162,9 @@ var MM = (() => {
     lastSent = now();
     try {
       const m = await D.rpc('tree_mm_emote', { p_code: g.match.code, p_token: g.token, p_emote: em.id });
-      if (m && g.accept) g.accept(m);
-      seenEmote[g.seat] = m && m[g.seat.toLowerCase() + '_emote_at'];
+      if (m) seenEmote[g.seat] = m[g.seat.toLowerCase() + '_emote_at'] || seenEmote[g.seat];
+      // The answer can carry the other player's newest move too, so show it now.
+      if (m && g.accept && g.accept(m) && g.emit) g.emit();
       bubble(em, 'me'); sound('pop');
     } catch (e) { console.warn('MM emote failed', e); D.toast(e.message || 'Could not send that', 2000); }
   }
