@@ -9618,7 +9618,8 @@ var Profile = (() => {
 
   /* ---------- server calls (Supabase REST; publishable key in the apikey header) ---------- */
   async function rpc(fn, args, accessToken, keepalive) {
-    const h = { 'Content-Type': 'application/json', apikey: env.cfg.SUPABASE_ANON_KEY };
+    // The database serves more than one schema, so name ours; without it the server looks in another one and answers 404.
+    const h = { 'Content-Type': 'application/json', 'Content-Profile': 'public', 'Accept-Profile': 'public', apikey: env.cfg.SUPABASE_ANON_KEY };
     if (accessToken) h.Authorization = 'Bearer ' + accessToken;
     const res = await env.fetch(env.cfg.SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(args || {}), keepalive: !!keepalive });
     const body = await readJson(res, fn);

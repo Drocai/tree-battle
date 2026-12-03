@@ -37,7 +37,8 @@ async function peekInvite(code) {
   try {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/tree_peek_invite`, {
       method: 'POST',
-      headers: { apikey: SB_KEY, authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' },
+      // The database serves more than one schema; name ours or the lookup lands in the wrong one.
+      headers: { apikey: SB_KEY, authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json', 'content-profile': 'public', 'accept-profile': 'public' },
       body: JSON.stringify({ p_code: code }),
       signal: AbortSignal.timeout(2500),
     });

@@ -86,3 +86,13 @@ test('the /c dare link has its own honest preview', async () => {
   }
   assert.equal(await buildMeta(u('/cards')), null);
 });
+
+test('invite lookup names the public schema, or the database looks in the wrong one', async () => {
+  let seen = null;
+  globalThis.fetch = async (url, init) => { seen = init.headers; return { ok: true, status: 200, json: async () => ({ from: 'Gran', style: 'card', open: true }), text: async () => '' }; };
+  try {
+    await buildMeta(u('/i/ABCD-EFGH'));
+    assert.equal(seen['content-profile'], 'public');
+    assert.equal(seen['accept-profile'], 'public');
+  } finally { restore(); }
+});
