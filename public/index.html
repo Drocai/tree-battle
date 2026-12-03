@@ -63,9 +63,12 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 /* boards */
 .field{display:grid;grid-template-columns:18px var(--bs);gap:4px;justify-content:center;align-items:stretch;position:relative}
 .letters{display:grid;grid-template-rows:repeat(8,1fr);align-items:center;justify-items:center;font-family:var(--disp);font-size:clamp(13px,calc(var(--bs) / 17),20px);color:#ffe08a;text-shadow:0 2px 0 #5a3200,0 0 6px rgba(0,0,0,.6)}
-.boardBox{position:relative;width:var(--bs);height:var(--bs);border-radius:12px;overflow:hidden;border:3px solid transparent;
+.boardBox{position:relative;width:var(--bs);height:var(--bs);border-radius:12px;overflow:visible;border:3px solid transparent;
   background:linear-gradient(#0b1a3a,#0b1a3a) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 8px 22px rgba(0,0,0,.5)}
-.boardBox .art{position:absolute;inset:0}
+.boardBox .art{position:absolute;inset:0;border-radius:9px;overflow:hidden}
+.boardBox>.board{clip-path:inset(0 round 9px)}
+.field.ribTop{margin-top:16px!important}
+.field.ribBot{margin-bottom:16px}
 .boardBox .art svg{width:100%;height:100%;display:block}
 .boardBox.frost .art{filter:blur(1.6px) saturate(.75) brightness(.8)}
 .board{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
@@ -393,7 +396,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
       <div class="turnPill" id="decPill">Decorate!</div>
       <button class="mini-btn" id="btnDecLobby" type="button" aria-label="Lobby"></button>
     </div>
-    <div class="field" style="margin-top:6px"><div class="letters" id="lettersDec"></div>
+    <div class="field ribBot" style="margin-top:6px"><div class="letters" id="lettersDec"></div>
       <div class="boardBox mine" id="decBox"><div class="art" id="decArt"></div><div class="board" id="decBoard"></div><div class="ribbon">Your Tree</div></div>
     </div>
     <div class="tray four gframe" id="picker"></div>
@@ -416,11 +419,11 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
       <div class="turnPill" id="turnPill">Your Move!</div>
       <button class="endBtn" id="btnEndTurn" type="button" aria-label="End turn"></button>
     </div>
-    <div class="field" style="margin-top:4px"><div class="letters" id="lettersOpp"></div>
+    <div class="field ribTop" id="fieldOpp"><div class="letters" id="lettersOpp"></div>
       <div class="boardBox frost" id="oppBox"><div class="art" id="oppArt"></div><div class="board" id="batBoard"></div><div class="ribbon them" id="oppRibbon">Their Tree</div></div>
     </div>
     <div class="garland" id="garland" aria-hidden="true"></div>
-    <div class="field"><div class="letters" id="lettersMine"></div>
+    <div class="field ribBot" id="fieldMine"><div class="letters" id="lettersMine"></div>
       <div class="boardBox mine" id="mineBox"><div class="art" id="mineArt"></div><div class="board" id="mineBoard"></div><div class="ribbon" id="mineRibbon">Your Tree</div></div>
     </div>
     <div class="tray gframe" id="weapons"></div>
@@ -1331,7 +1334,14 @@ addEventListener('pointerdown', () => Sound.unlock(), { once: true });
 function sizeBoards() {
   const W = Math.min(innerWidth, 520) - 20 - 22, H = innerHeight;
   let bs;
-  if (screen === 'battle') bs = Math.min(W, (H - 272) / 2, 400);
+  const snap = v => Math.max(160, Math.floor(v / 8) * 8) + 'px';
+  if (screen === 'battle') {
+    // Big squares to aim at (about 42px on a phone), your own tree smaller underneath.
+    const avail = H - 304, big = Math.min(W, avail * .62, 440);
+    $('fieldOpp').style.setProperty('--bs', snap(big));
+    $('fieldMine').style.setProperty('--bs', snap(Math.min(W, avail - big, 300)));
+    bs = big;
+  }
   else if (screen === 'decorate') bs = Math.min(W, H - 300, 440);
   else if (screen === 'world') bs = Math.min(W, H - 330, 400);
   else bs = Math.min(W, 400);
