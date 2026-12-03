@@ -310,6 +310,7 @@ body.hc .pc,body.hc .od{color:#cdd6da}
 .card.hero{background:radial-gradient(120% 90% at 50% 0%,rgba(201,247,58,.10),transparent 60%),var(--panel);border-color:rgba(201,247,58,.28)}
 .vstamp{font-family:'Major Mono Display',monospace;font-size:9px;color:rgba(201,247,58,.55);letter-spacing:1px;margin-top:10px}
 /* first boot: the player's own rig assembles, then gets a name */
+#boot{z-index:330;background:#060809}
 .boot{max-width:360px;width:100%;text-align:center}
 .boot .bstage{height:170px;display:flex;align-items:center;justify-content:center;position:relative}
 .boot .bstage svg{animation:bdrop .38s cubic-bezier(.2,1.6,.4,1)}
@@ -1249,7 +1250,8 @@ function nameProblem(n){
 }
 const NAME_HINT='The name sets your rig’s markings. Everyone in the arena sees it.';
 function setOnb(step){ S.onb={step}; save(); }
-function finishOpening(){ delete S.onb; S._lit=null; S.tutDone=true; save(); }
+function finishOpening(){ delete S.onb; S._lit=null; S.tutDone=true; save();
+  if(DAILY_HELD){ const d=DAILY_HELD; DAILY_HELD=null; setTimeout(()=>dailyReward(d),2800); } }
 function resumeOpening(){
   const st=S.onb&&S.onb.step;
   if(st==='name'||!S.bot.name) bootReveal();
@@ -1768,7 +1770,9 @@ function scrStore(){
 }
 
 /* ============ DAILY / CRATE REVEAL ============ */
+let DAILY_HELD=null;   // a brand-new player's first daily crate waits until the opening is done
 function dailyReward(d){
+  if(!S.tutDone){ DAILY_HELD=d; return; }
   let pre='<div class="rvtitle">DAY '+d.streak+' · +'+d.scrapBonus+' SCRAP'+(d.coreBonus?' · +'+d.coreBonus+' CORE':'')+'</div>'+
           '<div class="rvtitle" style="font-size:11px;color:#8b9499">FREE DAILY CRATE</div>';
   showReveal([d.freePart],'DAILY HAUL',pre);
