@@ -18,6 +18,9 @@ test('the link always ends the message, alone on its line, so Messages shows the
   // An older message with the link in the middle gets it moved to the end.
   assert.equal(compose({ text: `Hi!\nPlay free: ${URL1}\nOr tap JOIN.`, url: URL1 }), `Hi!\nPlay free:\nOr tap JOIN.\n${URL1}`);
   assert.equal(compose({ text: '', url: URL1 }), URL1);
+  assert.equal(compose({ text: URL1, url: URL1 }), URL1);
+  // A link that already ends the text but shares its line still moves to a line of its own.
+  assert.equal(compose({ text: `Play free: ${URL1}`, url: URL1 }), `Play free:\n${URL1}`);
   assert.equal(compose({ text: 'No link here', url: '' }), 'No link here');
   for (const t of ['A', 'B ' + URL1 + ' C', URL1 + '\nafter']) assert.ok(compose({ text: t, url: URL1 }).endsWith('\n' + URL1) || compose({ text: t, url: URL1 }) === URL1);
 });
@@ -71,4 +74,17 @@ test('a reminder link on a device without that battle points to the player key',
   const src = pick('async function openInvite', '\n}\n');
   assert.match(src, /Bring your player here with your player key: tap USE A CODE\./);
   assert.match(src, /Profile\.openPanel\(\)/);
+});
+
+test('the battle list keeps every kept battle and reads only the ones it must', () => {
+  const src = pick('async function battleList', '\n}\n');
+  assert.doesNotMatch(src, /rows\.slice\(0, 30\)/, 'no cap before sorting by whose turn it is');
+  assert.match(src, /\.slice\(0, 12\)/, 'at most 12 extra reads');
+});
+
+test('My Battles takes focus, keeps Tab inside, and gives focus back', () => {
+  assert.match(pick('async function openBattles', '\n}\n'), /\$\('mbClose'\)\.focus\(\)/);
+  assert.match(pick('function closeBattles', '\n}\n'), /mbBack\.focus\(\)/);
+  assert.match(game, /Tab stays inside the list while it is open/);
+  assert.match(game, /if \(screen === 'lobby'\) battlesHome\(\);   \/\/ and so does the battle list/);
 });

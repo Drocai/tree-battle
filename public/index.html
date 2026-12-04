@@ -2928,7 +2928,8 @@ if (typeof module !== 'undefined') module.exports = Paint;
   function compose(o) {
     let text = String(o.text || '').trim(); const url = String(o.url || '').trim();
     if (!url) return text;
-    if (text.endsWith(url)) return text;
+    if (text === url) return url;
+    if (text.endsWith('\n' + url)) return text;
     if (text.includes(url)) text = text.split(url).join('').replace(/[ \t]+(\r?\n|$)/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
     return text ? text + '\n' + url : url;
   }
@@ -9625,12 +9626,11 @@ async function battleList(force) {
     if (r) r.s = local; else rows.unshift({ s: local, m: null });   // this phone's copy is the newest
   }
   // A row the server has not described yet (saved a moment ago, or never kept) is read from the match itself.
-  await Promise.all(rows.slice(0, 30).map(async r => {
-    if (r.m && 'turn' in r.m && 'a_name' in r.m) return;
+  await Promise.all(rows.filter(r => !(r.m && 'turn' in r.m && 'a_name' in r.m)).slice(0, 12).map(async r => {
     try { r.m = await new RemoteGame().rpc('tree_get_match', { p_code: r.s.code, p_token: r.s.token }); }
     catch (e) { console.warn('TB battle check failed', e); r.m = null; }
   }));
-  return rows.slice(0, 30).filter(r => r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m))))
+  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m))))
     .sort((a, b) => BATTLE_ORDER[a.k] - BATTLE_ORDER[b.k]);
 }
 // The home button: how many battles, and how many wait on this player.
@@ -9669,11 +9669,18 @@ function renderBattles() {
 async function openBattles() {
   if (!ONLINE) return;
   $('mbList').innerHTML = '<div class="mbEmpty">Checking your battles…</div>';
+  mbBack = document.activeElement;
   $('myBattles').classList.add('show');
+  $('mbClose').focus();
   try { mbRows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); mbRows = []; }
   if ($('myBattles').classList.contains('show')) renderBattles();
 }
-function closeBattles() { $('myBattles').classList.remove('show'); if (screen === 'lobby') battlesHome(); }
+let mbBack = null;
+function closeBattles() {
+  $('myBattles').classList.remove('show');
+  if (screen === 'lobby') battlesHome();
+  if (mbBack && mbBack.isConnected && !mbBack.hidden) mbBack.focus(); mbBack = null;
+}
 async function openBattle(code) {
   const r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r || busy) return;
@@ -9686,7 +9693,15 @@ async function openBattle(code) {
 $('btnBattles').onclick = () => openBattles();
 $('mbClose').onclick = closeBattles;
 $('mbNew').onclick = () => { $('myBattles').classList.remove('show'); $('btnCreate').click(); };
-$('myBattles').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeBattles(); } });
+$('myBattles').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeBattles(); return; }
+  if (e.key !== 'Tab') return;   // Tab stays inside the list while it is open
+  const f = [...$('myBattles').querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('mbList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open) return openBattle(b.dataset.open);
@@ -10854,6 +10869,7 @@ Profile.init({
     if (document.activeElement !== $('nameInput')) $('nameInput').value = shownName(prefsGet().name);
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
+    if (screen === 'lobby') battlesHome();   // and so does the battle list
   },
 }).finally(() => { runHand(handLinked); if (screen === 'lobby') battlesHome(); });   // MY BATTLES shows on the first home screen too
 $('wPlayer').onclick = () => Profile.openPanel();
