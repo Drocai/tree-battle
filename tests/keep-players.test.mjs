@@ -49,6 +49,7 @@ function fakeServer() {
   S.fetch = async (url, opts) => {
     if (S.down) throw new TypeError('fetch failed');   // the connection dropped
     const fn = url.split('/rpc/')[1], args = JSON.parse(opts.body);
+    if (S.slowSeats && fn === 'tree_profile_seat_put') await new Promise(r => setTimeout(r, S.slowSeats));
     S.calls.push(fn);
     try { const body = fns[fn](args); return { ok: true, status: 200, text: async () => JSON.stringify(body) }; }
     catch (e) { return { ok: false, status: 400, text: async () => JSON.stringify({ message: e.message }) }; }
@@ -324,4 +325,27 @@ test('a match stored just before the page closes is sent as the page goes away',
   ev.pagehide();
   await tick(50);
   assert.equal(server.seats.length, 1, 'sent before the 800 ms wait ran out');
+});
+
+test('a match upload already on its way finishes before the site loads the player', async () => {
+  const server = fakeServer(), itch = memStore(), P = await start({ store: itch, server, framed: true });
+  await tick(50);
+  server.slowSeats = 300;
+  const m = server.match('SLOW-1111', { b_name: 'BEA' });
+  itch.set('TB_ONLINE_V3', { code: 'SLOW-1111', seat: 'A', token: m.a_token, pieces: null, sent: true });
+  await tick(850);   // the upload has started and is still waiting on the server
+  assert.equal(P.settled(), false);
+  await P.handCode();
+  assert.equal(server.seats.length, 1, 'the match is on the server before the code is used');
+});
+
+test('a browser with progress from playing offline keeps it when a player is handed to it', async () => {
+  const server = fakeServer(), itch = memStore({ TB_PREFS_V2: { xp: 100, owned: ['classic', 'frost'] } });
+  const Pitch = await start({ store: itch, server, framed: true });
+  const code = await Pitch.handCode();
+  const site = memStore({ TB_PREFS_V2: { xp: 5000, coins: 30, owned: ['classic', 'gold'] } });   // no saved player here
+  const P = await start({ store: site, server, hand: code });
+  assert.equal(P.me().id, Pitch.me().id);
+  assert.equal(site.get('TB_PREFS_V2').xp, 5000);
+  assert.deepEqual([...site.get('TB_PREFS_V2').owned].sort(), ['classic', 'frost', 'gold']);
 });

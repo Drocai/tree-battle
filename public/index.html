@@ -9723,7 +9723,8 @@ var Profile = (() => {
   let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
   let extras = null, readyP = null, hand = null, handTimer = null;
   const seatTimers = new Map(), seatPending = new Map(), seatSent = new Map(), seatRetry = new Map();
-  let loaded = false, handOk = false;   // handOk: the server has handed out a hand-off code (its tables are in place)
+  let loaded = false, handOk = false;
+  const seatFlight = new Set();   // match uploads on their way to the server   // handOk: the server has handed out a hand-off code (its tables are in place)
   let st = { s: 'idle', at: 0 };
   const listeners = [];
 
@@ -10078,6 +10079,7 @@ var Profile = (() => {
     } finally { applying = false; }
     applyLocal({ prefs: (r.data && r.data.prefs) || {}, advent: r.data && r.data.advent });
     extras = null; hand = null;
+    hideKey();   // a key on screen belongs to the player who just left
     await syncWorld(r.world);
     if (other) await syncSeats();
   }
@@ -10108,9 +10110,11 @@ var Profile = (() => {
       const s = seatPending.get(k); seatPending.delete(k);
       if (s) await putSeat(s).catch(e => console.warn('Profile: match not saved before the hand-off', e));
     }
+    // Uploads already on their way finish before the site loads the player.
+    await Promise.all([...seatFlight].map(p => p.catch(() => null)));
   }
   // True when the first load is done and nothing is waiting to be saved.
-  const settled = () => !!(loaded && me && env && !inflight && !seatTimers.size && hash(snapshot()) === me.hash);
+  const settled = () => !!(loaded && me && env && !inflight && !seatTimers.size && !seatFlight.size && hash(snapshot()) === me.hash);
 
   function hookStore() {
     const S = env.store;
@@ -10186,7 +10190,9 @@ var Profile = (() => {
     if (!c || !online() || !s || !s.code || !s.token) return false;
     const st8 = seatState(s), sig = c.id + '|' + s.token + '|' + JSON.stringify(st8);
     if (!cred && seatSent.get(seatKey(s.code)) === sig) return true;
-    await rpc('tree_profile_seat_put', { p_id: c.id, p_token: c.token, p_code: s.code, p_seat_token: s.token, p_state: st8 }, null, keepalive);
+    const req = rpc('tree_profile_seat_put', { p_id: c.id, p_token: c.token, p_code: s.code, p_seat_token: s.token, p_state: st8 }, null, keepalive);
+    seatFlight.add(req);
+    try { await req; } finally { seatFlight.delete(req); }
     if (!cred) seatSent.set(seatKey(s.code), sig);
     if (extras && !cred) {
       const i = extras.seats.findIndex(x => seatKey(x.code) === seatKey(s.code));
@@ -10291,7 +10297,11 @@ var Profile = (() => {
       toastMsg(me ? 'That link to your player ran out, so you are playing as the player saved here.' : 'That link to your player ran out. Tap the button in the game again to bring your player.', 4200);
       return false;
     }
-    if (!me || !me.id) { await takeOver(r); return true; }
+    if (!me || !me.id) {
+      // No saved player here, but this browser may hold progress from playing offline: keep it.
+      const here = sanitize(snapshot());
+      await takeOver(r); applyLocal(merge(snapshot(), here, false)); return true;
+    }
     // Compare against this browser's newest save on the server, not just what this tab last saw.
     if (me.id !== r.id) {
       try {
@@ -10501,6 +10511,10 @@ var Profile = (() => {
     ui.q('.pfStats').innerHTML =
       `<span>${ic(A && A.coin ? A.coin() : '')}${num(p.coins)}</span><span>${ic(A && A.gift ? A.gift('red', 'gold') : '')}${num(p.gifts)}</span><span class="pfSets">${sets} ornament set${sets === 1 ? '' : 's'}</span>`;
     renderStatus(); renderKey();
+  }
+  function hideKey() {
+    if (!ui || !ui.root) return;
+    ui.q('.pfKeyBox').hidden = true; ui.q('.pfKey').textContent = ''; act.keyArmed = false;
   }
   function renderKey() {
     const has = hasKey(), btn = ui.q('[data-act="key"]');
