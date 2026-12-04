@@ -1,6 +1,7 @@
 // Link previews for Tree Battle links shared by text (iMessage, Android Messages, Messenger, Facebook).
 // Unfurlers don't run JavaScript, so the title and picture have to be in the HTML the server sends.
 //   /i/CODE              invite: sender's name and invite style come from the match on the server
+//   /i/CODE?n=1          a turn reminder (nudge) for a match already under way: no lookup, no names
 //                        (style 'brag:<room>.<ornaments>.<topper>.<lights>' is a shared tree: look only, never placement)
 //   /v?w=NAME&l=NAME     a shared battle result (both trees)
 //   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
@@ -55,6 +56,8 @@ export async function buildMeta(url) {
   const im = /^\/i\/([A-Za-z0-9]{4})-?([A-Za-z0-9]{4})\/?$/.exec(p);
   if (im) {
     const code = `${im[1]}-${im[2]}`.toUpperCase();
+    // Either player can nudge, so the preview names nobody and reads nothing from the match.
+    if (q.get('n') === '1') return { title: 'Your move in Tree Battle!', desc: 'Your friend took their turn. Open your match and throw one back.', img: 'snowball' };
     const info = await peekInvite(code);
     if (!info) return { title: 'You\u2019re invited to a Tree Battle', desc: `A friendly Christmas challenge: decorate your tree, then find their hidden ornaments. ${DESC_PLAY}`, img: 'card' };
     // 'card:fire' and the other card backgrounds use the card preview.
@@ -69,7 +72,7 @@ export async function buildMeta(url) {
   if (p === '/v' || p === '/v/') {
     const w = cleanName(q.get('w'), ''), l = cleanName(q.get('l'), '');
     const title = w && l ? `${w} crushed ${l} at Tree Battle!` : 'Tree Battle: see how the battle ended';
-    return { title, desc: `See both trees after the battle, every hit and miss. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
+    return { title, desc: `A Tree Battle result was shared with you. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
   }
   if (p === '/c' || p === '/c/') {
     return { title: 'Tree Battle: decorate your tree, dare someone to knock it down', desc: 'A free Christmas game for two. Plays in your browser, nothing to download.', img: 'dare' };

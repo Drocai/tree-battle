@@ -531,7 +531,10 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 
 .shCopyBox{margin-top:12px}
 .shCopyBox:not(:last-child){margin:0 0 14px}
-.shCopyBox[hidden],.shQr[hidden],.shMain[hidden],.shQrCv[hidden]{display:none!important}
+.shCopyBox[hidden],.shQr[hidden],.shMain[hidden],.shQrCv[hidden],.shPicRow[hidden]{display:none!important}
+.shPicRow{display:flex;align-items:center;gap:12px;margin:10px 4px 0}
+.shPic{flex:none;width:64px;height:80px;object-fit:cover;border-radius:8px;box-shadow:0 0 0 2px #e9c15a,0 4px 10px rgba(0,0,0,.4)}
+.shPicCap{margin:0;text-align:left;font-size:14px;font-weight:800;line-height:1.3;color:#ffe9a8}
 .shCopyField{display:block;width:100%;resize:none;border:3px solid #e2a93a;border-radius:14px;padding:10px 12px;font:800 16px/1.35 Nunito,ui-rounded,system-ui,sans-serif;color:#3a2410;background:#fffaf0;-webkit-user-select:text;user-select:text}
 .shCopyField:focus{outline:none;border-color:#ffd66b;box-shadow:0 0 0 3px rgba(255,214,107,.4)}
 .shHint{margin:8px 0 0;font-family:var(--disp,'Lilita One',Impact,sans-serif);font-size:19px;color:#ffd66b;text-shadow:0 2px 0 #2a1200}
@@ -771,9 +774,9 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 .lk-big{font-size:22px;padding:12px 18px}
 
 /* ---------- callout ---------- */
-.lk-callout{position:absolute;z-index:3;width:220px;padding:10px 12px;border-radius:14px;background:linear-gradient(170deg,#fffaf0,#f1e2c0);color:#3a2410;font-weight:900;font-size:14px;line-height:1.3;text-align:center;
+.lk-callout{position:absolute;z-index:3;width:220px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px;border-radius:14px;background:linear-gradient(170deg,#fffaf0,#f1e2c0);color:#3a2410;font-weight:900;font-size:14px;line-height:1.3;text-align:center;
   box-shadow:inset 0 0 0 2px #e9c15a,0 10px 24px rgba(0,0,0,.5);pointer-events:none}
-.lk-callout.pop{animation:lkPop .28s cubic-bezier(.2,1.4,.4,1)}
+.lk-callout.lk-pop{animation:lkPop .28s cubic-bezier(.2,1.4,.4,1)}
 @keyframes lkPop{from{transform:scale(.6);opacity:0}}
 
 /* ---------- sparkles ---------- */
@@ -856,7 +859,7 @@ body{margin:0;min-height:100%;overflow-x:hidden;color:var(--snow);font-family:Nu
 
 @media (min-width:460px){.lk-grid{gap:12px}.lk-name{font-size:16px}}
 @media (prefers-reduced-motion:reduce){
-  .lk-card.is-locked,.lk-shine,.lk-lock,.lk-chip.lk-r-legendary,.lk-door.is-ready,.lk-door.is-ready b,.lk-door.is-flip,.lk-rv.is-build .lk-rv-wrap,.lk-rv.is-pop .lk-rv-rays,.lk-rv.is-pop::after,.lk-callout.pop{animation:none!important}
+  .lk-card.is-locked,.lk-shine,.lk-lock,.lk-chip.lk-r-legendary,.lk-door.is-ready,.lk-door.is-ready b,.lk-door.is-flip,.lk-rv.is-build .lk-rv-wrap,.lk-rv.is-pop .lk-rv-rays,.lk-rv.is-pop::after,.lk-callout.lk-pop{animation:none!important}
   .lk-rv-item,.lk-rv-info,.lk-rv-glow{transition:none!important}
   .lk-shine{display:none}
 }
@@ -2905,6 +2908,14 @@ if (typeof module !== 'undefined') module.exports = Paint;
     if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua)) return true;
     return nav.platform === 'MacIntel' && nav.maxTouchPoints > 1; // iPadOS reports a Mac
   }
+  // Only phones get the picture through the share menu: desktop menus often drop the words when a file rides along.
+  function canSharePic(file) {
+    const nav = root.navigator || {};
+    if (!file || typeof nav.share !== 'function' || typeof nav.canShare !== 'function' || !isPhone() || isFramed()) return false;
+    try { return !!nav.canShare({ files: [file] }); } catch (e) { console.warn('ShareSheet: canShare check failed', e); return false; }
+  }
+  // The copy button copies the whole message, so it says so; a bare link is a link.
+  function copyLabel(text, url) { return String(text || '').trim() ? 'COPY MESSAGE' : (String(url || '').trim() ? 'COPY LINK' : 'COPY TEXT'); }
   function isFramed() {
     try { return root.self !== root.top; }
     catch (e) { console.warn('ShareSheet: frame check blocked, treating page as framed', e); return true; }
@@ -2969,8 +2980,9 @@ if (typeof module !== 'undefined') module.exports = Paint;
       <div class="shLights">${lightsSVG()}</div>
       <h2 class="shTitle" id="shTitle"></h2>
       <div class="shMain">
-        <div class="shLab">THIS IS WHAT THEY GET</div>
+        <div class="shLab">THE MESSAGE THEY GET</div>
         <div class="shPrev" id="shPrev"></div>
+        <div class="shPicRow" hidden><img class="shPic" alt="The picture that goes with it"><p class="shPicCap"></p></div>
         <div class="shGrid"></div>
         <div class="shCopyBox" hidden>
           <textarea class="shCopyField" readonly rows="4" aria-label="Message to copy"></textarea>
@@ -3029,11 +3041,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
   async function more() {
     const data = { title: cur.title || 'Tree Battle', text: cur.text };
     if (cur.url && !cur.text.includes(cur.url)) data.url = cur.url;
-    if (cur.file && root.navigator.canShare) {
-      const withFile = Object.assign({ files: [cur.file] }, data);
-      try { if (root.navigator.canShare(withFile)) data.files = [cur.file]; }
-      catch (err) { console.warn('ShareSheet: canShare check failed, sharing without picture', err); }
-    }
+    if (canSharePic(cur.file)) data.files = [cur.file];   // same phone-only rule as the label and caption
     try { await root.navigator.share(data); emit('more'); }
     catch (err) {
       if (err && err.name === 'AbortError') { console.warn('ShareSheet: share menu closed without sending', err); return; }
@@ -3081,7 +3089,6 @@ if (typeof module !== 'undefined') module.exports = Paint;
     cur = { title: o.title || 'Tree Battle', text: String(o.text || '').trim(), url: String(o.url || '').trim(), kind: o.kind || '',
       file: o.file || null, onShare: o.onShare, message: L.message, phone };
     const custom = framed ? '_blank' : ''; // a framed page (itch.io) cannot hand sms: or mailto: off from inside the frame
-    const hasUrl = !!cur.url;
     const tiles = [
       tile('sms', 'shSms', 'TEXT MESSAGE', phone ? 'Send to a phone number' : 'Opens your Messages app', L.sms, custom),
       tile('email', 'shMail', 'EMAIL', 'Send to an email address', L.email, custom),
@@ -3090,14 +3097,23 @@ if (typeof module !== 'undefined') module.exports = Paint;
     if (phone && L.messenger) tiles.push(tile('messenger', 'shMsg', 'MESSENGER', 'Send in a Facebook chat', L.messenger, custom));
     if (L.facebook) tiles.push(tile('facebook', 'shFb', 'FACEBOOK', 'Post it for everyone', L.facebook, '_blank'));
     tiles.push(tile('qr', 'shQrBtn', 'QR CODE', 'Scan it with a phone', '', ''));
-    tiles.push(tile('copy', 'shCopy', hasUrl ? 'COPY LINK' : 'COPY TEXT', 'Paste it anywhere', '', ''));
+    tiles.push(tile('copy', 'shCopy', copyLabel(cur.text, cur.url), 'Paste it anywhere', '', ''));
     if (cur.file && root.URL && root.URL.createObjectURL) {
       try {
         objUrl = root.URL.createObjectURL(cur.file);
         tiles.push(tile('save', 'shSave', 'SAVE PICTURE', 'Keep the picture', objUrl, '').replace('<a ', `<a download="${esc(cur.file.name || 'tree-battle.png')}" `));
       } catch (e) { console.warn('ShareSheet: could not prepare picture download', e); }
     }
-    if (typeof root.navigator.share === 'function') tiles.push(tile('more', 'shMore', 'MORE...', 'Other apps', '', ''));
+    // The system share menu is the only way to send the picture itself, so where it can, it comes first.
+    const withPic = canSharePic(cur.file);
+    if (withPic) tiles.unshift(tile('more', 'shMore', 'SHARE WITH PICTURE', 'Picture and link, any app', '', ''));
+    else if (typeof root.navigator.share === 'function') tiles.push(tile('more', 'shMore', 'MORE...', 'Other apps', '', ''));
+    const picRow = sheet.querySelector('.shPicRow');
+    picRow.hidden = !objUrl;
+    if (objUrl) {
+      picRow.querySelector('.shPic').src = objUrl;
+      picRow.querySelector('.shPicCap').textContent = withPic ? 'This picture goes along when you tap SHARE WITH PICTURE.' : 'Tap SAVE PICTURE to keep this picture, then add it to your text or post.';
+    }
 
     sheet.querySelector('.shTitle').textContent = o.heading || HEADINGS[cur.kind] || 'SHARE';
     sheet.querySelector('.shPrev').textContent = cur.message;
@@ -3118,7 +3134,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
     // Where the share menu and clipboard are often blocked, the words wait on screen, ready to copy.
     const main = sheet.querySelector('.shMain'), box = sheet.querySelector('.shCopyBox'), grid = sheet.querySelector('.shGrid');
     main.insertBefore(box, stuck ? grid : grid.nextSibling);
-    sheet.querySelector('.shLab').hidden = stuck; sheet.querySelector('.shPrev').hidden = stuck;
+    sheet.querySelector('.shLab').hidden = stuck; sheet.querySelector('.shPrev').hidden = stuck; if (stuck) picRow.hidden = true;
     if (stuck) {
       const field = box.querySelector('textarea');
       field.value = cur.message; box.hidden = false;
@@ -4918,6 +4934,8 @@ if (typeof module !== 'undefined') module.exports = Iv2;
   const TABS = [['bg', 'ROOMS'], ['orn', 'ORNAMENTS'], ['top', 'TOPPERS'], ['lights', 'LIGHTS'], ['power', 'POWER-UPS']];
   const Locker = (() => {
     let ov = null, tab = 'bg', adv = null, calloutT = null;
+    // Centre a callout on the tapped card, kept 8 px inside its panel at any width (w is the box's real width).
+    function calloutLeft(boxW, centre, w) { return Math.round(Math.max(8, Math.min(boxW - w - 8, centre - w / 2))); }
     function build() {
       ov = el('div', 'lk-ov', `
         <div class="lk-panel">
@@ -4942,9 +4960,9 @@ if (typeof module !== 'undefined') module.exports = Iv2;
       const c = ov.querySelector('.lk-callout'), panel = ov.querySelector('.lk-panel');
       c.textContent = text; c.hidden = false;
       const pr = panel.getBoundingClientRect(), r = card.getBoundingClientRect();
-      c.style.left = Math.max(8, Math.min(pr.width - 228, r.left - pr.left + r.width / 2 - 110)) + 'px';
+      c.style.left = calloutLeft(pr.width, r.left - pr.left + r.width / 2, c.offsetWidth) + 'px';
       c.style.top = (r.top - pr.top + panel.scrollTop + Math.min(r.height * .38, 90)) + 'px';
-      c.classList.remove('pop'); reflow(c); c.classList.add('pop');
+      c.classList.remove('lk-pop'); reflow(c); c.classList.add('lk-pop');
       clearTimeout(calloutT); calloutT = setTimeout(() => { c.hidden = true; }, 2600);
     }
     function reflow(n) { return n.offsetWidth; } // restarts the pop animation
@@ -5089,7 +5107,7 @@ if (typeof module !== 'undefined') module.exports = Iv2;
       // any glowing door opens the next one in order, so a tap on a ready door never does nothing
       if (Advent.ready() && n <= a.opened + Advent.ready()) { const nx = a.opened + 1; return openDoor(nx, n === nx ? d : adv.querySelector(`.lk-door[data-n="${nx}"]`)); }
       Sfx.nope();
-      const what = it.kind === 'power' ? `a ${RARITY[it.rarity].label.toLowerCase()} power-up` : `${it.rarity === 'epic' ? 'an' : 'a'} ${RARITY[it.rarity].label.toLowerCase()} ${KINDS[it.kind].one}`;
+      const rare = RARITY[it.rarity].label.toLowerCase(), what = `${/^[aeiou]/.test(rare) ? 'an' : 'a'} ${rare} ${it.kind === 'power' ? 'power-up' : KINDS[it.kind].one}`;
       if (n > dayNum()) return calloutAdv(d, `Opens Dec ${n}. Something ${RARITY[it.rarity].label.toLowerCase()} is inside: ${what}.`);
       if (n > a.opened + 1) return calloutAdv(d, `Open door ${a.opened + 1} first.`);
       calloutAdv(d, a.keyDay === today() ? 'Come back tomorrow and finish a battle to earn this door.' : 'Finish a battle today to earn this door.');
@@ -5097,9 +5115,9 @@ if (typeof module !== 'undefined') module.exports = Iv2;
     function calloutAdv(d, text) {
       const c = adv.querySelector('.lk-callout'), b = adv.querySelector('.lk-board'), br = b.getBoundingClientRect(), r = d.getBoundingClientRect();
       c.textContent = text; c.hidden = false;
-      c.style.left = Math.max(8, Math.min(br.width - 228, r.left - br.left + r.width / 2 - 110)) + 'px';
+      c.style.left = calloutLeft(br.width, r.left - br.left + r.width / 2, c.offsetWidth) + 'px';
       c.style.top = (r.top - br.top + r.height + 6) + 'px';
-      c.classList.remove('pop'); reflow(c); c.classList.add('pop');
+      c.classList.remove('lk-pop'); reflow(c); c.classList.add('lk-pop');
       clearTimeout(calloutT); calloutT = setTimeout(() => { c.hidden = true; }, 2600);
     }
     function openDoor(n, d) {
@@ -7360,7 +7378,7 @@ class RemoteGame {
   async refresh() {
     if (this.draftName != null || this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
     this._ref = true;
-    try { const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token }); if (this.accept(m, true)) this.emit(); } catch (e) { console.warn('TB refresh failed', e); }
+    try { const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token }); if (!this.stopped && this.accept(m, true)) this.emit(); } catch (e) { console.warn('TB refresh failed', e); }
     this._ref = false;
   }
   async create(name) { this.bind(await this.rpc('tree_create_match', { p_name: name })); return this.match; }
@@ -7376,6 +7394,8 @@ class RemoteGame {
   // sent: the dare really went out (saved on the server, then shared), so home may say it is waiting
   save() { store.set(LS_ONLINE, { code: this.match.code, seat: this.seat, token: this.token, pieces: this.pieces ? slimPieces(this.pieces) : null, sent: !!(this.inviteSent || this.rematchOf || this.mm) }); }
   clear() { store.del(LS_ONLINE); }
+  // Drop the saved match only if it is still the one that was checked (another tab may have saved a newer one).
+  static forget(s0) { const s = store.get(LS_ONLINE); if (s && s.code === s0.code && s.token === s0.token) store.del(LS_ONLINE); }
   static async resume() {
     const s = store.get(LS_ONLINE); if (!s || !s.code) return null;
     const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null });
@@ -7383,8 +7403,8 @@ class RemoteGame {
     try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) {
       // Only a match that is gone (or a seat that isn't ours) means "nothing to resume". A dropped connection
       // is thrown on, so the caller can say so instead of treating the saved match as lost.
-      console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) { store.del(LS_ONLINE); return null; } throw e; }
-    if (!data) { store.del(LS_ONLINE); return null; }
+      console.warn('TB resume failed', e); if (/not in this match|No match/.test(e.message)) { RemoteGame.forget(s); return null; } throw e; }
+    if (!data) { RemoteGame.forget(s); return null; }
     g.match = data; g.inviteSent = inviteWent(s, data); g.subscribe(); return g;
   }
   async subscribe() {
@@ -7393,7 +7413,7 @@ class RemoteGame {
     // Live: the server broadcasts every change on tb:<code>. Polling covers dropped
     // connections and phones waking up, so a match can sit for hours like a text thread.
     this.ch = sb.channel('tb:' + this.match.code)
-      .on('broadcast', { event: 'match' }, p => { if (p && p.payload && this.accept(p.payload, true)) this.emit(); })
+      .on('broadcast', { event: 'match' }, p => { if (!this.stopped && p && p.payload && this.accept(p.payload, true)) this.emit(); })
       .subscribe();
     clearInterval(this.poll); this.stopped = false;
     this.poll = setInterval(() => this.refresh(), 5000);
@@ -8295,7 +8315,9 @@ function goLobby() {
 }
 function attach(g) {
   game = g; seen.A = 0; seen.B = 0; lastTurn = null; resultShown = false; nextAction = 'snowball';
-  g.onUpdate = m => onMatch(m);
+  // A game that was left (rematch, back to lobby) can still finish a refresh or hear a broadcast.
+  // Only the game on screen may draw, or an old result could land on top of the new match.
+  g.onUpdate = m => { if (game === g) onMatch(m); };
 }
 function startSolo(timed) {
   const g = new LocalGame(); g.start(myName(), timed); attach(g);
@@ -8571,7 +8593,7 @@ async function resumeGame(online, quiet) {
     if (m.a_ready && m.b_ready && mine) goBattle(); else goDecorate();
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
     return true;
-  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return true; }
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return null; }   // null: failed, still saved
 }
 $('btnResume').onclick = () => resumeGame(false);
 // One way into a friend dare: the home card, the /c link and the victory screen.
@@ -8710,6 +8732,12 @@ $('btnReady').onclick = async () => {
 // Links on the game's own site carry their own preview picture and title (see site/netlify/edge-functions).
 function siteLink(path) { return CFG.SHARE_URL && !CFG.PORTAL ? CFG.SHARE_URL.replace(/\/+$/, '') + path : ''; }
 function inviteLink(code) { return siteLink('/i/' + String(code).replace(/[^A-Za-z0-9]/g, '').toUpperCase()); }
+// A turn reminder opens the same match, but its link preview says "your move", not "you're invited".
+function nudgeLink(code) { const l = inviteLink(code); return l ? l + '?n=1' : ''; }
+function isNudgeLink(code) {
+  try { const m = /^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname); return !!m && sameCode(m[1], code) && new URLSearchParams(location.search).get('n') === '1'; }
+  catch (e) { console.warn('TB link check failed', e); return false; }
+}
 function inviteText(code) {
   const link = inviteLink(code);
   return link ? `I decorated my tree. Think you can find my ornaments? Play Tree Battle with me: ${link} (code ${code})` : `Tree Battle! Join my match with code ${code}`;
@@ -8840,7 +8868,8 @@ function renderBattle(animate = true) {
   if (m.over && !resultShown) {
     resultShown = true;
     if (m.over.winner === me) setTimeout(() => Juice.restore($('mineBoard')), 600);
-    setTimeout(() => showResult(m), 1900);
+    const g = game;   // left the match during the last-hit animation: no result over the next screen
+    setTimeout(() => { if (game === g) showResult(m); }, 1900);
   }
 }
 // Fly the right weapon at the board, then call the result.
@@ -9034,14 +9063,19 @@ function svgToPng(svg, w, h) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
+// The picture takes a moment to draw. Words, link and picture are all taken from the same result up front,
+// and the sheet opens only if that result is still on screen and no newer share tap came in meanwhile.
+let shareSeq = 0;
 async function shareResult(kind) {
   const svg = resultCardSVG(kind); if (!svg) return;
+  const seq = ++shareSeq, result = lastResult, text = resultHeadline(kind), url = shareLink(kind);
   let file = null;
   try {
     const blob = await svgToPng(svg, 1080, 1350);
     file = new File([blob], kind === 'tree' ? 'my-tree.png' : 'tree-battle.png', { type: 'image/png' });
   } catch (e) { console.warn('TB share picture failed', e); }
-  ShareSheet.open({ title: 'Tree Battle', text: resultHeadline(kind), url: shareLink(kind), subject: 'Tree Battle', kind, file });
+  if (seq !== shareSeq || result !== lastResult || !$('overlay').classList.contains('show')) return;
+  ShareSheet.open({ title: 'Tree Battle', text, url, subject: 'Tree Battle', kind, file });
 }
 $('btnShareResult').onclick = () => shareResult('battle');
 $('btnShareTree').onclick = () => shareResult('tree');
@@ -9211,9 +9245,13 @@ const sameCode = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '
 async function openInvite(code) {
   const saved = ONLINE ? store.get(LS_ONLINE) : null;
   if (saved && saved.token && sameCode(saved.code, code)) {
+    const resumed = await resumeGame(true, true);
+    if (resumed === null) return;   // couldn't reach the server: keep the link in the address bar so a reload tries again
     try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the invite address', e); }
-    if (await resumeGame(true, true)) return;   // gone from the server: show the invite as usual
+    if (resumed) return;            // false: gone from the server, show the invite as usual
   }
+  // A turn reminder only opens a match this phone already plays. Elsewhere, say so instead of "two players".
+  if (isNudgeLink(code)) { toast('This reminder opens your match on the phone or browser where you joined it.', 3600); return; }
   return Iv2.open(code, { online: ONLINE, setInfo: v => { ivInfo = v; }, montage: ivMontage });
 }
 
@@ -9300,9 +9338,10 @@ function checkNudges(m) {
 }
 $('btnNudge').onclick = async () => {
   if (!game || game.kind !== 'online' || busy) return; busy = true;
-  try { await game.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
+  const g = game;
+  try { await g.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
   busy = false;
-  nudgeText();
+  if (game === g) nudgeText();   // they left that match while the nudge was on its way: don't text about it
 };
 // The in-game nudge only reaches a friend whose game is open. Like a text that says "your move!",
 // hand the player a ready message too, with the match link (it reopens the match on their friend's phone).
@@ -9310,7 +9349,7 @@ function nudgeText() {
   if (!game || game.kind !== 'online' || !game.match || !game.match.code) return;
   if (typeof MM !== 'undefined' && MM.isRandom(game)) return;   // a random opponent can't be texted, and the link would not let anyone else in
   const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
-  ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! \ud83c\udf84`, url: inviteLink(game.match.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
+  ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! \ud83c\udf84`, url: nudgeLink(game.match.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
 }
 const _onMatch0 = onMatch;
 onMatch = m => { _onMatch0(m); if (game) { checkNudges(m); rematchState(m); if (typeof MM !== 'undefined') MM.onMatch(m); } };
@@ -9403,7 +9442,7 @@ async function lobbyResume() {
   if (!ONLINE || !s0 || !s0.code) return;
   try {
     const g = new RemoteGame(), m = await g.rpc('tree_get_match', { p_code: s0.code, p_token: s0.token });
-    if (screen !== 'lobby' || !m) return;
+    if (screen !== 'lobby' || !m || !sameSaved(s0)) return;   // a newer match was saved while this one was being checked
     const opp = (s0.seat === 'A' ? m.b_name : m.a_name) || 'your friend';
     btn.hidden = false;
     if (m.over) btn.textContent = `SEE RESULT VS ${opp}`;
@@ -9411,8 +9450,10 @@ async function lobbyResume() {
     else if (m.a_ready && m.b_ready && m.turn === s0.seat) { btn.textContent = `YOUR TURN VS ${opp}!`; btn.classList.add('resumeTurn'); }
     else btn.textContent = `${opp}'S TURN: OPEN MATCH`;
     $('lobbyKeep').hidden = !(FRAMED && !m.over && s0.token);
-  } catch (e) { console.warn('TB lobby match check failed', e); if (/not in this match|No match/.test(e.message)) { store.del(LS_ONLINE); } }
+  } catch (e) { console.warn('TB lobby match check failed', e); if (/not in this match|No match/.test(e.message) && sameSaved(s0)) { store.del(LS_ONLINE); } }
 }
+// True while the match saved on this phone is still the one that was read before an await.
+function sameSaved(s0) { const s = store.get(LS_ONLINE); return !!(s && s0 && s.code === s0.code && s.token === s0.token); }
 
 /* ---------- advent calendar, locker, gifts: modules/locker ---------- */
 $('btnAdvent').onclick = () => Locker.openAdvent();
