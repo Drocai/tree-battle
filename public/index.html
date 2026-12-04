@@ -8561,7 +8561,7 @@ var World = (() => {
     },
   };
 })();
-$('btnWorld').onclick = () => { if (handOff('world')) return; World.open(); };
+$('btnWorld').onclick = () => { if (handOff('world', null, () => World.open())) return; World.open(); };
 /* ---------- Timed Battle: a shot clock on every throw. Time runs out and the turn passes. ---------- */
 const SHOT_SECONDS = 10;
 var clock = { key: null, end: 0, iv: null, lastSec: null };
@@ -8647,12 +8647,13 @@ async function makeDare(tree) {
   catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the match. Try again.'), 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
 }
-$('btnCreate').onclick = () => { if (handOff('dare')) return; startDare(); };
+$('btnCreate').onclick = () => { if (handOff('dare', null, () => startDare())) return; startDare(); };
 $('btnJoin').onclick = () => {
   const code = ($('joinCodeInput').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 8) { toast('Type your friend\'s code, like ABCD-1234'); return; }
-  if (handOff('join', { c: code })) return;
-  openInvite(code.slice(0, 4) + '-' + code.slice(4));
+  const join = () => openInvite(code.slice(0, 4) + '-' + code.slice(4));
+  if (handOff('join', { c: code }, join)) return;
+  join();
 };
 
 /* ---------- decorate ---------- */
@@ -9142,7 +9143,8 @@ function rematchState(m) {
 }
 $('btnDareResult').onclick = () => {
   if (busy) return;
-  if (handOff('dare', lastTree && lastTree.length ? { t: packPieces(lastTree) } : null)) { $('overlay').classList.remove('show'); goLobby(); return; }
+  const tree = lastTree;
+  if (handOff('dare', tree && tree.length ? { t: packPieces(tree) } : null, () => startDare(tree))) { $('overlay').classList.remove('show'); goLobby(); return; }
   $('overlay').classList.remove('show'); startDare(lastTree);
 };
 $('btnResultLobby').onclick = () => { if (window.Saga && Saga.toMap()) return; $('overlay').classList.remove('show'); goLobby(); };
@@ -9476,18 +9478,28 @@ function handUrl(code, go, extra) {
   return handSite() + '/#' + q.toString();
 }
 // Opens the full game in a new tab with the player. Returns false (and the game carries on here)
-// when it isn't inside itch.io or the new tab was blocked.
-function handOff(go, extra) {
-  if (!HAND_ON || !ONLINE) return false;
-  // A code ready before the tap opens the site straight away; with changes still saving (or the
-  // player still loading) a blank tab opens now and is sent on once everything is saved.
+// when it isn't inside itch.io, the server can't hand players over yet, or the new tab was blocked.
+// local: what to do here instead if the hand-off fails after the tab opened.
+function handOff(go, extra, local) {
+  if (!HAND_ON || !ONLINE || !Profile.handSupported()) return false;
+  // A code ready before the tap opens the site straight away; with changes still saving
+  // a blank tab opens now and is sent on once everything is saved.
   const code = Profile.settled() ? Profile.takeHand() : '';
   let w = null;
   try { w = window.open(code ? handUrl(code, go, extra) : '', '_blank'); } catch (e) { console.warn('TB new tab was blocked', e); }
   if (!w) return false;
-  if (!code) Profile.handCode().then(c => w.location.replace(handUrl(c, go, extra)), e => { console.warn('TB hand-off code failed', e); w.location.replace(handUrl('', go, extra)); });
   try { w.opener = null; } catch (e) { console.warn('TB could not detach the new tab', e); }
-  toast('The full game opened in a new tab, with your player.', 3200);
+  const sent = () => toast('The full game opened in a new tab, with your player.', 3200);
+  if (code) { sent(); return true; }
+  Profile.handCode().then(c => {
+    if (!c) throw new Error('no hand-off code');
+    w.location.replace(handUrl(c, go, extra)); sent();
+  }).catch(e => {
+    // Never send them to the site without their player: close the tab and carry on here.
+    console.warn('TB hand-off code failed, staying here', e);
+    try { w.close(); } catch (x) { console.warn('TB could not close the new tab', x); }
+    if (local) local(); else toast('The full game did not open. Try again in a moment.', 2800);
+  });
   return true;
 }
 // Reads #hand=... once at start and tidies the address. Returns what to do, or null.
@@ -9711,7 +9723,7 @@ var Profile = (() => {
   let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
   let extras = null, readyP = null, hand = null, handTimer = null;
   const seatTimers = new Map(), seatPending = new Map(), seatSent = new Map(), seatRetry = new Map();
-  let loaded = false;
+  let loaded = false, handOk = false;   // handOk: the server has handed out a hand-off code (its tables are in place)
   let st = { s: 'idle', at: 0 };
   const listeners = [];
 
@@ -10004,7 +10016,15 @@ var Profile = (() => {
     return inflight;
   }
 
-  function flushNow() { if (me && env && hash(snapshot()) !== me.hash) save({ keepalive: true }); }
+  function flushNow() {
+    if (me && env && hash(snapshot()) !== me.hash) save({ keepalive: true });
+    // Matches still waiting go out now too, so closing the page right after a dare doesn't lose them.
+    for (const [k, t] of [...seatTimers]) {
+      const s = seatPending.get(k);
+      clearTimeout(t); seatTimers.delete(k); seatPending.delete(k);
+      if (s) putSeat(s, null, true).catch(e => { console.warn('Profile: match not saved as the page closed', e); keepSeat(k, s, 1); });
+    }
+  }
 
   // Become the player that came back from a code or a grown-up restore.
   // Before another player takes over this device, every change of the current one must be saved,
@@ -10137,7 +10157,8 @@ var Profile = (() => {
 
   /* ---------- friend match seats, kept with the player ---------- */
   const seatKey = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const seatState = s => ({ sent: !!s.sent, pieces: Array.isArray(s.pieces) ? s.pieces : null });
+  // An older saved match may have no sent flag; it stays missing so a_ready decides, as inviteWent() does.
+  const seatState = s => Object.assign({ pieces: Array.isArray(s.pieces) ? s.pieces : null }, typeof s.sent === 'boolean' ? { sent: s.sent } : {});
   function queueSeat(s, ms = 800, tries = 0) {
     if (!s || !s.code || !s.token || !s.seat) return;
     const k = seatKey(s.code);
@@ -10160,12 +10181,12 @@ var Profile = (() => {
     if (!online()) return;
     for (const [, r] of [...seatRetry]) queueSeat(r.s, 200, r.tries);
   }
-  async function putSeat(s, cred) {
+  async function putSeat(s, cred, keepalive) {
     const c = cred || me;
     if (!c || !online() || !s || !s.code || !s.token) return false;
     const st8 = seatState(s), sig = c.id + '|' + s.token + '|' + JSON.stringify(st8);
     if (!cred && seatSent.get(seatKey(s.code)) === sig) return true;
-    await rpc('tree_profile_seat_put', { p_id: c.id, p_token: c.token, p_code: s.code, p_seat_token: s.token, p_state: st8 });
+    await rpc('tree_profile_seat_put', { p_id: c.id, p_token: c.token, p_code: s.code, p_seat_token: s.token, p_state: st8 }, null, keepalive);
     if (!cred) seatSent.set(seatKey(s.code), sig);
     if (extras && !cred) {
       const i = extras.seats.findIndex(x => seatKey(x.code) === seatKey(s.code));
@@ -10182,10 +10203,12 @@ var Profile = (() => {
     if (!cred) { extras = out; paintStatus(); }
     return out;
   }
-  const asLocal = x => ({ code: x.code, seat: x.seat, token: x.token, pieces: (x.state && Array.isArray(x.state.pieces)) ? x.state.pieces : null, sent: !!(x.state && x.state.sent) });
+  const asLocal = x => Object.assign({ code: x.code, seat: x.seat, token: x.token, pieces: (x.state && Array.isArray(x.state.pieces)) ? x.state.pieces : null },
+    x.state && typeof x.state.sent === 'boolean' ? { sent: x.state.sent } : {});
+  const seatWent = x => !!(x.state && (x.state.sent === true || (x.state.sent === undefined && x.a_ready)));
   // The match to bring back when this device holds none: the newest one still going that a friend
   // joined or that was sent (a dare that never went out stays put).
-  function pickSeat(seats) { return (seats || []).find(x => x && !x.over && x.token && (x.b_name || (x.state && x.state.sent))) || null; }
+  function pickSeat(seats) { return (seats || []).find(x => x && !x.over && x.token && (x.b_name || seatWent(x))) || null; }
   // After loading: save this device's match with the player, then bring a match back if this device has none.
   async function syncSeats() {
     if (!me || !online()) return;
@@ -10240,7 +10263,7 @@ var Profile = (() => {
     if (!me || !online() || !env.framed) return;
     clearTimeout(handTimer);
     rpc('tree_profile_handoff', { p_id: me.id, p_token: me.token })
-      .then(r => { hand = r && r.code ? { code: r.code, at: Date.now() } : null; })
+      .then(r => { hand = r && r.code ? { code: r.code, at: Date.now() } : null; if (hand) handOk = true; })
       .catch(e => { console.warn('Profile: hand-off code not ready', e); hand = null; })
       .finally(() => { handTimer = setTimeout(prepHand, HAND_FRESH); });
   }
@@ -10255,6 +10278,7 @@ var Profile = (() => {
     const h = takeHand(); if (h) return h;
     if (!me || !online()) return '';
     const r = await rpc('tree_profile_handoff', { p_id: me.id, p_token: me.token });
+    if (r && r.code) handOk = true;
     return (r && r.code) || '';
   }
   // On the full site: become the player the itch.io copy sent. When this browser already has a
@@ -10268,6 +10292,21 @@ var Profile = (() => {
       return false;
     }
     if (!me || !me.id) { await takeOver(r); return true; }
+    // Compare against this browser's newest save on the server, not just what this tab last saw.
+    if (me.id !== r.id) {
+      try {
+        const cur = await rpc('tree_profile_load', { p_id: me.id, p_token: me.token });
+        if ((cur.rev || 0) > (me.rev || 0)) { applyLocal(merge(snapshot(), cur.data, true)); me.rev = cur.rev; me.hash = hash(cur.data); persist(); }
+      } catch (e) {
+        if (!/Player not found/.test(e.message)) console.warn('Profile: could not refresh this browser\'s player before the hand-off', e);
+        else {
+          // This browser's saved player is gone: become the one handed over, keeping what is on this browser.
+          const here = sanitize(snapshot());
+          stashPrev(me, here); me = null; env.store.del(LS_ME);
+          await takeOver(r); applyLocal(merge(snapshot(), here, false)); return true;
+        }
+      }
+    }
     if (me.id === r.id) {
       // Same player: keep this browser's progress, but take the fresh device token in case the old one was dropped.
       if (r.token && r.token !== me.token) { me.token = r.token; persist(); }
@@ -10613,7 +10652,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
-    ready, settled, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
+    ready, settled, handSupported: () => handOk, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();

@@ -277,3 +277,51 @@ test('a match that missed the server is sent again once saving works, even after
   await tick(400);
   assert.deepEqual(server.seats.map(s => s.code).sort(), ['LOST-1111', 'NEXT-2222']);
 });
+
+test('before the database change is in place, the itch.io copy does not try to hand players over', async () => {
+  const server = fakeServer();
+  const real = server.fetch;
+  server.fetch = async (url, opts) => (/tree_profile_handoff$/.test(url) ? { ok: false, status: 404, text: async () => '{"message":"Could not find the function"}' } : real(url, opts));
+  const P = await start({ store: memStore(), server, framed: true });
+  await tick(50);
+  assert.equal(P.handSupported(), false, 'the game keeps every button on itch.io as it was');
+  const server2 = fakeServer(), P2 = await start({ store: memStore(), server: server2, framed: true });
+  await tick(50);
+  assert.equal(P2.handSupported(), true);
+});
+
+test('an older saved dare with no sent flag still comes back when the friend link went out', () => {
+  const P = makeProfile();
+  assert.equal(P.pickSeat([{ code: 'OLD1', token: 't', over: false, b_name: null, a_ready: true, state: { pieces: null } }]).code, 'OLD1');
+  assert.equal(P.pickSeat([{ code: 'OLD2', token: 't', over: false, b_name: null, a_ready: false, state: { pieces: null } }]), null);
+  assert.equal(P.pickSeat([{ code: 'NEW1', token: 't', over: false, b_name: null, a_ready: true, state: { sent: false } }]), null, 'a flag that says not sent wins');
+});
+
+test('the fold-in compares against the site player\'s newest server save, so nothing saved elsewhere is lost', async () => {
+  const server = fakeServer();
+  const site = memStore({ TB_PREFS_V2: { xp: 100, owned: ['classic'] } });
+  const Psite = await start({ store: site, server });
+  const keepId = Psite.me().id;
+  // The same site player played more on another browser tab since.
+  const p = server.profiles.get(keepId); p.rev += 5; p.data = { v: 1, prefs: { xp: 5000, owned: ['classic', 'gold'] } };
+  const itch = memStore({ TB_PREFS_V2: { xp: 1000, owned: ['classic', 'frost'] } });
+  const Pitch = await start({ store: itch, server, framed: true });
+  const code = await Pitch.handCode();
+  const P2 = await start({ store: site, server, hand: code });
+  assert.equal(P2.me().id, keepId, 'the site player has more progress on the server, so it stays');
+  assert.equal(site.get('TB_PREFS_V2').xp, 5000);
+  assert.deepEqual([...site.get('TB_PREFS_V2').owned].sort(), ['classic', 'frost', 'gold']);
+});
+
+test('a match stored just before the page closes is sent as the page goes away', async () => {
+  const server = fakeServer(), store = memStore(), ev = {};
+  const win = { addEventListener: (n, f) => { ev[n] = f; }, navigator: { onLine: true } };
+  const P = makeProfile();
+  await P.init({ store, cfg: CFG, fetch: server.fetch, onlineKey: 'TB_ONLINE_V3', prefsKey: 'TB_PREFS_V2', adventKey: 'TB_ADVENT_V1',
+    hookStore: true, onChange() {}, document: null, window: win, noBar: true });
+  const m = server.match('BYE0-1111');
+  store.set('TB_ONLINE_V3', { code: 'BYE0-1111', seat: 'A', token: m.a_token, pieces: null, sent: true });
+  ev.pagehide();
+  await tick(50);
+  assert.equal(server.seats.length, 1, 'sent before the 800 ms wait ran out');
+});
