@@ -945,6 +945,11 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .pfCode{display:inline-block;font-family:var(--disp);font-size:34px;letter-spacing:4px;color:#fff;padding:6px 18px;border-radius:16px;
   background:rgba(8,22,48,.8);border:3px solid var(--gold2,#e2a93a);box-shadow:0 0 18px rgba(255,214,107,.35);user-select:all;-webkit-user-select:all}
 .pfUseBox{margin-top:12px}
+.pfKeySec .pfRow{grid-template-columns:1fr}
+.pfKeySec .pfFine{margin:0 4px 10px}
+.pfKeyBox{margin-top:12px}
+.pfKeyBox p{margin:6px 4px 0;font-size:13.5px;font-weight:800;color:#fff3c4}
+.pfCode.pfKey{font-size:clamp(19px,6.2vw,28px);letter-spacing:2px;padding:6px 12px;white-space:nowrap}
 .pfJoin{display:grid;grid-template-columns:1fr auto;gap:8px}
 .pfJoin .pill{font-size:17px;padding:10px 16px;min-height:48px}
 .pfIn{width:100%;min-width:0;min-height:48px;padding:10px 14px;border-radius:14px;border:2px solid rgba(255,214,107,.5);background:rgba(4,14,34,.7);color:#fff;outline:none;
@@ -1788,6 +1793,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     </div>
     <button class="pill ghost" id="btnResume" type="button" hidden>RESUME GAME</button>
     <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
+    <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="modes" id="modes">
       <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
@@ -8555,7 +8561,7 @@ var World = (() => {
     },
   };
 })();
-$('btnWorld').onclick = () => World.open();
+$('btnWorld').onclick = () => { if (handOff('world')) return; World.open(); };
 /* ---------- Timed Battle: a shot clock on every throw. Time runs out and the turn passes. ---------- */
 const SHOT_SECONDS = 10;
 var clock = { key: null, end: 0, iv: null, lastSec: null };
@@ -8641,10 +8647,11 @@ async function makeDare(tree) {
   catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the match. Try again.'), 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
 }
-$('btnCreate').onclick = () => startDare();
+$('btnCreate').onclick = () => { if (handOff('dare')) return; startDare(); };
 $('btnJoin').onclick = () => {
   const code = ($('joinCodeInput').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 8) { toast('Type your friend\'s code, like ABCD-1234'); return; }
+  if (handOff('join', { c: code })) return;
   openInvite(code.slice(0, 4) + '-' + code.slice(4));
 };
 
@@ -9133,7 +9140,11 @@ function rematchState(m) {
     btn.textContent = `JOIN ${oppName()}'S REMATCH!`; btn.classList.add('resumeTurn');
   }
 }
-$('btnDareResult').onclick = () => { if (busy) return; $('overlay').classList.remove('show'); startDare(lastTree); };
+$('btnDareResult').onclick = () => {
+  if (busy) return;
+  if (handOff('dare', lastTree && lastTree.length ? { t: packPieces(lastTree) } : null)) { $('overlay').classList.remove('show'); goLobby(); return; }
+  $('overlay').classList.remove('show'); startDare(lastTree);
+};
 $('btnResultLobby').onclick = () => { if (window.Saga && Saga.toMap()) return; $('overlay').classList.remove('show'); goLobby(); };
 
 /* ---------- invites: card, gift, tree or snowball ---------- */
@@ -9255,6 +9266,19 @@ async function openInvite(code) {
     if (resumed === null) return;   // couldn't reach the server: keep the link in the address bar so a reload tries again
     try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the invite address', e); }
     if (resumed) return;            // false: gone from the server, show the invite as usual
+  }
+  // A seat kept with the player on the server: a new phone, a wiped browser, or the move from itch.io.
+  if (ONLINE && !(saved && sameCode(saved.code, code))) {
+    await 0;   // Profile is set up later in this script; wait for the script to finish
+    // Only a player saved on this device can hold seats, so a brand-new friend opens the invite at once.
+    const kept = Profile.me() ? await Profile.seatFor(code).catch(e => { console.warn('TB kept match check failed', e); return null; }) : null;
+    if (kept) {
+      store.set(LS_ONLINE, kept);
+      const resumed = await resumeGame(true, true);
+      if (resumed === null) return;
+      try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the invite address', e); }
+      if (resumed) return;
+    }
   }
   // A turn reminder only opens a match this phone already plays. Elsewhere, say so instead of "two players".
   if (isNudgeLink(code)) { toast('This reminder opens your match on the phone or browser where you joined it.', 3600); return; }
@@ -9433,6 +9457,61 @@ async function openSeatLink(cand) {
   store.set(LS_ONLINE, cand);
   resumeGame(true);
 }
+/* Hand-off: inside itch.io, friend matches and the World Tree open on the full site in a new tab,
+   and the player comes along with a one-time code in the address (#hand=...&go=...).
+   The site uses the code up and tidies the address straight away. Frasty, Tinsel Trail and
+   decorating keep playing right inside itch. ?framed=1 tries it on the site itself. */
+const IS_IOS = (() => { try { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]ios=1(&|$)/.test(location.search); } catch (e) { console.warn('TB device check failed', e); return false; } })();
+const HAND_ON = FRAMED && !CFG.PORTAL && !!CFG.SHARE_URL;
+function handSite() { return (self === top ? location.origin : CFG.SHARE_URL).replace(/\/+$/, ''); }
+const packPieces = pcs => b64u(JSON.stringify(pcs.map(p => [p.type, p.r, p.c, p.vert ? 1 : 0, p.hue || 0])));
+function unpackPieces(t) {
+  try { const pcs = JSON.parse(unb64u(t)).map(a => ({ type: a[0], r: a[1], c: a[2], vert: !!a[3], hue: +a[4] || 0 })); return validPieces(pcs) ? pcs : null; }
+  catch (e) { console.warn('TB hand-off tree unreadable', e); return null; }
+}
+function handUrl(code, go, extra) {
+  const q = new URLSearchParams(code ? { hand: code } : {});
+  q.set('go', go);
+  for (const [k, v] of Object.entries(extra || {})) if (v) q.set(k, v);
+  return handSite() + '/#' + q.toString();
+}
+// Opens the full game in a new tab with the player. Returns false (and the game carries on here)
+// when it isn't inside itch.io or the new tab was blocked.
+function handOff(go, extra) {
+  if (!HAND_ON || !ONLINE) return false;
+  const code = Profile.takeHand();
+  let w = null;
+  try { w = window.open(code ? handUrl(code, go, extra) : '', '_blank'); } catch (e) { console.warn('TB new tab was blocked', e); }
+  if (!w) return false;
+  if (!code) Profile.handCode().then(c => w.location.replace(handUrl(c, go, extra)), e => { console.warn('TB hand-off code failed', e); w.location.replace(handUrl('', go, extra)); });
+  try { w.opener = null; } catch (e) { console.warn('TB could not detach the new tab', e); }
+  toast('The full game opened in a new tab, with your player.', 3200);
+  return true;
+}
+// Reads #hand=... once at start and tidies the address. Returns what to do, or null.
+function takeHandLink() {
+  if (!/^#(hand|go)=/.test(location.hash || '')) return null;
+  let q;
+  try { q = new URLSearchParams(location.hash.slice(1)); } catch (e) { console.warn('TB hand-off link unreadable', e); return null; }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { console.warn('TB could not tidy the hand-off address', e); }
+  const code = (q.get('hand') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const go = /^(dare|join|world|home)$/.test(q.get('go') || '') ? q.get('go') : 'home';
+  const c = (q.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return { code: code.length === 24 ? code : '', go, c: c.length === 8 ? c : '', t: q.get('t') ? unpackPieces(q.get('t')) : null };
+}
+// After the player has arrived: carry on with what they tapped in itch.io.
+function runHand(h) {
+  if (!h || !ONLINE) return;
+  if (h.go === 'dare') startDare(h.t || undefined);
+  else if (h.go === 'join' && h.c) { const fmt = h.c.slice(0, 4) + '-' + h.c.slice(4); $('joinCodeInput').value = fmt; openInvite(fmt); }
+  else if (h.go === 'world') World.open();
+}
+(() => {
+  const box = $('itchHome'), a = $('itchHomeGo');
+  box.hidden = !(HAND_ON && ONLINE && IS_IOS);
+  a.href = handSite() + '/';
+  a.addEventListener('click', ev => { if (handOff('home')) ev.preventDefault(); });
+})();
 function wireKeep(box) {
   const a = box.querySelector('.keepGo');
   a.addEventListener('click', ev => {
@@ -9582,9 +9661,11 @@ goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revea
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
 addEventListener('resize', () => { clearTimeout(paintModeArt.t); paintModeArt.t = setTimeout(() => { for (const cv of document.querySelectorAll('canvas[data-art]')) cv.dataset.done = ''; paintModeArt(); worldBanner(); }, 250); });
 
-const seatLinked = ONLINE ? takeSeatLink() : null;
+const handLinked = ONLINE && !FRAMED ? takeHandLink() : null;
+const seatLinked = ONLINE && !handLinked ? takeSeatLink() : null;
 goLobby();
 if (seatLinked) openSeatLink(seatLinked);
+else if (handLinked) { /* runs once the player has arrived (after Profile.init below) */ }
 else (() => {
   let j = null;
   try { j = new URLSearchParams(location.search).get('join') || ((/^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname) || [])[1]); } catch (e) { console.warn('TB join link unreadable', e); }
@@ -9608,7 +9689,10 @@ window.TreeBattle = { Art, applyTurn, autoPieces, cpuMove, newMatch, validBoard,
    Optional grown-up email backup uses Supabase Auth email codes; the game only keeps the link.
 
    Public: Profile.init(opts), Profile.save(), Profile.load(), Profile.openPanel(),
-           Profile.touch(), Profile.merge(local, remote, remoteNewer), Profile.status() */
+           Profile.touch(), Profile.merge(local, remote, remoteNewer), Profile.status()
+   Keeping players (Dec 5): every friend match seat is saved with the player on the server
+   (tree_profile_seats), a permanent player key brings the player back on any device, and inside
+   itch.io the game hands the player to the full site in a new tab with a one-time code (#hand=...). */
 var Profile = (() => {
   const LS_ME = 'TB_PROFILE_V1', LS_PREV = 'TB_PROFILE_PREV', LS_WORLD = 'TB_WORLD_V1';
   const SAVE_DELAY = 3000, RETRY_DELAY = 30000;
@@ -9623,6 +9707,8 @@ var Profile = (() => {
   const RANGES = { xp: 100000000, coins: 10000000, gifts: 10000, played: 1000000 };
 
   let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
+  let extras = null, readyP = null, hand = null, handTimer = null;
+  const seatTimers = new Map(), seatSent = new Map();
   let st = { s: 'idle', at: 0 };
   const listeners = [];
 
@@ -9642,6 +9728,9 @@ var Profile = (() => {
       win: o.window || (typeof window !== 'undefined' ? window : null),
       hookStore: o.hookStore !== false,
       grownups: o.grownups !== false,   // false hides the grown-up email section
+      kOnline: o.onlineKey || 'TB_ONLINE_V3',   // the friend match saved on this device
+      onSeat: o.onSeat || null,                 // a saved match came back from the server
+      framed: !!o.framed,                       // inside another site's page (itch.io): get hand-off codes ready
     };
     me = env.store.get(LS_ME);
   }
@@ -9834,6 +9923,8 @@ var Profile = (() => {
     }
     await syncWorld(r.world);
     if (hash(snapshot()) !== me.hash) await save(); else setStatus('saved');
+    await syncSeats();
+    if (env.framed) prepHand();
     return r;
   }
 
@@ -9959,7 +10050,9 @@ var Profile = (() => {
       if (other && !(r.world && r.world.player)) env.store.del(LS_WORLD);
     } finally { applying = false; }
     applyLocal({ prefs: (r.data && r.data.prefs) || {}, advent: r.data && r.data.advent });
-    return syncWorld(r.world);
+    extras = null; hand = null;
+    await syncWorld(r.world);
+    if (other) await syncSeats();
   }
 
   function hookStore() {
@@ -9969,6 +10062,7 @@ var Profile = (() => {
     S.set = (k, v) => {
       set0(k, v);
       if (k === env.kPrefs || k === env.kAdv) touch();
+      else if (k === env.kOnline && !applying) queueSeat(v);
       // A World Tree player made after the saved player: link it so it moves with the code.
       else if (k === LS_WORLD && !applying && me && !me.world && v && v.player) syncWorld(null).catch(e => console.warn('Profile: World Tree link failed', e));
     };
@@ -9988,8 +10082,150 @@ var Profile = (() => {
       if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden') flushNow(); });
       if (d && !opts?.noBar) mountBar();
     }
-    try { return await load(); }
-    catch (e) { console.warn('Profile: first load failed, playing on this device for now', e); setStatus('offline'); schedule(RETRY_DELAY); return null; }
+    readyP = (async () => {
+      try {
+        if (opts && opts.hand) await adoptHand(opts.hand);
+        return await load();
+      }
+      catch (e) { console.warn('Profile: first load failed, playing on this device for now', e); setStatus('offline'); schedule(RETRY_DELAY); return null; }
+    })();
+    return readyP;
+  }
+  // Resolves once the first load has finished (or failed). ms: stop waiting after this long.
+  function ready(ms) {
+    const p = readyP || Promise.resolve(null);
+    return ms ? Promise.race([p, new Promise(r => setTimeout(r, ms))]) : p;
+  }
+
+  /* ---------- friend match seats, kept with the player ---------- */
+  const seatKey = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const seatState = s => ({ sent: !!s.sent, pieces: Array.isArray(s.pieces) ? s.pieces : null });
+  function queueSeat(s) {
+    if (!s || !s.code || !s.token || !s.seat) return;
+    const k = seatKey(s.code);
+    clearTimeout(seatTimers.get(k));
+    seatTimers.set(k, setTimeout(() => { seatTimers.delete(k); putSeat(s).catch(e => console.warn('Profile: match not saved with the player yet', e)); }, 800));
+  }
+  async function putSeat(s, cred) {
+    const c = cred || me;
+    if (!c || !online() || !s || !s.code || !s.token) return false;
+    const st8 = seatState(s), sig = c.id + '|' + s.token + '|' + JSON.stringify(st8);
+    if (!cred && seatSent.get(seatKey(s.code)) === sig) return true;
+    await rpc('tree_profile_seat_put', { p_id: c.id, p_token: c.token, p_code: s.code, p_seat_token: s.token, p_state: st8 });
+    if (!cred) seatSent.set(seatKey(s.code), sig);
+    if (extras && !cred) {
+      const i = extras.seats.findIndex(x => seatKey(x.code) === seatKey(s.code));
+      const row = { ...(i >= 0 ? extras.seats[i] : {}), code: s.code, seat: s.seat, token: s.token, state: st8 };
+      if (i >= 0) extras.seats[i] = row; else extras.seats.unshift(row);
+    }
+    return true;
+  }
+  async function fetchExtras(cred) {
+    const c = cred || me;
+    if (!c || !online()) return null;
+    const r = await rpc('tree_profile_extras', { p_id: c.id, p_token: c.token });
+    const out = { at: Date.now(), seats: (r && Array.isArray(r.seats)) ? r.seats : [], hasKey: !!(r && r.has_key) };
+    if (!cred) { extras = out; paintStatus(); }
+    return out;
+  }
+  const asLocal = x => ({ code: x.code, seat: x.seat, token: x.token, pieces: (x.state && Array.isArray(x.state.pieces)) ? x.state.pieces : null, sent: !!(x.state && x.state.sent) });
+  // The match to bring back when this device holds none: the newest one still going that a friend
+  // joined or that was sent (a dare that never went out stays put).
+  function pickSeat(seats) { return (seats || []).find(x => x && !x.over && x.token && (x.b_name || (x.state && x.state.sent))) || null; }
+  // After loading: save this device's match with the player, then bring a match back if this device has none.
+  async function syncSeats() {
+    if (!me || !online()) return;
+    try {
+      const local = env.store.get(env.kOnline);
+      if (local && local.code && local.token) await putSeat(local).catch(e => {
+        // A seat the server no longer knows stays on this device; the game sorts it out when it opens.
+        console.warn('Profile: this device\'s match was not saved with the player', e);
+      });
+      const x = await fetchExtras();
+      if (!x || env.store.get(env.kOnline)) return;
+      const pick = pickSeat(x.seats);
+      if (!pick) return;
+      applying = true;
+      try { env.store.set(env.kOnline, asLocal(pick)); } finally { applying = false; }
+      seatSent.set(seatKey(pick.code), me.id + '|' + pick.token + '|' + JSON.stringify(seatState(asLocal(pick))));
+      if (env.onSeat) { try { env.onSeat(asLocal(pick)); } catch (e) { console.warn('Profile: onSeat failed', e); } }
+    } catch (e) { console.warn('Profile: could not load the player\'s matches', e); }
+  }
+  // The seat this player holds in a match, from the server (for invite and reminder links on a new device).
+  async function seatFor(code) {
+    await ready(3000);
+    if (!me || !online()) return null;
+    if (!extras || Date.now() - extras.at > 15000) { try { await fetchExtras(); } catch (e) { console.warn('Profile: could not check the player\'s matches', e); return null; } }
+    const x = extras && extras.seats.find(s => seatKey(s.code) === seatKey(code) && s.token);
+    return x ? asLocal(x) : null;
+  }
+  // Bring another player's matches over to the current player (two players met on one browser).
+  async function moveSeats(from) {
+    if (!from || !from.id || !me || from.id === me.id) return;
+    try {
+      const x = await fetchExtras(from);
+      for (const s of (x && x.seats) || []) if (!s.over) await putSeat(asLocal(s)).catch(e => console.warn('Profile: a match did not move over', e));
+    } catch (e) { console.warn('Profile: could not move the other player\'s matches', e); }
+  }
+
+  /* ---------- permanent player key ---------- */
+  async function makeKey() {
+    if (!me) throw new Error('This player is not saved online yet');
+    const r = await rpc('tree_profile_key_make', { p_id: me.id, p_token: me.token });
+    if (extras) extras.hasKey = true; else extras = { at: 0, seats: [], hasKey: true };
+    paintStatus();
+    return r.key;
+  }
+  const hasKey = () => !!(extras && extras.hasKey);
+
+  /* ---------- hand-off: itch.io copy to the full site ----------
+     A code is fetched ahead of time, so the tap can open the new tab straight away
+     (a tab opened after waiting on the network is blocked as a pop-up). Codes last 15 minutes. */
+  const HAND_FRESH = 10 * 60000;
+  function prepHand() {
+    if (!me || !online() || !env.framed) return;
+    clearTimeout(handTimer);
+    rpc('tree_profile_handoff', { p_id: me.id, p_token: me.token })
+      .then(r => { hand = r && r.code ? { code: r.code, at: Date.now() } : null; })
+      .catch(e => { console.warn('Profile: hand-off code not ready', e); hand = null; })
+      .finally(() => { handTimer = setTimeout(prepHand, HAND_FRESH); });
+  }
+  // Takes the ready code (once). Empty when none is ready.
+  function takeHand() {
+    const h = hand && Date.now() - hand.at < HAND_FRESH + 60000 ? hand.code : '';
+    hand = null; if (env && env.framed) setTimeout(prepHand, 50);
+    return h;
+  }
+  async function handCode() {
+    const h = takeHand(); if (h) return h;
+    if (!me || !online()) return '';
+    const r = await rpc('tree_profile_handoff', { p_id: me.id, p_token: me.token });
+    return (r && r.code) || '';
+  }
+  // On the full site: become the player the itch.io copy sent. When this browser already has a
+  // different player, the one with more progress stays and the other is folded into it, so nothing is lost.
+  async function adoptHand(code) {
+    let r;
+    try { r = await rpc('tree_profile_handoff_redeem', { p_code: code }); }
+    catch (e) {
+      console.warn('Profile: hand-off code refused', e);
+      toastMsg(me ? 'That link to your player ran out, so you are playing as the player saved here.' : 'That link to your player ran out. Tap the button in the game again to bring your player.', 4200);
+      return false;
+    }
+    if (!me || !me.id) { await takeOver(r); return true; }
+    if (me.id === r.id) return true;
+    const here = sanitize(snapshot()), there = sanitize(r.data || {});
+    if (num(there.prefs.xp) > num(here.prefs.xp)) {
+      const old = { id: me.id, token: me.token };
+      await takeOver(r);
+      applyLocal(merge(snapshot(), here, false));
+      await moveSeats(old);
+    } else {
+      applyLocal(merge(snapshot(), there, false));
+      await moveSeats({ id: r.id, token: r.token });
+      stashPrev({ id: r.id, token: r.token, name: r.name });
+    }
+    return true;
   }
 
   /* ---------- grown-up email (Supabase Auth email one-time code) ---------- */
@@ -10020,11 +10256,12 @@ var Profile = (() => {
   async function restoreWith(accessToken, id) { await settle(); const r = await rpc('tree_profile_guardian_restore', { p_id: id }, accessToken); await takeOver(r); return r; }
   async function stopBackup() { const r = await rpc('tree_profile_guardian_unlink', { p_id: me.id, p_token: me.token }); me.backed = false; persist(); return r; }
   async function getCode() { if (!me) throw new Error('This player is not saved online yet'); return rpc('tree_profile_transfer_code', { p_id: me.id, p_token: me.token }); }
+  // A move code (8 letters, 24 hours, from the other device) or a player key (12 letters, permanent).
   async function useCode(code) {
     const c = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (c.length !== 8) throw new Error('Codes are 8 letters and numbers');
+    if (c.length !== 8 && c.length !== 12) throw new Error('Type the 8-letter code or your 12-letter player key');
     await settle();
-    const r = await rpc('tree_profile_redeem', { p_code: c });
+    const r = await rpc(c.length === 12 ? 'tree_profile_key_redeem' : 'tree_profile_redeem', c.length === 12 ? { p_key: c } : { p_code: c });
     await takeOver(r); return r;
   }
 
@@ -10052,7 +10289,8 @@ var Profile = (() => {
   function statusText() {
     if (!online()) return ['off', 'PLAYING ON THIS DEVICE', 'Saving online is not set up here.'];
     switch (st.s) {
-      case 'saved': return ['ok', 'SAVED ONLINE', me && me.backed ? 'Backed up with a grown-up email too.' : 'Safe if this browser is cleared.'];
+      case 'saved': return ['ok', 'SAVED ONLINE', me && me.backed ? 'Backed up with a grown-up email too.'
+        : hasKey() ? 'Your player key brings it back on any device.' : 'Make a player key so you can always get it back.'];
       case 'saving': case 'pending': return ['busy', 'SAVING...', 'Hang on a second.'];
       case 'offline': return ['off', 'NOT SAVED YET', 'No connection. It saves when you are back online.'];
       case 'error': return ['off', 'NOT SAVED YET', 'Trying again soon.'];
@@ -10087,12 +10325,18 @@ var Profile = (() => {
     <div class="pfWho"><div class="pfName">PLAYER</div><div class="pfStats"></div></div>
   </div>
   <div class="pfStatus" role="status" aria-live="polite"><i class="pfDot"></i><div><b></b><small></small></div></div>
+  <div class="pfSec pfKeySec">
+    <div class="pfLab">Your player key</div>
+    <p class="pfFine pfKeyWhy"></p>
+    <div class="pfRow"><button class="pill green" type="button" data-act="key">MAKE MY KEY</button></div>
+    <div class="pfKeyBox" hidden><div class="pfCode pfKey" aria-live="polite"></div><p>Take a screenshot now: this key shows only once. Type it in USE A CODE on any device to bring this player back.</p></div>
+  </div>
   <div class="pfSec">
     <div class="pfLab">Playing on another phone or tablet?</div>
     <div class="pfRow"><button class="pill blue" type="button" data-act="get">GET A CODE</button><button class="pill red" type="button" data-act="use">USE A CODE</button></div>
-    <div class="pfCodeBox" hidden><div class="pfCode" aria-live="polite"></div><p>Type this code on the other device within 24 hours. It works once.</p></div>
+    <div class="pfCodeBox" hidden><div class="pfCode pfMove" aria-live="polite"></div><p>Type this code on the other device within 24 hours. It works once.</p></div>
     <div class="pfUseBox" hidden>
-      <div class="pfJoin"><input class="pfIn" id="pfCodeIn" maxlength="9" placeholder="ABCD-1234" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code from your other device"><button class="pill green" type="button" data-act="redeem">USE IT</button></div>
+      <div class="pfJoin"><input class="pfIn" id="pfCodeIn" maxlength="14" placeholder="CODE OR KEY" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code from your other device, or your player key"><button class="pill green" type="button" data-act="redeem">USE IT</button></div>
       <p class="pfWarn" hidden></p>
     </div>
   </div>
@@ -10158,7 +10402,14 @@ var Profile = (() => {
     const ic = (svg) => svg ? `<span class="pfIco">${svg}</span>` : '';
     ui.q('.pfStats').innerHTML =
       `<span>${ic(A && A.coin ? A.coin() : '')}${num(p.coins)}</span><span>${ic(A && A.gift ? A.gift('red', 'gold') : '')}${num(p.gifts)}</span><span class="pfSets">${sets} ornament set${sets === 1 ? '' : 's'}</span>`;
-    renderStatus();
+    renderStatus(); renderKey();
+  }
+  function renderKey() {
+    const has = hasKey(), btn = ui.q('[data-act="key"]');
+    ui.q('.pfKeyWhy').textContent = has
+      ? 'You already have a key. Making a new one replaces it, and the old one stops working.'
+      : 'One key brings this player back on any phone or computer, even after this one forgets it.';
+    if (!act.keyArmed) btn.textContent = has ? 'MAKE A NEW KEY' : 'MAKE MY KEY';
   }
 
   let busy = false;
@@ -10168,19 +10419,30 @@ var Profile = (() => {
     try {
       busy = true;
       if (what === 'close') { closePanel(); return; }
+      if (what === 'key') {
+        if (!me) { toastMsg('Connect to the internet to make a key'); return; }
+        if (hasKey() && !act.keyArmed) { act.keyArmed = true; el.textContent = 'TAP AGAIN: NEW KEY'; return; }
+        act.keyArmed = false; el.disabled = true;
+        const k = await makeKey();
+        ui.q('.pfKey').textContent = k;
+        ui.q('.pfKeyBox').hidden = false;
+        renderKey();
+        if (S && S.place) S.place();
+        return;
+      }
       if (what === 'use') { const box = ui.q('.pfUseBox'); box.hidden = !box.hidden; ui.q('.pfCodeBox').hidden = true; if (!box.hidden) ui.q('#pfCodeIn').focus(); return; }
       if (what === 'get') {
         if (!me) { toastMsg('Connect to the internet to get a code'); return; }
         el.disabled = true;
         const r = await getCode();
-        ui.q('.pfCode').textContent = r.code.slice(0, 4) + '-' + r.code.slice(4);
+        ui.q('.pfMove').textContent = r.code.slice(0, 4) + '-' + r.code.slice(4);
         ui.q('.pfCodeBox').hidden = false; ui.q('.pfUseBox').hidden = true;
         if (S && S.place) S.place();
         return;
       }
       if (what === 'redeem') {
         const inp = ui.q('#pfCodeIn'), code = inp.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase(), warn = ui.q('.pfWarn');
-        if (code.length !== 8) { toastMsg('Codes are 8 letters and numbers'); return; }
+        if (code.length !== 8 && code.length !== 12) { toastMsg('Type the 8-letter code or your 12-letter player key'); return; }
         if (hasProgress() && act.armed !== code) {
           act.armed = code; warn.hidden = false;
           warn.textContent = `This device's player (${me && me.name && me.name !== 'PLAYER' ? me.name : 'no name yet'}, level ${levelOf((env.store.get(env.kPrefs) || {}).xp)}) will be swapped out. Tap USE IT again to switch.`;
@@ -10233,7 +10495,7 @@ var Profile = (() => {
     } catch (e) {
       console.warn('Profile panel:', what, e);
       const m = e && e.message || '';
-      toastMsg(/did not work|Too many|Codes are|Check the email|backs up 12|Connect|not available/.test(m) ? m
+      toastMsg(/did not work|Too many|Codes are|Type the 8|Player keys|Check the email|backs up 12|Connect|not available/.test(m) ? m
         : /Player not found/.test(m) ? 'That player could not be found' : 'That did not go through. Try again in a moment.', 2600);
     } finally {
       busy = false;
@@ -10270,6 +10532,8 @@ var Profile = (() => {
     lastFocus = env.doc.activeElement;
     renderPanel();
     ui.q('.pfCodeBox').hidden = true; ui.q('.pfUseBox').hidden = true; ui.q('.pfWarn').hidden = true;
+    ui.q('.pfKeyBox').hidden = true; act.keyArmed = false; renderKey();
+    if (me && online()) fetchExtras().then(() => { if (ui && ui.root.isConnected) renderKey(); }, e => console.warn('Profile: key check failed', e));
     if (ui.q('.pfGrown')) { ui.q('.pfGrown').open = false; gMode = 'backup'; showStep('email'); }
     ui.root.classList.add('pfShow');
     const x = ui.q('.pfX'); if (x && x.focus) x.focus();
@@ -10290,6 +10554,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
+    ready, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();
@@ -10302,6 +10567,10 @@ Profile.rules.unionIn.push(['cos', 'owned']);
 Profile.init({
   store, cfg: CFG, prefsKey: LS_PREFS, adventKey: 'TB_ADVENT_V1', levelXp: LEVEL_XP,
   grownups: false,                   // the grown-up email backup stays off for now
+  onlineKey: LS_ONLINE,              // friend match seats are kept with the player
+  framed: HAND_ON,                   // inside itch.io: keep a hand-off code ready
+  hand: handLinked && handLinked.code,
+  onSeat() { if (screen === 'lobby') { $('btnResume').hidden = false; lobbyResume(); } },   // a match came back from the server
   onChange() {                       // runs after a save from another device is loaded in
     const p = profile();
     Art.setPalette((PALETTES[p.pal] || PALETTES.classic).cols);
@@ -10309,7 +10578,7 @@ Profile.init({
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
   },
-});
+}).finally(() => runHand(handLinked));
 $('wPlayer').onclick = () => Profile.openPanel();
 Santa.init();
 </script>
