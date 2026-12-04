@@ -118,3 +118,31 @@ test('an old check never deletes a newer saved match', () => {
   store.v = a; forget(a); assert.equal(store.v, null);
   assert.match(game, /if \(screen !== 'lobby' \|\| !m \|\| !sameSaved\(s0\)\) return;/);
 });
+
+test('an Advent hint says "an epic", not "a epic"', () => {
+  assert.doesNotMatch(game, /\? `a \$\{RARITY\[it\.rarity\]\.label\.toLowerCase\(\)\} power-up`/);
+  assert.match(game, /what = `\$\{\/\^\[aeiou\]\/\.test\(rare\) \? 'an' : 'a'\} \$\{rare\}/);
+});
+
+test('a nudge link on a phone without that match explains itself', () => {
+  const src = pick('function isNudgeLink', '\n}\n');
+  const sameCode = (a, b) => String(a).toUpperCase().replace(/[^A-Z0-9]/g, '') === String(b).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const at = (pathname, search) => new Function('location', 'sameCode', src + 'return isNudgeLink;')({ pathname, search }, sameCode);
+  assert.equal(at('/i/ABCD1234', '?n=1')('ABCD-1234'), true);
+  assert.equal(at('/i/ABCD1234', '')('ABCD-1234'), false);          // a real invite still opens the invite
+  assert.equal(at('/i/ABCD1234', '?n=1')('WXYZ-9999'), false);      // a code typed by hand is not the reminder
+  assert.equal(at('/', '?n=1')('ABCD-1234'), false);
+  assert.match(game, /if \(isNudgeLink\(code\)\) \{ toast\('This reminder opens your match on the phone or browser where you joined it\.'/);
+});
+
+test('a dropped connection while reopening your own match keeps the link to retry', () => {
+  assert.match(game, /toast\(plainErr\(e, 'Could not open that match\. Try again\.'\), 2200\); return null; \}/);
+  const src = pick('async function openInvite', '\n}\n');
+  assert.ok(src.indexOf('if (resumed === null) return;') < src.indexOf('history.replaceState'), 'the address is tidied only after the server answered');
+});
+
+test('a shared result preview promises only what the link opens', async () => {
+  const m = await buildMeta(new URL('https://tree-battle.netlify.app/v?w=DAD&l=KENNA'));
+  assert.equal(m.title, 'DAD crushed KENNA at Tree Battle!');
+  assert.doesNotMatch(m.desc, /See both trees/);
+});

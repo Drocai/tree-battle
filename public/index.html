@@ -5111,7 +5111,7 @@ if (typeof module !== 'undefined') module.exports = Iv2;
       // any glowing door opens the next one in order, so a tap on a ready door never does nothing
       if (Advent.ready() && n <= a.opened + Advent.ready()) { const nx = a.opened + 1; return openDoor(nx, n === nx ? d : adv.querySelector(`.lk-door[data-n="${nx}"]`)); }
       Sfx.nope();
-      const what = it.kind === 'power' ? `a ${RARITY[it.rarity].label.toLowerCase()} power-up` : `${it.rarity === 'epic' ? 'an' : 'a'} ${RARITY[it.rarity].label.toLowerCase()} ${KINDS[it.kind].one}`;
+      const rare = RARITY[it.rarity].label.toLowerCase(), what = `${/^[aeiou]/.test(rare) ? 'an' : 'a'} ${rare} ${it.kind === 'power' ? 'power-up' : KINDS[it.kind].one}`;
       if (n > dayNum()) return calloutAdv(d, `Opens Dec ${n}. Something ${RARITY[it.rarity].label.toLowerCase()} is inside: ${what}.`);
       if (n > a.opened + 1) return calloutAdv(d, `Open door ${a.opened + 1} first.`);
       calloutAdv(d, a.keyDay === today() ? 'Come back tomorrow and finish a battle to earn this door.' : 'Finish a battle today to earn this door.');
@@ -8597,7 +8597,7 @@ async function resumeGame(online, quiet) {
     if (m.a_ready && m.b_ready && mine) goBattle(); else goDecorate();
     if (g.kind === 'cpu' && m.turn === 'B' && m.a_ready) g.runCpu();
     return true;
-  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return true; }
+  } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return null; }   // null: failed, still saved
 }
 $('btnResume').onclick = () => resumeGame(false);
 // One way into a friend dare: the home card, the /c link and the victory screen.
@@ -8738,6 +8738,10 @@ function siteLink(path) { return CFG.SHARE_URL && !CFG.PORTAL ? CFG.SHARE_URL.re
 function inviteLink(code) { return siteLink('/i/' + String(code).replace(/[^A-Za-z0-9]/g, '').toUpperCase()); }
 // A turn reminder opens the same match, but its link preview says "your move", not "you're invited".
 function nudgeLink(code) { const l = inviteLink(code); return l ? l + '?n=1' : ''; }
+function isNudgeLink(code) {
+  try { const m = /^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname); return !!m && sameCode(m[1], code) && new URLSearchParams(location.search).get('n') === '1'; }
+  catch (e) { console.warn('TB link check failed', e); return false; }
+}
 function inviteText(code) {
   const link = inviteLink(code);
   return link ? `I decorated my tree. Think you can find my ornaments? Play Tree Battle with me: ${link} (code ${code})` : `Tree Battle! Join my match with code ${code}`;
@@ -9245,9 +9249,13 @@ const sameCode = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '
 async function openInvite(code) {
   const saved = ONLINE ? store.get(LS_ONLINE) : null;
   if (saved && saved.token && sameCode(saved.code, code)) {
+    const resumed = await resumeGame(true, true);
+    if (resumed === null) return;   // couldn't reach the server: keep the link in the address bar so a reload tries again
     try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the invite address', e); }
-    if (await resumeGame(true, true)) return;   // gone from the server: show the invite as usual
+    if (resumed) return;            // false: gone from the server, show the invite as usual
   }
+  // A turn reminder only opens a match this phone already plays. Elsewhere, say so instead of "two players".
+  if (isNudgeLink(code)) { toast('This reminder opens your match on the phone or browser where you joined it.', 3600); return; }
   return Iv2.open(code, { online: ONLINE, setInfo: v => { ivInfo = v; }, montage: ivMontage });
 }
 

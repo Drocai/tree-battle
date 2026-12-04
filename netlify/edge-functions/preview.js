@@ -72,7 +72,7 @@ export async function buildMeta(url) {
   if (p === '/v' || p === '/v/') {
     const w = cleanName(q.get('w'), ''), l = cleanName(q.get('l'), '');
     const title = w && l ? `${w} crushed ${l} at Tree Battle!` : 'Tree Battle: see how the battle ended';
-    return { title, desc: `See both trees after the battle, every hit and miss. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
+    return { title, desc: `A Tree Battle result was shared with you. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
   }
   if (p === '/c' || p === '/c/') {
     return { title: 'Tree Battle: decorate your tree, dare someone to knock it down', desc: 'A free Christmas game for two. Plays in your browser, nothing to download.', img: 'dare' };
