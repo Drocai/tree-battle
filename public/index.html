@@ -3041,11 +3041,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
   async function more() {
     const data = { title: cur.title || 'Tree Battle', text: cur.text };
     if (cur.url && !cur.text.includes(cur.url)) data.url = cur.url;
-    if (cur.file && root.navigator.canShare) {
-      const withFile = Object.assign({ files: [cur.file] }, data);
-      try { if (root.navigator.canShare(withFile)) data.files = [cur.file]; }
-      catch (err) { console.warn('ShareSheet: canShare check failed, sharing without picture', err); }
-    }
+    if (canSharePic(cur.file)) data.files = [cur.file];   // same phone-only rule as the label and caption
     try { await root.navigator.share(data); emit('more'); }
     catch (err) {
       if (err && err.name === 'AbortError') { console.warn('ShareSheet: share menu closed without sending', err); return; }

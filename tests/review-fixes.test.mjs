@@ -146,3 +146,10 @@ test('a shared result preview promises only what the link opens', async () => {
   assert.equal(m.title, 'DAD crushed KENNA at Tree Battle!');
   assert.doesNotMatch(m.desc, /See both trees/);
 });
+
+test('MORE only attaches the picture where the sheet offered it (phones, not framed)', () => {
+  const i = game.indexOf('async function more()');
+  const body = game.slice(i, game.indexOf('function showQR', i));
+  assert.match(body, /if \(canSharePic\(cur\.file\)\) data\.files = \[cur\.file\]/);
+  assert.doesNotMatch(body, /navigator\.canShare\(/);
+});
