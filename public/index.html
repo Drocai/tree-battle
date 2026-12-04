@@ -330,6 +330,17 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .wMove p{margin:4px 6px 8px}
 .shareRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.shareRow .pill{flex:1 1 140px}
 .pill.resumeTurn{animation:ivPulse 1.2s ease-in-out infinite}
+.mbList{display:grid;gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
+.mbRow{display:flex;gap:8px;align-items:stretch}
+.mbOpen{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;padding:9px 12px;min-height:58px;border-radius:16px;border:2px solid rgba(255,214,107,.4);background:rgba(4,14,34,.6);color:#fff;font:inherit;cursor:pointer}
+.mbOpen b{font-family:var(--disp);font-weight:400;font-size:19px;letter-spacing:.3px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbOpen span{font-size:13.5px;font-weight:800;color:var(--muted);line-height:1.25}
+.mbOpen:focus-visible,.mbAct:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mbMine .mbOpen{border-color:var(--gold);background:linear-gradient(180deg,rgba(52,168,74,.6),rgba(15,74,28,.75))}
+.mbMine .mbOpen span{color:#fff}
+.mbOver .mbOpen{opacity:.8}
+.mbAct{flex:none;align-self:center;font-size:15px;padding:9px 13px}
+.mbEmpty{color:var(--muted);font-size:14px;font-weight:800;text-align:center;padding:14px 6px}
 .advBtn{font-size:17px;padding:9px 14px;position:relative}
 .advBadge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:6px;border-radius:12px;background:var(--gold);color:#5a2a00;font-size:15px;text-shadow:none;padding:0 5px}
 .advBtn.has{animation:ivPulse 1.2s ease-in-out infinite}
@@ -534,6 +545,8 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .shCopy{--a:#5f86c8;--b:#264f94;--c:#13305e;--sh:#0a1c3c}
 .shSave{--a:#ffb36b;--b:#e07a1f;--c:#9a4a08;--sh:#5a2a00}
 .shMore{--a:#1a3566;--b:#0f2448;--c:#0a1a36;--sh:#050e20}
+.shSend{--a:#5fe39a;--b:#139a52;--c:#07602f;--sh:#033a1b;grid-column:1/-1;min-height:76px}
+.shSend .shLbl{font-size:21px}
 
 .shCopyBox{margin-top:12px}
 .shCopyBox:not(:last-child){margin:0 0 14px}
@@ -1792,6 +1805,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="cnt giftBtn" id="btnGift" type="button" title="Unwrap a gift"><span id="giftIco"></span><span id="giftN">0</span></button>
     </div>
     <button class="pill ghost" id="btnResume" type="button" hidden>RESUME GAME</button>
+    <button class="pill blue" id="btnBattles" type="button" hidden>MY BATTLES</button>
     <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="modes" id="modes">
@@ -1903,6 +1917,17 @@ html.st-lock,html.st-lock body{overflow:hidden}
 
 <div class="overlay" id="unlockOv" role="dialog" aria-label="Nice one"><div class="unl"><div class="rays"></div><div class="kick" id="unlKick">NICE ONE!</div><div class="art"><canvas id="unlArt"></canvas></div><h2 id="unlName"></h2><p id="unlLine"></p><button class="pill green big" id="unlGo" type="button">PLAY IT NOW</button><button class="linkBtn" id="unlLater" type="button">Later</button></div></div>
 
+<div class="overlay" id="myBattles" role="dialog" aria-label="My battles">
+  <div class="ivWrap">
+    <div class="ivHead">My battles</div>
+    <div class="ivSub" id="mbSub">Every friend battle you're in. Tap one to jump back in.</div>
+    <div class="mbList" id="mbList"></div>
+    <div class="ivBtns">
+      <button class="pill green" id="mbNew" type="button">DARE A FRIEND</button>
+      <button class="linkBtn" id="mbClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
   <div class="ivWrap">
     <div class="ivHead">Who's the dare from?</div>
@@ -2012,7 +2037,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -2898,9 +2923,14 @@ if (typeof module !== 'undefined') module.exports = Paint;
   /* Message + links                                                     */
   /* ------------------------------------------------------------------ */
   const enc = encodeURIComponent;
+  // Messages on iPhone turns a link into a tap-to-play card only when the link ends the message,
+  // so the link always goes last, on its own line, wherever the caller put it.
   function compose(o) {
-    const text = String(o.text || '').trim(), url = String(o.url || '').trim();
-    if (!url || text.includes(url)) return text;
+    let text = String(o.text || '').trim(); const url = String(o.url || '').trim();
+    if (!url) return text;
+    if (text === url) return url;
+    if (text.endsWith('\n' + url)) return text;
+    if (text.includes(url)) text = text.split(url).join('').replace(/[ \t]+(\r?\n|$)/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
     return text ? text + '\n' + url : url;
   }
   function links(o) {
@@ -3051,8 +3081,9 @@ if (typeof module !== 'undefined') module.exports = Paint;
   }
 
   async function more() {
-    const data = { title: cur.title || 'Tree Battle', text: cur.text };
-    if (cur.url && !cur.text.includes(cur.url)) data.url = cur.url;
+    // The link rides inside the words, last, and never in the url field: Messages can drop or swap a url field,
+    // and a link at the end of the words is what it turns into a card.
+    const data = { title: cur.title || 'Tree Battle', text: cur.message };
     if (canSharePic(cur.file)) data.files = [cur.file];   // same phone-only rule as the label and caption
     try { await root.navigator.share(data); emit('more'); }
     catch (err) {
@@ -3118,8 +3149,10 @@ if (typeof module !== 'undefined') module.exports = Paint;
     }
     // The system share menu is the only way to send the picture itself, so where it can, it comes first.
     const withPic = canSharePic(cur.file);
+    const canShare = typeof root.navigator.share === 'function';
     if (withPic) tiles.unshift(tile('more', 'shMore', 'SHARE WITH PICTURE', 'Picture and link, any app', '', ''));
-    else if (typeof root.navigator.share === 'function') tiles.push(tile('more', 'shMore', 'MORE...', 'Other apps', '', ''));
+    else if (canShare && phone && !framed) tiles.unshift(tile('more', 'shMore shSend', 'SEND IT', 'Messages or any app', '', ''));
+    else if (canShare) tiles.push(tile('more', 'shMore', 'MORE...', 'Other apps', '', ''));
     const picRow = sheet.querySelector('.shPicRow');
     picRow.hidden = !objUrl;
     if (objUrl) {
@@ -9189,9 +9222,10 @@ const IvArt = {
 function ivTreeSeed(code) { let h = 7; for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; }
 function ivShareText(code, style, from, loaded) {
   const label = (IV_STYLES.find(x => x[0] === String(style).split(':')[0]) || IV_STYLES[0])[1].toLowerCase();
-  let t = `${from} challenged you to Tree Battle! I sent you a ${label}${loaded ? ' with a snowball already on the way' : ''}.\nYour code: ${code}\n`;
-  t += inviteLink(code) ? `Play free: ${inviteLink(code)}\nOr open Tree Battle, tap JOIN and type the code.` : 'Open Tree Battle, tap JOIN and type the code.';
-  return t;
+  const t = `${from} challenged you to Tree Battle! I sent you a ${label}${loaded ? ' with a snowball already on the way' : ''}.`;
+  // The link goes last, alone on its line: that is what Messages turns into a tap-to-play card.
+  const link = inviteLink(code);
+  return link ? `${t} Tap to play free (code ${code}):\n${link}` : `${t} Open Tree Battle, tap JOIN and type the code ${code}.`;
 }
 
 /* sender */
@@ -9283,7 +9317,13 @@ async function openInvite(code) {
     }
   }
   // A turn reminder only opens a match this phone already plays. Elsewhere, say so instead of "two players".
-  if (isNudgeLink(code)) { toast('This reminder opens your match on the phone or browser where you joined it.', 3600); return; }
+  // Bringing the player over (player key) brings every battle with it, so point there.
+  if (isNudgeLink(code)) {
+    try { if (/^\/i\//.test(location.pathname)) history.replaceState(null, '', '/'); } catch (e) { console.warn('TB could not tidy the reminder address', e); }
+    toast('This battle is saved where you joined it. Bring your player here with your player key: tap USE A CODE.', 5200);
+    if (typeof Profile !== 'undefined' && Profile.openPanel) setTimeout(() => { try { Profile.openPanel(); } catch (e) { console.warn('TB player panel did not open', e); } }, 600);
+    return;
+  }
   return Iv2.open(code, { online: ONLINE, setInfo: v => { ivInfo = v; }, montage: ivMontage });
 }
 
@@ -9557,7 +9597,130 @@ function sameSaved(s0) { const s = store.get(LS_ONLINE); return !!(s && s0 && s.
 /* ---------- advent calendar, locker, gifts: modules/locker ---------- */
 $('btnAdvent').onclick = () => Locker.openAdvent();
 const _goLobby0 = goLobby;
-goLobby = () => { _goLobby0(); $('btnResume').textContent = 'RESUME GAME'; lobbyResume(); Locker.refreshBadge(); lockerCard(); };
+goLobby = () => { _goLobby0(); $('btnResume').textContent = 'RESUME GAME'; lobbyResume(); battlesHome(); Locker.refreshBadge(); lockerCard(); };
+
+/* ---------- My Battles: every friend battle this player is in, in one list ---------- */
+// What a friend battle needs next. seat: 'A' or 'B'. m: the match, or a kept-seat row with the same fields.
+function battleState(seat, m, went) {
+  const opp = (seat === 'A' ? m.b_name : m.a_name) || '';
+  if (m.over) return { k: 'over', opp };
+  if (!m.b_name) return { k: went ? 'waiting' : 'draft', opp };
+  const ready = seat === 'A' ? m.a_ready : m.b_ready;
+  if (!ready) return { k: 'mine', opp, decorate: true };
+  if (m.a_ready && m.b_ready && m.turn === seat) return { k: 'mine', opp };
+  return { k: 'theirs', opp };
+}
+const BATTLE_ORDER = { mine: 0, theirs: 1, waiting: 2, draft: 3, over: 4 };
+function battleKey(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+// This phone's match plus every match kept with the player, each with what it needs next.
+async function battleList(force) {
+  if (!ONLINE) return [];
+  const rows = [], have = new Map(), local = store.get(LS_ONLINE);
+  const kept = typeof Profile !== 'undefined' && Profile.me() ? await Profile.battles(force).catch(e => { console.warn('TB battle list failed', e); return []; }) : [];
+  for (const x of kept) {
+    const k = battleKey(x.code); if (have.has(k)) continue;
+    const r = { s: x.local, m: x }; have.set(k, r); rows.push(r);
+  }
+  if (local && local.code && local.token) {
+    const r = have.get(battleKey(local.code));
+    if (r) r.s = local; else rows.unshift({ s: local, m: null });   // this phone's copy is the newest
+  }
+  // A row the server has not described yet (saved a moment ago, or never kept) is read from the match itself.
+  await Promise.all(rows.filter(r => !(r.m && 'turn' in r.m && 'a_name' in r.m)).slice(0, 12).map(async r => {
+    try { r.m = await new RemoteGame().rpc('tree_get_match', { p_code: r.s.code, p_token: r.s.token }); }
+    catch (e) { console.warn('TB battle check failed', e); r.m = null; }
+  }));
+  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m))))
+    .sort((a, b) => BATTLE_ORDER[a.k] - BATTLE_ORDER[b.k]);
+}
+// The home button: how many battles, and how many wait on this player.
+let battlesSeq = 0;
+async function battlesHome() {
+  const btn = $('btnBattles'), n = ++battlesSeq;
+  let rows = [];
+  try { rows = await battleList(false); } catch (e) { console.warn('TB battles check failed', e); }
+  if (n !== battlesSeq || screen !== 'lobby') return;
+  const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
+  const local = store.get(LS_ONLINE), others = rows.filter(r => !(local && battleKey(local.code) === battleKey(r.s.code)));
+  btn.hidden = !others.length;   // one battle is already on the RESUME button
+  btn.classList.toggle('resumeTurn', mine > 0);
+  btn.textContent = mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
+}
+function battleLine(r) {
+  const o = r.opp || 'your friend';
+  if (r.k === 'mine') return r.decorate ? 'Your turn: decorate your tree' : 'Your turn!';
+  if (r.k === 'theirs') return `${o}'s turn`;
+  if (r.k === 'waiting') return 'Sent. Waiting for your friend to join';
+  if (r.k === 'draft') return 'Not sent yet. Tap to finish your dare';
+  return 'Finished. Tap to see the result';
+}
+let mbRows = [];
+function renderBattles() {
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const list = $('mbList');
+  if (!mbRows.length) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Dare a friend and it shows up here.</div>'; return; }
+  list.innerHTML = mbRows.map(r => {
+    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
+    const act = r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
+      : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
+    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}</div>`;
+  }).join('');
+}
+async function openBattles() {
+  if (!ONLINE) return;
+  $('mbList').innerHTML = '<div class="mbEmpty">Checking your battles…</div>';
+  mbBack = document.activeElement;
+  $('myBattles').classList.add('show');
+  $('mbClose').focus();
+  try { mbRows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); mbRows = []; }
+  if ($('myBattles').classList.contains('show')) renderBattles();
+}
+let mbBack = null;
+function closeBattles() {
+  $('myBattles').classList.remove('show');
+  if (screen === 'lobby') battlesHome();
+  if (mbBack && mbBack.isConnected && !mbBack.hidden) mbBack.focus(); mbBack = null;
+}
+async function openBattle(code) {
+  const r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
+  if (!r || busy) return;
+  $('myBattles').classList.remove('show');
+  const cur = store.get(LS_ONLINE);
+  if (!(cur && battleKey(cur.code) === battleKey(code) && cur.token === r.s.token)) store.set(LS_ONLINE, r.s);
+  const ok = await resumeGame(true, true);
+  if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
+}
+$('btnBattles').onclick = () => openBattles();
+$('mbClose').onclick = closeBattles;
+$('mbNew').onclick = () => { $('myBattles').classList.remove('show'); $('btnCreate').click(); };
+$('myBattles').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeBattles(); return; }
+  if (e.key !== 'Tab') return;   // Tab stays inside the list while it is open
+  const f = [...$('myBattles').querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+$('mbList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) return openBattle(b.dataset.open);
+  const code = b.dataset.nudge || b.dataset.resend, r = code && mbRows.find(x => battleKey(x.s.code) === battleKey(code));
+  if (!r) return;
+  const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
+  if (b.dataset.resend) {
+    ShareSheet.open({ title: 'Tree Battle challenge', text: `${named ? typed : 'A friend'} challenged you to Tree Battle! Tap to play free (code ${r.s.code}):`, url: inviteLink(r.s.code), subject: 'Tree Battle challenge', kind: 'invite' });
+    return;
+  }
+  // A nudge rings their game if it is open, and hands this player a text with the match link for when it is not.
+  if (b.disabled) return; b.disabled = true;
+  try {
+    const m = await new RemoteGame().rpc('tree_nudge', { p_code: r.s.code, p_token: r.s.token });
+    Sound.nudge(); b.textContent = 'NUDGED';
+    if (m && m.mm) return;   // a random opponent can't be texted
+    ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! 🎄`, url: nudgeLink(r.s.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
+  } catch (err) { console.warn('TB nudge failed', err); b.disabled = false; toast(plainErr(err, 'Could not nudge right now. Try again soon.'), 2200); }
+});
 
 /* ---------- mode art: small paintings on every card ---------- */
 function paintThumb(cv, kind, opt = {}) {
@@ -10121,9 +10284,12 @@ var Profile = (() => {
     if (!S || S.__pfHooked) return;
     const set0 = S.set.bind(S), del0 = S.del ? S.del.bind(S) : null;
     S.set = (k, v) => {
+      // A new match takes this device's one match slot: the one it replaces is saved with the player first,
+      // so it stays in My Battles.
+      const prev = k === env.kOnline && !applying ? S.get(k) : null;
       set0(k, v);
       if (k === env.kPrefs || k === env.kAdv) touch();
-      else if (k === env.kOnline && !applying) queueSeat(v);
+      else if (k === env.kOnline && !applying) { if (prev && prev.code && v && seatKey(prev.code) !== seatKey(v.code)) queueSeat(prev, 200); queueSeat(v); }
       // A World Tree player made after the saved player: link it so it moves with the code.
       else if (k === LS_WORLD && !applying && me && !me.world && v && v.player) syncWorld(null).catch(e => console.warn('Profile: World Tree link failed', e));
     };
@@ -10241,6 +10407,14 @@ var Profile = (() => {
     if (!extras || Date.now() - extras.at > 15000) { try { await fetchExtras(); } catch (e) { console.warn('Profile: could not check the player\'s matches', e); return null; } }
     const x = extras && extras.seats.find(s => seatKey(s.code) === seatKey(code) && s.token);
     return x ? asLocal(x) : null;
+  }
+  // Every friend match kept with this player, newest first, for My Battles. force: ask the server again.
+  async function battles(force) {
+    await ready(3000);
+    if (me && online() && (force || !extras || Date.now() - extras.at > 15000)) {
+      try { await fetchExtras(); } catch (e) { console.warn('Profile: could not list the player\'s matches', e); }
+    }
+    return extras ? extras.seats.filter(x => x && x.code && x.token).map(x => Object.assign({}, x, { local: asLocal(x) })) : [];
   }
   // Bring another player's matches over to the current player (two players met on one browser).
   async function moveSeats(from) {
@@ -10666,7 +10840,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
-    ready, settled, handSupported: () => handOk, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
+    ready, settled, handSupported: () => handOk, seatFor, battles, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();
@@ -10684,6 +10858,7 @@ Profile.init({
   hand: handLinked && handLinked.code,
   onSeat(s) {
     if (screen !== 'lobby') return;
+    battlesHome();                   // the list follows the player too
     if (s) { $('btnResume').hidden = false; lobbyResume(); return; }
     const lm = store.get(LS_LOCAL);   // a match against Frasty on this device still resumes
     $('btnResume').hidden = !(lm && lm.match && !lm.match.over); $('btnResume').classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
@@ -10694,8 +10869,9 @@ Profile.init({
     if (document.activeElement !== $('nameInput')) $('nameInput').value = shownName(prefsGet().name);
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
+    if (screen === 'lobby') battlesHome();   // and so does the battle list
   },
-}).finally(() => runHand(handLinked));
+}).finally(() => { runHand(handLinked); if (screen === 'lobby') battlesHome(); });   // MY BATTLES shows on the first home screen too
 $('wPlayer').onclick = () => Profile.openPanel();
 Santa.init();
 </script>

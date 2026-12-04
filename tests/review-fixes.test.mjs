@@ -132,7 +132,7 @@ test('a nudge link on a phone without that match explains itself', () => {
   assert.equal(at('/i/ABCD1234', '')('ABCD-1234'), false);          // a real invite still opens the invite
   assert.equal(at('/i/ABCD1234', '?n=1')('WXYZ-9999'), false);      // a code typed by hand is not the reminder
   assert.equal(at('/', '?n=1')('ABCD-1234'), false);
-  assert.match(game, /if \(isNudgeLink\(code\)\) \{ toast\('This reminder opens your match on the phone or browser where you joined it\.'/);
+  assert.match(game, /toast\('This battle is saved where you joined it\. Bring your player here with your player key: tap USE A CODE\.', 5200\)/);
 });
 
 test('a dropped connection while reopening your own match keeps the link to retry', () => {
