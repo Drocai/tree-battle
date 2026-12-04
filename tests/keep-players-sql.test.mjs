@@ -1,0 +1,14 @@
+// Runs the keep-players database change and its checks on a throwaway Postgres.
+// Needs TB_PG_URL (CI starts a Postgres 16 for it). Skipped when it isn't set.
+// Never point TB_PG_URL at the real database: the test makes and drops its own tables.
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+
+const url = process.env.TB_PG_URL;
+test('keep-players database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The migration runs twice: applying it again must change nothing.
+  psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql',
+       '-f', 'supabase/migrations/20261205000000_keep_players.sql', '-f', 'tests/sql/keep-players.test.sql');
+});
