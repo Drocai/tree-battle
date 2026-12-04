@@ -153,3 +153,13 @@ test('MORE only attaches the picture where the sheet offered it (phones, not fra
   assert.match(body, /if \(canSharePic\(cur\.file\)\) data\.files = \[cur\.file\]/);
   assert.doesNotMatch(body, /navigator\.canShare\(/);
 });
+
+test('inside a frame (itch.io) the body scrolls, so the home screen never freezes', () => {
+  const head = game.slice(0, game.indexOf('</head>'));
+  // The flag is set by a head script, before first paint, for real frames and the ?framed=1 preview.
+  assert.match(head, /self !== top \|\| \/\[\?&\]framed=1\(&\|\$\)\/\.test\(location\.search\)\) document\.documentElement\.classList\.add\('tb-framed'\)/);
+  assert.match(game, /html\.tb-framed\{overflow:hidden\}/);
+  assert.match(game, /html\.tb-framed body\{[^}]*overflow-y:auto[^}]*-webkit-overflow-scrolling:touch/);
+  // The Saga map's scroll lock comes later in the sheet, so it still wins while the map is open.
+  assert.ok(game.indexOf('html.sg-lock,html.sg-lock body{overflow:hidden') > game.indexOf('html.tb-framed body{'));
+});
