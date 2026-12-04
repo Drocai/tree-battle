@@ -9479,7 +9479,9 @@ function handUrl(code, go, extra) {
 // when it isn't inside itch.io or the new tab was blocked.
 function handOff(go, extra) {
   if (!HAND_ON || !ONLINE) return false;
-  const code = Profile.takeHand();
+  // A code ready before the tap opens the site straight away; with changes still saving (or the
+  // player still loading) a blank tab opens now and is sent on once everything is saved.
+  const code = Profile.settled() ? Profile.takeHand() : '';
   let w = null;
   try { w = window.open(code ? handUrl(code, go, extra) : '', '_blank'); } catch (e) { console.warn('TB new tab was blocked', e); }
   if (!w) return false;
@@ -9708,7 +9710,8 @@ var Profile = (() => {
 
   let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
   let extras = null, readyP = null, hand = null, handTimer = null;
-  const seatTimers = new Map(), seatSent = new Map();
+  const seatTimers = new Map(), seatPending = new Map(), seatSent = new Map(), seatRetry = new Map();
+  let loaded = false;
   let st = { s: 'idle', at: 0 };
   const listeners = [];
 
@@ -9984,6 +9987,7 @@ var Profile = (() => {
           // The server may add back owned cosmetics or XP an old device dropped.
           if (hash(r.data) !== h && hash(snapshot()) === h) { applyLocal(merge(snapshot(), r.data, false)); me.hash = hash(r.data); persist(); }
           if (!me.world) await syncWorld(null);
+          if (seatRetry.size) retrySeats();
           if (hash(snapshot()) !== me.hash) { again = true; return true; }
           setStatus('saved'); return true;
         }
@@ -10032,7 +10036,7 @@ var Profile = (() => {
   async function settle() {
     if (!(await drain(true))) throw new Error("This phone's progress isn't saved yet. Check your connection and try again.");
   }
-  async function takeOver(r) {
+  async function takeOver(r, opts = {}) {
     const old = me, other = !!(old && old.id !== r.id);
     if (other) {
       // Play can go on while the code is checked, so save once more right before the new player arrives.
@@ -10040,6 +10044,9 @@ var Profile = (() => {
       if (!saved) console.warn('Profile: the old player\'s last changes did not save before switching; they stay on this phone');
       clearTimeout(timer);
       stashPrev(old, saved ? null : sanitize(snapshot()));
+      // The old player's match goes with the old player, so it doesn't end up on the one coming in.
+      // (A hand-off that folds two players together keeps it: keepSeat.)
+      if (!opts.keepSeat) await partSeats(old);
     }
     me = { id: r.id, token: r.token, rev: r.rev, name: r.name, backed: !!r.backed_up, hash: hash(r.data) };
     persist();
@@ -10054,6 +10061,36 @@ var Profile = (() => {
     await syncWorld(r.world);
     if (other) await syncSeats();
   }
+
+  // Saves every match on this device under the outgoing player and clears it from the device.
+  async function partSeats(old) {
+    const out = [...seatPending.values(), ...[...seatRetry.values()].map(r => r.s)];
+    for (const t of seatTimers.values()) clearTimeout(t);
+    seatTimers.clear(); seatPending.clear(); seatRetry.clear(); seatSent.clear();
+    const local = env.store.get(env.kOnline);
+    if (local && local.code && local.token) out.push(local);
+    for (const s of out) if (old && old.id && old.token) await putSeat(s, old).catch(e => console.warn('Profile: the old player\'s match did not save before switching', e));
+    if (!local) return;
+    applying = true;
+    try { env.store.del(env.kOnline); } finally { applying = false; }
+    if (env.onSeat) { try { env.onSeat(null); } catch (e) { console.warn('Profile: onSeat failed', e); } }
+  }
+  // Waits for the first load, then saves everything still waiting (progress and matches).
+  async function flushAll() {
+    await ready(8000);
+    try {
+      while (inflight) await inflight;
+      if (me && hash(snapshot()) !== me.hash) await save();
+      while (inflight) await inflight;
+    } catch (e) { console.warn('Profile: last changes did not save before the hand-off', e); }
+    for (const [k, t] of [...seatTimers]) {
+      clearTimeout(t); seatTimers.delete(k);
+      const s = seatPending.get(k); seatPending.delete(k);
+      if (s) await putSeat(s).catch(e => console.warn('Profile: match not saved before the hand-off', e));
+    }
+  }
+  // True when the first load is done and nothing is waiting to be saved.
+  const settled = () => !!(loaded && me && env && !inflight && !seatTimers.size && hash(snapshot()) === me.hash);
 
   function hookStore() {
     const S = env.store;
@@ -10078,7 +10115,7 @@ var Profile = (() => {
     if (w && !init.bound) {
       init.bound = true;
       w.addEventListener('pagehide', flushNow);
-      w.addEventListener('online', () => schedule(500));
+      w.addEventListener('online', () => { schedule(500); retrySeats(); });
       if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden') flushNow(); });
       if (d && !opts?.noBar) mountBar();
     }
@@ -10088,6 +10125,7 @@ var Profile = (() => {
         return await load();
       }
       catch (e) { console.warn('Profile: first load failed, playing on this device for now', e); setStatus('offline'); schedule(RETRY_DELAY); return null; }
+      finally { loaded = true; }
     })();
     return readyP;
   }
@@ -10100,11 +10138,27 @@ var Profile = (() => {
   /* ---------- friend match seats, kept with the player ---------- */
   const seatKey = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const seatState = s => ({ sent: !!s.sent, pieces: Array.isArray(s.pieces) ? s.pieces : null });
-  function queueSeat(s) {
+  function queueSeat(s, ms = 800, tries = 0) {
     if (!s || !s.code || !s.token || !s.seat) return;
     const k = seatKey(s.code);
     clearTimeout(seatTimers.get(k));
-    seatTimers.set(k, setTimeout(() => { seatTimers.delete(k); putSeat(s).catch(e => console.warn('Profile: match not saved with the player yet', e)); }, 800));
+    seatRetry.delete(k);   // a newer write of this match replaces one that failed
+    seatPending.set(k, s);
+    seatTimers.set(k, setTimeout(() => {
+      seatTimers.delete(k); seatPending.delete(k);
+      putSeat(s).then(ok => { if (!ok) keepSeat(k, s, tries); }, e => {
+        console.warn('Profile: match not saved with the player yet', e);
+        // A match the server turned down for good (not this player's, or gone) is not tried again.
+        if (!/not in this match|No match with that code|Player not found/.test((e && e.message) || '')) keepSeat(k, s, tries + 1);
+      });
+    }, ms));
+  }
+  // Keeps a match that did not reach the server, so it is sent again once the connection is back
+  // or the next save goes through, even if another match has replaced it on this device.
+  function keepSeat(k, s, tries) { if (tries < 6 && !seatTimers.has(k)) seatRetry.set(k, { s, tries }); }
+  function retrySeats() {
+    if (!online()) return;
+    for (const [, r] of [...seatRetry]) queueSeat(r.s, 200, r.tries);
   }
   async function putSeat(s, cred) {
     const c = cred || me;
@@ -10197,6 +10251,7 @@ var Profile = (() => {
     return h;
   }
   async function handCode() {
+    await flushAll();
     const h = takeHand(); if (h) return h;
     if (!me || !online()) return '';
     const r = await rpc('tree_profile_handoff', { p_id: me.id, p_token: me.token });
@@ -10213,11 +10268,15 @@ var Profile = (() => {
       return false;
     }
     if (!me || !me.id) { await takeOver(r); return true; }
-    if (me.id === r.id) return true;
+    if (me.id === r.id) {
+      // Same player: keep this browser's progress, but take the fresh device token in case the old one was dropped.
+      if (r.token && r.token !== me.token) { me.token = r.token; persist(); }
+      return true;
+    }
     const here = sanitize(snapshot()), there = sanitize(r.data || {});
     if (num(there.prefs.xp) > num(here.prefs.xp)) {
       const old = { id: me.id, token: me.token };
-      await takeOver(r);
+      await takeOver(r, { keepSeat: true });
       applyLocal(merge(snapshot(), here, false));
       await moveSeats(old);
     } else {
@@ -10554,7 +10613,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
-    ready, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
+    ready, settled, seatFor, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();
@@ -10570,7 +10629,12 @@ Profile.init({
   onlineKey: LS_ONLINE,              // friend match seats are kept with the player
   framed: HAND_ON,                   // inside itch.io: keep a hand-off code ready
   hand: handLinked && handLinked.code,
-  onSeat() { if (screen === 'lobby') { $('btnResume').hidden = false; lobbyResume(); } },   // a match came back from the server
+  onSeat(s) {
+    if (screen !== 'lobby') return;
+    if (s) { $('btnResume').hidden = false; lobbyResume(); return; }
+    const lm = store.get(LS_LOCAL);   // a match against Frasty on this device still resumes
+    $('btnResume').hidden = !(lm && lm.match && !lm.match.over); $('btnResume').classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
+  },   // a match came back from the server (null: this device's match left with the old player)
   onChange() {                       // runs after a save from another device is loaded in
     const p = profile();
     Art.setPalette((PALETTES[p.pal] || PALETTES.classic).cols);

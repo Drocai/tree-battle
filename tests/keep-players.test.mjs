@@ -47,6 +47,7 @@ function fakeServer() {
     tree_profile_link_world: () => null,
   };
   S.fetch = async (url, opts) => {
+    if (S.down) throw new TypeError('fetch failed');   // the connection dropped
     const fn = url.split('/rpc/')[1], args = JSON.parse(opts.body);
     S.calls.push(fn);
     try { const body = fns[fn](args); return { ok: true, status: 200, text: async () => JSON.stringify(body) }; }
@@ -203,4 +204,76 @@ test('the hand-off link carries the player and what they tapped, and is tidied a
   assert.deepEqual(api.takeHandLink(), { code: '', go: 'home', c: 'ABCD1234', t: null }, 'odd values fall back safely');
   addr = '#seat=ABCD-1234.A.x.1';
   assert.equal(api.takeHandLink(), null, 'other links are left alone');
+});
+
+// Review fixes (Dec 4): the hand-off never runs ahead of the player, a restored player doesn't
+// inherit the old one's match, and a match that missed the server is sent again.
+test('a hand-off tapped before the player has loaded waits for it, so no extra player is made', async () => {
+  const server = fakeServer(), itch = memStore(), P1 = makeProfile();
+  P1.init({ store: itch, cfg: CFG, fetch: server.fetch, onlineKey: 'TB_ONLINE_V3', prefsKey: 'TB_PREFS_V2', adventKey: 'TB_ADVENT_V1',
+    hookStore: true, onChange() {}, framed: true, document: null, window: null });
+  assert.equal(P1.settled(), false, 'still loading, so the tap opens a blank tab first');
+  const code = await P1.handCode();
+  assert.equal(code.length, 24);
+  const P2 = await start({ store: memStore(), server, hand: code });
+  assert.equal(P2.me().id, P1.me().id);
+  assert.equal(server.profiles.size, 1);
+});
+
+test('progress earned just before the hand-off is saved before the site loads the player', async () => {
+  const server = fakeServer(), itch = memStore(), P1 = await start({ store: itch, server, framed: true });
+  await tick(50);
+  assert.equal(P1.settled(), true);
+  itch.set('TB_PREFS_V2', { ...(itch.get('TB_PREFS_V2') || {}), xp: 1234, coins: 77 });
+  assert.equal(P1.settled(), false, 'a save is waiting, so the tab is sent on after it');
+  const code = await P1.handCode();
+  const site = memStore(); await start({ store: site, server, hand: code });
+  assert.equal(site.get('TB_PREFS_V2').xp, 1234);
+  assert.equal(site.get('TB_PREFS_V2').coins, 77);
+});
+
+test('restoring a different player keeps the old match with the old player and brings back the right one', async () => {
+  const server = fakeServer();
+  const homeStore = memStore(), Pkey = await start({ store: homeStore, server });
+  const mine = server.match('MINE-2222', { b_name: 'BEA' });
+  homeStore.set('TB_ONLINE_V3', { code: 'MINE-2222', seat: 'A', token: mine.a_token, pieces: null, sent: true });
+  await tick(900);
+  const key = await Pkey.makeKey();
+  const other = server.match('OTHR-3333', { b_name: 'SAM' });
+  const shared = memStore({ TB_ONLINE_V3: { code: 'OTHR-3333', seat: 'A', token: other.a_token, pieces: null, sent: true } });
+  const seen = [], P = await start({ store: shared, server, onSeat: s => seen.push(s && s.code) });
+  const oldId = P.me().id;
+  await P.useCode(key);
+  assert.equal(P.me().id, Pkey.me().id);
+  assert.equal(shared.get('TB_ONLINE_V3').code, 'MINE-2222', 'RESUME opens the restored player\'s match');
+  assert.ok(server.seats.some(s => s.pid === oldId && s.code === 'OTHR-3333'), 'the old match stays with the old player');
+  assert.ok(!server.seats.some(s => s.pid === Pkey.me().id && s.code === 'OTHR-3333'), 'and is not added to the restored player');
+  assert.deepEqual(seen, [null, 'MINE-2222']);
+});
+
+test('a hand-off to a browser with the same player takes the fresh token when the old one was dropped', async () => {
+  const server = fakeServer(), itch = memStore(), P1 = await start({ store: itch, server, framed: true });
+  await tick(50);
+  const site = memStore({ TB_PROFILE_V1: itch.get('TB_PROFILE_V1') });
+  server.devices.delete(site.get('TB_PROFILE_V1').token);   // the server dropped this device's token
+  const code = P1.takeHand();
+  const P2 = await start({ store: site, server, hand: code });
+  assert.equal(P2.me().id, P1.me().id);
+  assert.equal(server.profiles.size, 1, 'no unrelated player was made');
+});
+
+test('a match that missed the server is sent again once saving works, even after another match replaced it', async () => {
+  const server = fakeServer(), store = memStore(), P = await start({ store, server });
+  const m1 = server.match('LOST-1111', { b_name: 'BEA' }), m2 = server.match('NEXT-2222');
+  server.down = true;
+  store.set('TB_ONLINE_V3', { code: 'LOST-1111', seat: 'A', token: m1.a_token, pieces: null, sent: true });
+  await tick(900);
+  assert.equal(server.seats.length, 0);
+  store.set('TB_ONLINE_V3', { code: 'NEXT-2222', seat: 'A', token: m2.a_token, pieces: null, sent: false });
+  await tick(900);
+  server.down = false;
+  store.set('TB_PREFS_V2', { ...(store.get('TB_PREFS_V2') || {}), xp: 50 });
+  await P.save();
+  await tick(400);
+  assert.deepEqual(server.seats.map(s => s.code).sort(), ['LOST-1111', 'NEXT-2222']);
 });
