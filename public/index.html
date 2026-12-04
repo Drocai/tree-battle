@@ -9660,7 +9660,7 @@ function renderBattles() {
   const list = $('mbList');
   if (!mbRows.length) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Dare a friend and it shows up here.</div>'; return; }
   list.innerHTML = mbRows.map(r => {
-    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : 'YOUR DARE';
+    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
     const act = r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
     return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}</div>`;
@@ -10843,6 +10843,7 @@ Profile.init({
   hand: handLinked && handLinked.code,
   onSeat(s) {
     if (screen !== 'lobby') return;
+    battlesHome();                   // the list follows the player too
     if (s) { $('btnResume').hidden = false; lobbyResume(); return; }
     const lm = store.get(LS_LOCAL);   // a match against Frasty on this device still resumes
     $('btnResume').hidden = !(lm && lm.match && !lm.match.over); $('btnResume').classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
@@ -10854,7 +10855,7 @@ Profile.init({
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
   },
-}).finally(() => runHand(handLinked));
+}).finally(() => { runHand(handLinked); if (screen === 'lobby') battlesHome(); });   // MY BATTLES shows on the first home screen too
 $('wPlayer').onclick = () => Profile.openPanel();
 Santa.init();
 </script>

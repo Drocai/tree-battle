@@ -60,6 +60,11 @@ test('My Battles is on the home screen and its dialog counts as busy', () => {
   assert.match(game, /<div class="overlay" id="myBattles" role="dialog" aria-label="My battles">/);
   assert.match(game, /#myBattles\.show/);
   assert.match(game, /lobbyResume\(\); battlesHome\(\);/);
+  // the first home screen after a load shows it too, not only a return from a match
+  assert.match(game, /runHand\(handLinked\); if \(screen === 'lobby'\) battlesHome\(\);/);
+  assert.match(game, /battlesHome\(\);\s+\/\/ the list follows the player too/);
+  // two dares not joined yet can be told apart by their code
+  assert.match(game, /`YOUR DARE \$\{code\}`/);
 });
 
 test('a reminder link on a device without that battle points to the player key', () => {
