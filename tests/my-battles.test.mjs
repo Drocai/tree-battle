@@ -1,0 +1,69 @@
+// My Battles, nudges and invite cards (Dec 5). Pure pieces of public/index.html, run in Node.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const game = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const pick = (startMark, endMark) => {
+  const s = game.indexOf(startMark);
+  assert.ok(s > 0, `${startMark} is in the game file`);
+  return game.slice(s, game.indexOf(endMark, s) + endMark.length);
+};
+const URL1 = 'https://tree-battle.netlify.app/i/ABCD1234';
+const compose = new Function(pick('  function compose(o) {', '\n  }\n') + 'return compose;')();
+
+test('the link always ends the message, alone on its line, so Messages shows the tap-to-play card', () => {
+  assert.equal(compose({ text: 'Your move!', url: URL1 }), 'Your move!\n' + URL1);
+  assert.equal(compose({ text: 'Play:\n' + URL1, url: URL1 }), 'Play:\n' + URL1, 'already last: unchanged');
+  // An older message with the link in the middle gets it moved to the end.
+  assert.equal(compose({ text: `Hi!\nPlay free: ${URL1}\nOr tap JOIN.`, url: URL1 }), `Hi!\nPlay free:\nOr tap JOIN.\n${URL1}`);
+  assert.equal(compose({ text: '', url: URL1 }), URL1);
+  assert.equal(compose({ text: 'No link here', url: '' }), 'No link here');
+  for (const t of ['A', 'B ' + URL1 + ' C', URL1 + '\nafter']) assert.ok(compose({ text: t, url: URL1 }).endsWith('\n' + URL1) || compose({ text: t, url: URL1 }) === URL1);
+});
+
+test('the invite text ends with the link and still carries the code', () => {
+  const IV_STYLES = [['card', 'Christmas card'], ['snow', 'Snow globe']];
+  const make = link => new Function('IV_STYLES', 'inviteLink', pick('function ivShareText', '\n}\n') + 'return ivShareText;')(IV_STYLES, () => link);
+  const t = make(URL1)('ABCD-1234', 'snow:2', 'DAD', true);
+  const lines = t.split('\n');
+  assert.equal(lines[lines.length - 1], URL1, 'link last, alone');
+  assert.match(t, /^DAD challenged you to Tree Battle! I sent you a snow globe with a snowball already on the way\. Tap to play free \(code ABCD-1234\):\n/);
+  assert.equal(make('')('ABCD-1234', 'card', 'DAD', false), 'DAD challenged you to Tree Battle! I sent you a christmas card. Open Tree Battle, tap JOIN and type the code ABCD-1234.');
+});
+
+test('the share menu gets the link inside the words, never in a url field Messages can drop', () => {
+  const i = game.indexOf('async function more()'), body = game.slice(i, game.indexOf('function showQR', i));
+  assert.match(body, /const data = \{ title: cur\.title \|\| 'Tree Battle', text: cur\.message \};/);
+  assert.doesNotMatch(body, /data\.url/);
+});
+
+test('on a phone, SEND IT comes first and opens Messages or any app', () => {
+  assert.match(game, /else if \(canShare && phone && !framed\) tiles\.unshift\(tile\('more', 'shMore shSend', 'SEND IT', 'Messages or any app', '', ''\)\);/);
+  assert.match(game, /\.shSend\{[^}]*grid-column:1\/-1/);
+});
+
+test('each battle says what it needs next', () => {
+  const st = new Function(pick('function battleState', '\n}\n') + 'return battleState;')();
+  const base = { over: false, a_name: 'DAD', b_name: 'BEA', a_ready: true, b_ready: true, turn: 'A' };
+  assert.deepEqual(st('A', base, true), { k: 'mine', opp: 'BEA' });
+  assert.deepEqual(st('B', base, true), { k: 'theirs', opp: 'DAD' });
+  assert.deepEqual(st('B', { ...base, b_ready: false }, true), { k: 'mine', opp: 'DAD', decorate: true }, 'a friend who joined still decorates first');
+  assert.deepEqual(st('A', { ...base, b_ready: false }, true), { k: 'theirs', opp: 'BEA' });
+  assert.deepEqual(st('A', { ...base, b_name: null }, true), { k: 'waiting', opp: '' });
+  assert.deepEqual(st('A', { ...base, b_name: null, a_ready: false }, false), { k: 'draft', opp: '' });
+  assert.deepEqual(st('A', { ...base, over: true }, true), { k: 'over', opp: 'BEA' });
+});
+
+test('My Battles is on the home screen and its dialog counts as busy', () => {
+  assert.match(game, /<button class="pill blue" id="btnBattles" type="button" hidden>MY BATTLES<\/button>/);
+  assert.match(game, /<div class="overlay" id="myBattles" role="dialog" aria-label="My battles">/);
+  assert.match(game, /#myBattles\.show/);
+  assert.match(game, /lobbyResume\(\); battlesHome\(\);/);
+});
+
+test('a reminder link on a device without that battle points to the player key', () => {
+  const src = pick('async function openInvite', '\n}\n');
+  assert.match(src, /Bring your player here with your player key: tap USE A CODE\./);
+  assert.match(src, /Profile\.openPanel\(\)/);
+});

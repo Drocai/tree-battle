@@ -349,3 +349,28 @@ test('a browser with progress from playing offline keeps it when a player is han
   assert.equal(site.get('TB_PREFS_V2').xp, 5000);
   assert.deepEqual([...site.get('TB_PREFS_V2').owned].sort(), ['classic', 'frost', 'gold']);
 });
+
+test('a new dare never loses the battle it replaces on this device: both stay in My Battles', async () => {
+  const server = fakeServer(), store = memStore(), raw = store.set.bind(store);   // raw: a write the hook never saw (an older build)
+  const P = await start({ store, server });
+  const one = server.match('ONE1-1111', { b_name: 'BEA', turn: 'B' }), two = server.match('TWO2-2222');
+  raw('TB_ONLINE_V3', { code: 'ONE1-1111', seat: 'A', token: one.a_token, pieces: null, sent: true });
+  store.set('TB_ONLINE_V3', { code: 'TWO2-2222', seat: 'A', token: two.a_token, pieces: null, sent: false });
+  await tick(900);
+  assert.deepEqual(server.seats.map(s => s.code).sort(), ['ONE1-1111', 'TWO2-2222']);
+  const list = await P.battles(true);
+  assert.deepEqual(list.map(x => x.code).sort(), ['ONE1-1111', 'TWO2-2222']);
+  const kept = list.find(x => x.code === 'ONE1-1111');
+  assert.deepEqual(kept.local, { code: 'ONE1-1111', seat: 'A', token: one.a_token, pieces: null, sent: true }, 'each row carries what the game needs to open it');
+  assert.equal(kept.b_name, 'BEA');
+});
+
+test('My Battles reuses a fresh list and asks the server again when told to', async () => {
+  const server = fakeServer(), store = memStore(), P = await start({ store, server });
+  await P.battles(true);
+  const n = server.calls.filter(c => c === 'tree_profile_extras').length;
+  await P.battles(false);
+  assert.equal(server.calls.filter(c => c === 'tree_profile_extras').length, n, 'a list read seconds ago is reused');
+  await P.battles(true);
+  assert.equal(server.calls.filter(c => c === 'tree_profile_extras').length, n + 1);
+});
