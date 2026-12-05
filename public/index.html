@@ -11822,10 +11822,52 @@ Notes = (() => {
       const s0 = st();
       box.append(row('Notes on this phone', 'Never 9 PM to 9 AM, 6 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
       if (s0.on) for (const [k, label, sub] of KINDS) box.append(row(label, sub, s0.kinds[k] !== false, want => setKind(k, want)));
+      if (s0.on) box.append(testRow());
     };
     paint();
     if (host) host.appendChild(box);
     return box;
+  }
+
+  /* ---------- "Send me a test": a push to this player's phones now, and what Apple or Google said ---------- */
+  async function sendTest() {
+    const w = who(); if (!w) throw new Error('No saved player yet');
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/tree-notes-push', {
+        method: 'POST', signal: ctl.signal,
+        headers: { apikey: CFG.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ test: { id: w.p_id, token: w.p_token } }),
+      });
+      const out = await r.json().catch(() => null);
+      if (!r.ok || !out) throw new Error((out && out.error) || 'Could not send a test right now.');
+      return out;
+    } finally { clearTimeout(timer); }
+  }
+  // What a test result means, in plain words.
+  function testLine(out) {
+    const ph = (out && out.phones) || [];
+    if (!ph.length) return 'No phone is signed up for notifications on this player. Switch notifications off and on again.';
+    return ph.map(p => p.ok
+      ? `${p.service} took it. It should pop up on that phone in a few seconds.`
+      : p.status === 404 || p.status === 410
+        ? `${p.service} says that phone's sign-up has run out. Switch notifications off and on again on it.`
+        : `${p.service} turned it down (${p.status}${p.why ? ': ' + p.why : ''}).`).join(' ');
+  }
+  function testRow() {
+    const r = document.createElement('div'); r.className = 'rd-set noteTest';
+    const tx = document.createElement('div'); tx.className = 'rd-setTx';
+    const b1 = document.createElement('b'); b1.textContent = 'Check it works';
+    const s1 = document.createElement('small'); s1.textContent = 'Sends a test to your phones now.'; s1.setAttribute('role', 'status');
+    tx.append(b1, s1);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill blue'; b.textContent = 'SEND ME A TEST';
+    b.onclick = async () => {
+      b.disabled = true; s1.textContent = 'Sending…';
+      try { s1.textContent = testLine(await sendTest()); }
+      catch (e) { console.warn('Notes: test failed', e); s1.textContent = plainErr(e, 'Could not send a test right now. Try again soon.'); }
+      setTimeout(() => { b.disabled = false; }, 30000);
+    };
+    r.append(tx, b); return r;
   }
 
   /* ---------- a tapped note opens the right place ---------- */
@@ -11845,7 +11887,7 @@ Notes = (() => {
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
-  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, _st: st, pushOk };
+  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk };
 })();
 </script>
 <script>

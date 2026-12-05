@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
-import { encrypt, vapidAuth, pushHostOk, topicFor, run, b64u, makeVapidKeys, loadVapidKeys } from '../supabase/functions/tree-notes-push/push.js';
+import { encrypt, vapidAuth, pushHostOk, topicFor, run, b64u, makeVapidKeys, loadVapidKeys, sendTest, pushServiceName } from '../supabase/functions/tree-notes-push/push.js';
 import { tick } from '../netlify/functions/notes-tick.mjs';
 
 const game = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -155,7 +155,7 @@ test('tapping a note opens My Battles or the calendar in the open game', async (
 });
 
 test('the game asks only after a moment that earns it, and keeps the badge in step', () => {
-  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, _st: st, pushOk };"));
+  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk };"));
   assert.ok(block.length > 1000);
   // Asked only from moments: a dare sent, a dare joined, a door opened. Never on load.
   assert.match(game, /if \(first && Notes\) Notes\.moment\('dare', true\)/);
@@ -257,4 +257,36 @@ test("a push service's refusal is logged with its reason, and a 400 is tried onc
     r = await run({ rpc, cfg, fetchImpl: async (url, o) => { posts.push(o); return { status: 403, text: async () => '{"reason":"BadJwtToken"}' }; } });
     assert.equal(posts.length, 1); assert.equal(r.failed, 1);
   } finally { console.warn = warn; }
+});
+
+test('"Send me a test" pushes to the player\'s own phones now and says what each push service answered', async () => {
+  const v = vapidPair(), p1 = phone(), p2 = phone();
+  const subs = [{ id: 's1', endpoint: 'https://web.push.apple.com/me', ...p1.sub }, { id: 's2', endpoint: 'https://fcm.googleapis.com/fcm/send/me', ...p2.sub }];
+  const calls = [];
+  const rpc = async (fn, a) => { calls.push([fn, a]); return fn === 'tree_note_test_subs' ? subs : {}; };
+  const cfg = { ...v, subject: 'https://tree-battle.netlify.app', ttl: 21600 };
+  const posts = [];
+  const log = console.log, warn = console.warn; console.log = () => {}; console.warn = () => {};
+  try {
+    const out = await sendTest({ rpc, cfg, id: 'pid', token: 'ptok', fetchImpl: async (url, o) => { posts.push([url, o]);
+      return url.includes('apple') ? { status: 400, text: async () => '{"reason":"BadJwtToken"}' } : { status: 201, text: async () => '' }; } });
+    assert.deepEqual(calls[0], ['tree_note_test_subs', { p_id: 'pid', p_token: 'ptok' }], 'the server checks the player first');
+    assert.equal(out.phones.length, 2);
+    assert.deepEqual(out.phones[0], { service: 'Apple', ok: false, status: 400, why: '{"reason":"BadJwtToken"}' }, 'Apple\'s reason comes back to the game');
+    assert.deepEqual(out.phones[1], { service: 'Google', ok: true, status: 201, why: '' });
+    const fcm = posts.find(([u]) => u.includes('fcm'));
+    assert.deepEqual(JSON.parse(decrypt(Buffer.from(fcm[1].body), p2.ua, p2.auth)), { k: 'test', t: 'test', n: 0 }, 'a test note, readable only by that phone');
+    assert.equal(posts.filter(([u]) => u.includes('apple')).length, 2, 'an Apple 400 is tried once more, the bare way');
+  } finally { console.log = log; console.warn = warn; }
+  assert.equal(pushServiceName('https://web.push.apple.com/x'), 'Apple');
+  assert.equal(pushServiceName('https://updates.push.services.mozilla.com/x'), 'Firefox');
+});
+
+test('a test note has its own words on the phone, and the bell has the test button', () => {
+  assert.match(swSrc, /case 'test': return \{ title: 'Tree Battle notifications work!'/);
+  assert.match(game, /if \(s0\.on\) box\.append\(testRow\(\)\);/);
+  assert.match(game, /body: JSON\.stringify\(\{ test: \{ id: w\.p_id, token: w\.p_token \} \}\)/);
+  const idx = readFileSync(new URL('../supabase/functions/tree-notes-push/index.ts', import.meta.url), 'utf8');
+  assert.match(idx, /if \(req\.method === 'OPTIONS'\) return new Response\(null, \{ status: 204, headers: CORS \}\);/);
+  assert.match(idx, /if \(body && body\.test\) \{/);
 });
