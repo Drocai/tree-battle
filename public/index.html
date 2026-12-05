@@ -8260,8 +8260,10 @@ function pieceEl(p, cls = '') {
 // The ribbon under a board: long names get the smaller size so they fit (see .ribbon.long).
 function setRibbon(el, text) { el.textContent = text; el.classList.toggle('long', text.length > 13); }
 function myName() { const n = ($('nameInput').value || '').trim().toUpperCase().slice(0, 16); return n && !Kind.unkind(n) ? n : 'PLAYER'; }
-function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || 'Waiting…'); }
-function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar((oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
+// A dare not sent yet has no friend at all: call it a new battle, so it never looks like the last one still waiting.
+const isNewDare = () => !!(game && game.kind === 'online' && game.match && !game.match.code);
+function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || (isNewDare() ? 'New battle' : 'Waiting…')); }
+function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar(isNewDare() ? '+' : (oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
 function shotsOf(m, seat) { const v = m[seat.toLowerCase() + '_shots']; return Array.isArray(v) ? v : (typeof v === 'string' ? JSON.parse(v) : []); }
 
 /* ---------- state ---------- */
@@ -8875,6 +8877,7 @@ async function makeDare(tree) {
     pieces = tree && tree.length ? JSON.parse(JSON.stringify(tree)) : ((typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces());
     selected = 'top'; vert = false;
     goDecorate();
+    if (store.get(LS_ONLINE)) toast('New battle! Your other battles stay in MY BATTLES.', 2800);
   }
   catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the match. Try again.'), 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
@@ -8931,7 +8934,7 @@ function renderDecorate() {
   else { $('decStatus').textContent = done ? 'Looking festive! Tap READY when you like it.' : `Tap the tree to hang the ${PIECES[selected].name}. Tap a decoration to take it down. ${BOARD_CELLS - placed} ${BOARD_CELLS - placed === 1 ? 'spot' : 'spots'} left.`; $('decPill').textContent = 'Decorate!'; }
   b.classList.toggle('locked', locked());
   if (m && game.kind === 'online') {
-    $('decSub').textContent = m.code ? 'Match code ' + m.code : 'Your dare, not sent yet';
+    $('decSub').textContent = m.code ? 'Match code ' + m.code : (store.get(LS_ONLINE) ? 'Your other battles stay in MY BATTLES' : 'Not sent yet');
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
     $('btnShare').hidden = !(waiting && m.a_ready);
     if (sender && !m.a_ready) $('decStatus').textContent += ' Then send your challenge.';
@@ -9996,8 +9999,8 @@ async function battlesHome() {
   try { rows = await battleList(false); } catch (e) { console.warn('TB battles check failed', e); }
   if (n !== battlesSeq || screen !== 'lobby') return;
   const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
-  const local = store.get(LS_ONLINE), others = rows.filter(r => !(local && battleKey(local.code) === battleKey(r.s.code)));
-  btn.hidden = !others.length;   // one battle is already on the RESUME button
+  // Shown whenever there is any battle, so "your other battles stay in MY BATTLES" always has somewhere to go.
+  btn.hidden = !rows.length;
   btn.classList.toggle('resumeTurn', mine > 0);
   btn.textContent = mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
 }
