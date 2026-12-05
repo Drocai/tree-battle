@@ -96,7 +96,7 @@ test('a match that was left cannot draw over the next one', () => {
   assert.match(game, /\.on\('broadcast', \{ event: 'match' \}, p => \{ if \(!this\.stopped && p && p\.payload/);
   // Leaving during the last-hit animation used to throw on game.kind (game is null in the lobby).
   assert.match(game, /setTimeout\(\(\) => \{ if \(game === g\) showResult\(m\); \}, g\.viewOnly \? 250 : 1900\);/);
-  assert.match(game, /if \(game === g\) nudgeText\(\);/);
+  assert.match(game, /if \(ok && !pinged && game === g\) nudgeText\(\);/);
 });
 
 test('a result share opens only for the result still on screen', () => {
