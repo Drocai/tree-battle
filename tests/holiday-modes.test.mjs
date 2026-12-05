@@ -144,3 +144,10 @@ test('kind words: no Hebrew text, and none of the words the owner never uses', (
   assert.doesNotMatch(ours, /glitch|echo|void/i);
   assert.doesNotMatch(ours, /\$\d|price|buy now|purchase/i, 'everything is free');
 });
+
+test('candles lit sync as a union, the candle card counts as an open dialog, and a newer pick is saved after an in-flight one', () => {
+  const g = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(g, /Profile\.rules\.union\.push\('wDays', 'seenUnl', 'usedW', 'lit'\)/);
+  assert.match(g, /#myBattles\.show, #lightsOv\.show,/);
+  assert.match(g, /save the newest pick too\.\n    const now = this\.match && this\.match\[this\.seat\.toLowerCase\(\) \+ '_theme'\];/);
+});

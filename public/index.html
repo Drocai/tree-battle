@@ -2205,7 +2205,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -7810,6 +7810,9 @@ class RemoteGame {
       if (/tree_set_theme|schema cache|does not exist|could not find/i.test(String(e && e.message))) this._themeOff = true; else this._themeFailAt = Date.now();
     }
     this._themeBusy = false;
+    // The player switched again while that save was on its way: save the newest pick too.
+    const now = this.match && this.match[this.seat.toLowerCase() + '_theme'];
+    if (!this._themeOff && !this._themeFailAt && (now == null ? themeNow() !== 'tree' : now !== themeNow())) this.pushTheme();
   }
   async takeTurn(target, action) {
     this.accept(await this.rpc('tree_take_turn', { p_code: this.match.code, p_token: this.token, p_target: target, p_action: action }));
@@ -12100,7 +12103,7 @@ var Profile = (() => {
   };
 })();
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
-Profile.rules.union.push('wDays', 'seenUnl', 'usedW');
+Profile.rules.union.push('wDays', 'seenUnl', 'usedW', 'lit');   // lit: candles lit, never undone by a sync
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
 Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');
