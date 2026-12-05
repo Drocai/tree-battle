@@ -275,7 +275,7 @@ test('"Send me a test" pushes to the player\'s own phones now and says what each
     assert.deepEqual(out.phones[0], { service: 'Apple', ok: false, status: 400, why: '{"reason":"BadJwtToken"}' }, 'Apple\'s reason comes back to the game');
     assert.deepEqual(out.phones[1], { service: 'Google', ok: true, status: 201, why: '' });
     const fcm = posts.find(([u]) => u.includes('fcm'));
-    assert.deepEqual(JSON.parse(decrypt(Buffer.from(fcm[1].body), p2.ua, p2.auth)), { k: 'test', t: 'test', n: 0 }, 'a test note, readable only by that phone');
+    assert.deepEqual(JSON.parse(decrypt(Buffer.from(fcm[1].body), p2.ua, p2.auth)), { k: 'test', t: 'test' }, 'a test note, readable only by that phone, with no badge number');
     assert.equal(posts.filter(([u]) => u.includes('apple')).length, 2, 'an Apple 400 is tried once more, the bare way');
   } finally { console.log = log; console.warn = warn; }
   assert.equal(pushServiceName('https://web.push.apple.com/x'), 'Apple');
@@ -284,6 +284,8 @@ test('"Send me a test" pushes to the player\'s own phones now and says what each
 
 test('a test note has its own words on the phone, and the bell has the test button', () => {
   assert.match(swSrc, /case 'test': return \{ title: 'Tree Battle notifications work!'/);
+  assert.match(swSrc, /d\.k === 'test' \? null : setBadge\(badge\)/, 'a test never changes the app badge');
+  assert.match(game, /Couldn't reach \$\{p\.service\} just now/);
   assert.match(game, /if \(s0\.on\) box\.append\(testRow\(\)\);/);
   assert.match(game, /body: JSON\.stringify\(\{ test: \{ id: w\.p_id, token: w\.p_token \} \}\)/);
   const idx = readFileSync(new URL('../supabase/functions/tree-notes-push/index.ts', import.meta.url), 'utf8');

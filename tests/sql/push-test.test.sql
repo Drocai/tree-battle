@@ -19,7 +19,15 @@ begin
     raise exception 'a wrong token went through';
   exception when others then if sqlerrm ~ 'went through' then raise; end if;
   end;
-  update tree_note_subs set test_at = now() - interval '1 minute' where profile_id = aid;
+  -- Switching notifications off and on doesn't reset the limit: it is kept on the player.
+  delete from tree_note_subs where profile_id = aid;
+  perform tree_note_save(aid, atok, 'https://web.push.apple.com/alex-test2', repeat('B', 87), repeat('A', 22), 'America/New_York', -300, null);
+  begin
+    perform tree_note_test_subs(aid, atok);
+    raise exception 'a new sign-up reset the limit';
+  exception when others then if sqlerrm !~ 'Give it 30 seconds' then raise; end if;
+  end;
+  update tree_profiles set note_test_at = now() - interval '1 minute' where id = aid;
   assert jsonb_array_length(tree_note_test_subs(aid, atok)) = 1, 'again after 30 seconds';
   assert not has_function_privilege('anon', 'public.tree_note_test_subs(uuid, uuid)', 'execute'), 'browsers cannot call it';
 end $$;

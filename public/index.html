@@ -11850,6 +11850,7 @@ Notes = (() => {
     if (!ph.length) return 'No phone is signed up for notifications on this player. Switch notifications off and on again.';
     return ph.map(p => p.ok
       ? `${p.service} took it. It should pop up on that phone in a few seconds.`
+      : !p.status ? `Couldn't reach ${p.service} just now. Try again in a minute.`
       : p.status === 404 || p.status === 410
         ? `${p.service} says that phone's sign-up has run out. Switch notifications off and on again on it.`
         : `${p.service} turned it down (${p.status}${p.why ? ': ' + p.why : ''}).`).join(' ');

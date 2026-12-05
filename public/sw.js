@@ -165,7 +165,7 @@ self.addEventListener('push', e => {
       icon: '/icons/icon-192.png',
       data: { url: note.url },
     }).catch(err => console.warn('Tree Battle: could not show the note', err)),
-    setBadge(badge),
+    d.k === 'test' ? null : setBadge(badge),   // a test leaves the app badge as it is
   ]));
 });
 

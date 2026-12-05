@@ -175,7 +175,8 @@ export async function sendTest({ rpc, cfg, id, token, fetchImpl = globalThis.fet
   const subs = await rpc('tree_note_test_subs', { p_id: id, p_token: token });
   const phones = [], gone = [];
   for (const s of Array.isArray(subs) ? subs : []) {
-    const r = await sendNoteDetail({ ...s, payload: { k: 'test', t: 'test', n: 0 } }, cfg, fetchImpl);
+    // No n in the payload: a test leaves the app badge as it is.
+    const r = await sendNoteDetail({ ...s, payload: { k: 'test', t: 'test' } }, cfg, fetchImpl);
     const ok = r.status >= 200 && r.status < 300;
     if (r.status === 404 || r.status === 410) gone.push(s.id);
     phones.push({ service: pushServiceName(s.endpoint), ok, status: r.status, why: ok ? '' : String(r.why || '').slice(0, 160) });
