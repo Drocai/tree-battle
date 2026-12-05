@@ -67,6 +67,28 @@ export async function encrypt(sub, payload, fixed = {}) {
   return cat(salt, rs, new Uint8Array([asPublic.length]), asPublic, ct);
 }
 
+// A new VAPID key pair: the public key as the 65-byte uncompressed point, the private key as its 32-byte d.
+export async function makeVapidKeys() {
+  const k = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const publicKey = b64u(await subtle.exportKey('raw', k.publicKey));
+  const { d } = await subtle.exportKey('jwk', k.privateKey);
+  return { publicKey, privateKey: d };
+}
+
+// The game's VAPID keys. Edge secrets win if set; otherwise the pair kept in the database (made once,
+// on the first run, so the private key never passes through a person or a chat). The first writer wins,
+// so two runs at once still end up with one pair.
+export async function loadVapidKeys({ rpc, env = {} }) {
+  if (env.publicKey && env.privateKey) return { publicKey: env.publicKey, privateKey: env.privateKey };
+  let k = await rpc('tree_note_vapid', {});
+  if (!k || !k.pub || !k.priv) {
+    const made = await makeVapidKeys();
+    k = await rpc('tree_note_vapid_init', { p_pub: made.publicKey, p_priv: made.privateKey });
+  }
+  if (!k || !k.pub || !k.priv) throw new Error('VAPID keys unavailable');
+  return { publicKey: k.pub, privateKey: k.priv };
+}
+
 // A short-lived VAPID token for one push service origin (RFC 8292), signed with ES256.
 export async function vapidAuth({ endpoint, subject, publicKey, privateKey, now = Date.now() }) {
   const pub = unb64u(publicKey), d = unb64u(privateKey);

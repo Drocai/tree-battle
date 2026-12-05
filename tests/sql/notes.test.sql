@@ -167,6 +167,10 @@ begin
   assert not has_function_privilege('anon', 'public.tree_note_put(text, text, text, text, int, boolean)', 'execute'), 'players cannot queue notes';
   assert has_function_privilege('service_role', 'public.tree_note_claim(int, timestamptz)', 'execute');
   assert (select count(*) from pg_policies where tablename in ('tree_note_subs', 'tree_note_queue')) = 0, 'no table is open to players';
+  -- Even with Supabase's default grants to the browser roles, the sender's functions and the tables stay closed.
+  assert not has_function_privilege('anon', 'public.tree_note_back(jsonb)', 'execute') and not has_function_privilege('authenticated', 'public.tree_note_claim(int, timestamptz)', 'execute');
+  assert not has_function_privilege('anon', 'public.tree_note_gone(uuid[])', 'execute') and not has_function_privilege('anon', 'public.tree_note_still_due(uuid, text, text)', 'execute');
+  assert not has_table_privilege('anon', 'public.tree_note_subs', 'select') and not has_table_privilege('authenticated', 'public.tree_note_queue', 'insert'), 'note tables closed to the browser roles';
 end $$;
 
 -- Deleting a sign-up; a gone phone is removed.
@@ -336,4 +340,18 @@ begin
   assert (select tz from tree_note_subs where endpoint like '%pia1') is null, 'a bad zone name falls back to the offset';
   perform tree_note_seen(aid, atok);
   assert (select utc_off from tree_note_subs where endpoint like '%pia1') = 540, 'no clock sent: nothing changes';
+end $$;
+
+-- The VAPID pair: the first one stored wins, bad keys are refused, only the sender can read it.
+do $$
+declare k1 jsonb; k2 jsonb;
+begin
+  perform pg_temp.expect_error('select tree_note_vapid_init(''short'', ''short'')', 'bad VAPID keys');
+  k1 := tree_note_vapid_init(repeat('A', 87), repeat('B', 43));
+  k2 := tree_note_vapid_init(repeat('C', 87), repeat('D', 43));
+  assert k1 = k2 and k2->>'pub' = repeat('A', 87), 'the first pair stays';
+  assert (select count(*) from tree_note_vapid) = 1;
+  assert not has_function_privilege('anon', 'public.tree_note_vapid()', 'execute') and not has_function_privilege('authenticated', 'public.tree_note_vapid_init(text, text)', 'execute'), 'players never see the keys';
+  assert not has_table_privilege('anon', 'public.tree_note_vapid', 'select'), 'the key table is closed';
+  assert has_function_privilege('service_role', 'public.tree_note_vapid()', 'execute');
 end $$;

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
-import { encrypt, vapidAuth, pushHostOk, topicFor, run, b64u } from '../supabase/functions/tree-notes-push/push.js';
+import { encrypt, vapidAuth, pushHostOk, topicFor, run, b64u, makeVapidKeys, loadVapidKeys } from '../supabase/functions/tree-notes-push/push.js';
 import { tick } from '../netlify/functions/notes-tick.mjs';
 
 const game = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -197,4 +197,20 @@ test('a rude name never reaches a lock screen, and a short outage puts notes bac
   assert.deepEqual(back.map(x => x.id), ['b', 'c'], 'the 503 and the dropped connection go back; the delivered one does not');
   assert.equal(readFileSync(new URL('../supabase/functions/tree-notes-push/kind-words.js', import.meta.url), 'utf8'),
     readFileSync(new URL('../netlify/edge-functions/lib/kind-words.js', import.meta.url), 'utf8'), 'the sender has an up-to-date copy of the filter');
+});
+
+test('the VAPID pair is made once and kept: new keys sign valid tokens, a second run reuses the stored pair', async () => {
+  const made = await makeVapidKeys();
+  assert.match(made.publicKey, /^[A-Za-z0-9_-]{87}$/); assert.match(made.privateKey, /^[A-Za-z0-9_-]{43}$/);
+  const h = await vapidAuth({ endpoint: 'https://fcm.googleapis.com/x', subject: 'https://tree-battle.netlify.app', ...made });
+  const [hd, bd, sg] = /t=([^,]+)/.exec(h)[1].split('.');
+  const raw = Buffer.from(made.publicKey, 'base64url');
+  const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64u(raw.subarray(1, 33)), y: b64u(raw.subarray(33)) }, format: 'jwk' });
+  assert.ok(crypto.verify('sha256', Buffer.from(hd + '.' + bd), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sg, 'base64url')));
+  let stored = null; const calls = [];
+  const rpc = async (fn, args) => { calls.push(fn); if (fn === 'tree_note_vapid') return stored; if (fn === 'tree_note_vapid_init') { stored = stored || { pub: args.p_pub, priv: args.p_priv }; return stored; } };
+  const a = await loadVapidKeys({ rpc }), b = await loadVapidKeys({ rpc });
+  assert.deepEqual(a, b, 'the same pair both times');
+  assert.deepEqual(calls, ['tree_note_vapid', 'tree_note_vapid_init', 'tree_note_vapid'], 'made only once');
+  assert.deepEqual(await loadVapidKeys({ rpc, env: { publicKey: 'P', privateKey: 'Q' } }), { publicKey: 'P', privateKey: 'Q' }, 'edge secrets win if set');
 });

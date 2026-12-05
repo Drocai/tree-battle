@@ -10,17 +10,14 @@
 //
 // Deployed with JWT checks off: the scheduler calls it with the game's publishable key. Calling it
 // more often only sends due notes sooner; the database's rules still hold.
-// Secrets (Supabase > Edge Functions > Secrets): TB_VAPID_PUBLIC_KEY, TB_VAPID_PRIVATE_KEY.
-import { run } from './push.js';
+// VAPID keys: kept in the database (tree_note_vapid), made on the first run, readable only by this function.
+// Edge secrets TB_VAPID_PUBLIC_KEY and TB_VAPID_PRIVATE_KEY, if ever set, win.
+import { run, loadVapidKeys } from './push.js';
 
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SB_SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const cfg = {
-  publicKey: Deno.env.get('TB_VAPID_PUBLIC_KEY') ?? '',
-  privateKey: Deno.env.get('TB_VAPID_PRIVATE_KEY') ?? '',
-  subject: 'https://tree-battle.netlify.app',
-  ttl: 6 * 3600,
-};
+const env = { publicKey: Deno.env.get('TB_VAPID_PUBLIC_KEY') ?? '', privateKey: Deno.env.get('TB_VAPID_PRIVATE_KEY') ?? '' };
+const cfg = { publicKey: '', privateKey: '', subject: 'https://tree-battle.netlify.app', ttl: 6 * 3600 };
 
 async function rpc(fn: string, args: Record<string, unknown>) {
   const headers: Record<string, string> = { apikey: SB_SERVICE, 'Content-Type': 'application/json' };
@@ -32,11 +29,12 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 
 Deno.serve(async req => {
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
-  if (!SB_URL || !SB_SERVICE || !cfg.publicKey || !cfg.privateKey) {
-    console.warn('tree-notes: not configured (VAPID keys missing); nothing sent');
+  if (!SB_URL || !SB_SERVICE) {
+    console.warn('tree-notes: not configured; nothing sent');
     return Response.json({ skipped: true });
   }
   try {
+    if (!cfg.privateKey) Object.assign(cfg, await loadVapidKeys({ rpc, env }));
     const r = await run({ rpc, cfg });
     if (r.due) console.log(`tree-notes: ${r.due} due, ${r.sent} sent, ${r.gone} gone, ${r.failed} failed`);
     return Response.json(r);

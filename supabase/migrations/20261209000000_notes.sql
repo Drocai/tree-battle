@@ -45,6 +45,31 @@ alter table public.tree_note_queue add column if not exists for_sub uuid referen
 
 alter table public.tree_note_subs enable row level security;
 alter table public.tree_note_queue enable row level security;
+-- Supabase hands new tables to the browser roles by default: these stay closed to them.
+revoke all on public.tree_note_subs, public.tree_note_queue from anon, authenticated;
+
+-- The game's VAPID key pair, made once by the sender on its first run. Only the sender can read it.
+create table if not exists public.tree_note_vapid (
+  id         int primary key default 1 check (id = 1),
+  pub        text not null check (length(pub) between 80 and 100),
+  priv       text not null check (length(priv) between 40 and 50),
+  created_at timestamptz not null default now()
+);
+alter table public.tree_note_vapid enable row level security;
+revoke all on public.tree_note_vapid from anon, authenticated;
+
+create or replace function public.tree_note_vapid() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('pub', pub, 'priv', priv) from tree_note_vapid where id = 1
+$$;
+-- The first pair stored wins; every caller gets the stored pair back.
+create or replace function public.tree_note_vapid_init(p_pub text, p_priv text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_pub !~ '^[A-Za-z0-9_-]{86,88}$' or p_priv !~ '^[A-Za-z0-9_-]{42,44}$' then raise exception 'bad VAPID keys'; end if;
+  insert into tree_note_vapid (id, pub, priv) values (1, p_pub, p_priv) on conflict (id) do nothing;
+  return tree_note_vapid();
+end $$;
 
 -- Which setting switches a kind on or off.
 create or replace function public.tree_note_group(p_kind text) returns text
@@ -336,7 +361,7 @@ revoke all on function public.tree_note_group(text), public.tree_note_endpoint_o
   public.tree_note_local(timestamptz, text, int), public.tree_note_clean_kinds(jsonb),
   public.tree_note_put(text, text, text, text, int, boolean), public.tree_note_drop(text, text), public.tree_note_on_match(),
   public.tree_note_badge(uuid), public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb),
-  public.tree_note_still_due(uuid, text, text) from public;
+  public.tree_note_still_due(uuid, text, text), public.tree_note_vapid(), public.tree_note_vapid_init(text, text) from public, anon, authenticated;   -- Supabase grants new functions to the browser roles by default
 revoke all on function public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb),
   public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid, text, text, int) from public;
 do $$
@@ -350,6 +375,7 @@ begin
       public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid, text, text, int) to authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb) to service_role;
+    grant execute on function public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb),
+      public.tree_note_vapid(), public.tree_note_vapid_init(text, text) to service_role;
   end if;
 end $$;
