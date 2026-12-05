@@ -61,3 +61,8 @@ do $$ begin
   assert has_function_privilege('anon', 'public.tree_result_card_image(text)', 'execute'), 'image open to anon';
   assert has_function_privilege('anon', 'public.tree_result_card_put(uuid, uuid, text, jsonb, text)', 'execute'), 'put open to anon';
 end $$;
+
+-- saves wait their turn before counting, so two at once can't both slip under a limit
+do $$ begin
+  assert (select prosrc from pg_proc where proname = 'tree_result_card_put') ~ 'pg_advisory_xact_lock[^;]*;\s*\n(\s*--[^\n]*\n)*?\s*select count', 'the lock comes before the counts';
+end $$;

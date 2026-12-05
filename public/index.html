@@ -9831,8 +9831,10 @@ async function openBattle(code) {
   if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
 }
 // The words over a shared card's picture, from the names the server kept. Null when there's nothing to say.
+// Every name goes through the same kindness check as names in battles: an unkind one is left out.
 function sharedCardTitle(c) {
-  const i = (c && c.info) || {};
+  const raw = (c && c.info) || {}, ok = v => (typeof v === 'string' && v ? Kind.name(v, '') : '');
+  const i = { by: ok(raw.by), vs: ok(raw.vs), w: ok(raw.w), l: ok(raw.l), r: raw.r };
   if (c && c.kind === 'tree' && i.by) return i.vs ? (i.r === 'w' ? `${i.by}'s tree beat ${i.vs}!` : `${i.by}'s tree after a battle with ${i.vs}`) : `${i.by}'s Christmas tree`;
   if (c && c.kind === 'battle' && i.w && i.l) return `${i.w} crushed ${i.l}!`;
   return null;

@@ -82,7 +82,10 @@ test('the wide card is the 1200x630 link picture and the share waits for it', ()
 });
 
 test('a shared card link opens with its picture and its own words', () => {
-  const title = new Function(pick('function sharedCardTitle') + 'return sharedCardTitle;')();
+  const Kind = { name: (v, fb) => (/FUCK/i.test(v) ? fb : v) };
+  const title = new Function('Kind', pick('function sharedCardTitle') + 'return sharedCardTitle;')(Kind);
+  assert.equal(title({ kind: 'battle', info: { w: 'FUCK YOU', l: 'DAD' } }), null);   // an unkind name never reaches the heading
+  assert.equal(title({ kind: 'tree', info: { by: 'DAD', vs: 'FUCK YOU', r: 'w' } }), "DAD's Christmas tree");
   assert.equal(title({ kind: 'battle', info: { w: 'KENNA', l: 'DAD', wh: 14, lh: 6 } }), 'KENNA crushed DAD!');
   assert.equal(title({ kind: 'tree', info: { by: 'DAD', vs: 'Frasty', r: 'w' } }), "DAD's tree beat Frasty!");
   assert.equal(title({ kind: 'tree', info: { by: 'DAD', vs: 'KENNA', r: 'l' } }), "DAD's tree after a battle with KENNA");

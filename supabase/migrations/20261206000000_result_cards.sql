@@ -66,6 +66,8 @@ begin
   if octet_length(img) > 262144 then raise exception 'Picture too big'; end if;
   if octet_length(img) < 1000 or substring(img from 1 for 3) <> '\xffd8ff'::bytea then raise exception 'Picture unreadable'; end if;
   -- One player can share 40 cards a day; everyone together, 600 every 10 minutes.
+  -- Saves wait their turn here, so two at once can't both slip under a limit.
+  perform pg_advisory_xact_lock(hashtext('tree_result_card_put'));
   select count(*) into n from tree_result_cards where profile_id = p.id and created_at > now() - interval '1 day';
   if n >= 40 then raise exception 'That''s a lot of sharing for one day. Try again tomorrow.'; end if;
   select count(*) into n from tree_result_cards where created_at > now() - interval '10 minutes';
