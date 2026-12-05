@@ -33,3 +33,13 @@ test('fair-kit and score-card database change passes its checks', { skip: !url &
        '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql', '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql',
        '-f', 'tests/sql/result-cards.test.sql', '-f', 'tests/sql/fair-kit.test.sql');
 });
+
+// The 30-day match cleanup builds on keep-players (seats). Same file, so tests never share the database.
+test('match-cleanup database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The migration runs twice: applying it again must change nothing.
+  psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql',
+       '-f', 'supabase/migrations/20261208000000_match_cleanup.sql', '-f', 'supabase/migrations/20261208000000_match_cleanup.sql',
+       '-f', 'tests/sql/match-cleanup.test.sql');
+});
