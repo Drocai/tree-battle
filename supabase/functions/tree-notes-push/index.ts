@@ -29,7 +29,8 @@ async function rpc(fn: string, args: Record<string, unknown>) {
 }
 
 Deno.serve(async req => {
-  if (req.method !== 'POST') return new Response('POST only', { status: 405 });
+  // GET does the same as POST (the scheduler posts; a GET lets a person run it once from a browser).
+  if (req.method !== 'POST' && req.method !== 'GET') return new Response('POST or GET only', { status: 405 });
   if (!SB_URL || !SB_SERVICE) {
     console.warn('tree-notes: not configured; nothing sent');
     return Response.json({ skipped: true });
