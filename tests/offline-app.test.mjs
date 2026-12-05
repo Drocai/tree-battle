@@ -238,9 +238,16 @@ test('home-screen steps match the browser in hand, and the player moves into the
   // The move code is copied in the same tap, kept in a cookie for the app to pick up by itself, and pasted otherwise.
   assert.match(block, /navigator\.clipboard\.writeText\(moveText\(move\.code\)\)/);
   assert.match(block, /new ClipboardItem\(\{ 'text\/plain': got\.then/, 'a code still on its way is copied in the same tap');
-  assert.match(block, /tb_move/); assert.match(block, /Max-Age=86400/); assert.match(block, /dropCookie\(\);\s*try \{ await Profile\.useCode\(code\)/, 'the cookie is used once');
+  assert.match(block, /tb_move/); assert.match(block, /Max-Age=86400/); assert.match(block, /readCookie\(\); if \(!code\) return;\s*dropCookie\(\);\s*try \{ await Profile\.useCode\(code\)/, 'the cookie is used once');
   assert.match(block, /navigator\.clipboard\.readText\(\)/, 'PASTE MY PLAYER reads the copied code');
   assert.match(game, /id="bringGo" type="button">PASTE MY PLAYER</);
+  // The app's own player must load first, so a player who already has battles there is never replaced.
+  assert.match(block, /async function autoBring\(\) \{[\s\S]*?await Profile\.ready\(8000\);\s*if \(!showBring\(\)\) \{ paint\(\); return; \}\s*const code = readCookie\(\)/, 'the cookie waits for the app player to load');
+  assert.match(block, /async function pasteBring\(\) \{[\s\S]*?readText\(\)[\s\S]*?await Profile\.ready\(8000\);\s*if \(!showBring\(\)\) \{ paint\(\); return; \}/, 'the paste reads during the tap, then waits for the app player');
+  // A code is tied to the player who made it; another player signed in drops it and its cookie.
+  assert.match(block, /if \(move\.pid !== pidNow\(\)\) \{ move = null; dropCookie\(\); return false; \}/);
+  assert.equal((block.match(/keepMove\(r, pid\)/g) || []).length, 2, 'every fetched code records its player');
+  assert.match(block, /keepMove\(await Profile\.getCode\(\), pid\)/);
   const codeIn = new Function(`${block.match(/const codeIn = (t => \{[^\n]*\});/)[0]}; return codeIn;`)();
   assert.equal(codeIn('Tree Battle player code: AB12CD34'), 'AB12CD34');
   assert.equal(codeIn(' ab12-cd34 '), 'AB12CD34');

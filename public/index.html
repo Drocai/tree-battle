@@ -11350,12 +11350,21 @@ var Install = (() => {
      first screen offers PASTE MY PLAYER, which reads the copied code. Typing it is the last resort. */
   const MOVE_COOKIE = 'tb_move';
   let move = null;
-  const moveFresh = () => move && Date.now() - move.at < 20 * 3600000;
+  // A code belongs to the player who made it. If a different player is signed in now, the old code
+  // (and its cookie) would move the wrong player, so it is thrown away and a new one is made.
+  const pidNow = () => { const m = Profile.me(); return m ? m.id : null; };
+  const moveFresh = () => {
+    if (!move) return false;
+    if (move.pid !== pidNow()) { move = null; dropCookie(); return false; }
+    return Date.now() - move.at < 20 * 3600000;
+  };
+  const keepMove = (r, pid) => { move = { code: String(r.code).toUpperCase(), at: Date.now(), pid }; setCookie(move.code); return move.code; };
   function prepMove() {
     if (!IS_IOS || IN_APP_BROWSER || standalone || moveFresh() || !ONLINE || !Profile.me() || prepMove.busy) return;
     prepMove.busy = true;
+    const pid = pidNow();
     Profile.getCode()
-      .then(r => { if (r && r.code) { move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code); } })
+      .then(r => { if (r && r.code && pid === pidNow()) keepMove(r, pid); })
       .catch(e => console.warn('TB move code not ready', e))
       .finally(() => { prepMove.busy = false; });
   }
@@ -11370,18 +11379,22 @@ var Install = (() => {
     try {
       if (moveFresh()) { await navigator.clipboard.writeText(moveText(move.code)); return move.code; }
       if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-        const got = Profile.getCode().then(r => { move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code); return move.code; });
+        const pid = pidNow();
+        const got = Profile.getCode().then(r => keepMove(r, pid));
         await navigator.clipboard.write([new ClipboardItem({ 'text/plain': got.then(c => new Blob([moveText(c)], { type: 'text/plain' })) })]);
         return got;
       }
-      const r = await Profile.getCode(); move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code);
-      await navigator.clipboard.writeText(moveText(move.code)); return move.code;
+      const pid = pidNow(), code = keepMove(await Profile.getCode(), pid);
+      await navigator.clipboard.writeText(moveText(code)); return code;
     } catch (e) { console.warn('TB could not copy the move code', e); return ''; }
   }
   // In the home-screen app: take the player from the cookie, quietly, once.
   let autoTried = false;
+  // The app's own player loads first: only a brand-new player (no battles yet) takes one over.
   async function autoBring() {
     if (autoTried || !showBring()) return; autoTried = true;
+    await Profile.ready(8000);
+    if (!showBring()) { paint(); return; }
     const code = readCookie(); if (!code) return;
     dropCookie();
     try { await Profile.useCode(code); store.set(K_BRING, { no: Date.now(), used: true, auto: true }); toast('Your player is here. Welcome back!', 2600); paint(); }
@@ -11390,6 +11403,8 @@ var Install = (() => {
   async function pasteBring() {
     let code = '';
     try { code = codeIn(await navigator.clipboard.readText()); } catch (e) { console.warn('TB could not read the copied code', e); }
+    await Profile.ready(8000);
+    if (!showBring()) { paint(); return; }
     if (!code) { store.set(K_BRING, { no: Date.now(), used: true }); paint(); Profile.openPanel({ use: true }); return; }
     try { await Profile.useCode(code); store.set(K_BRING, { no: Date.now(), used: true }); toast('Your player is here. Welcome back!', 2600); paint(); }
     catch (e) { console.warn('TB the pasted code did not work', e); toast('That code ran out. Type a new one from the browser.', 2800); Profile.openPanel({ use: true }); }
