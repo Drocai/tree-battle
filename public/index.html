@@ -11438,20 +11438,28 @@ Notes = (() => {
       return false;
     }
   }
-  async function disable() {
-    let ep = st().ep || null;
-    put({ on: false });
-    try { const sub = await subscription(false); if (sub) { ep = sub.endpoint || ep; await sub.unsubscribe(); } } catch (e) { console.warn('Notes: could not unsubscribe here', e); }
+  // Switch notes off. If this phone or the server can't be reached, the switch-off is kept and
+  // tried again (recheck) until the server has forgotten this phone, so OFF always ends up meaning off.
+  async function offNow(ep) {
+    let ok = true;
+    try { const sub = await subscription(false); if (sub) { ep = sub.endpoint || ep; await sub.unsubscribe(); } } catch (e) { ok = false; console.warn('Notes: could not unsubscribe here', e); }
     const w = who();
-    if (w && ep) { try { await rpc('tree_note_delete', { ...w, p_endpoint: ep }); } catch (e) { console.warn('Notes: could not forget this phone', e); } }
+    if (w && ep) { try { await rpc('tree_note_delete', { ...w, p_endpoint: ep }); } catch (e) { ok = false; console.warn('Notes: could not forget this phone', e); } }
+    put({ offPending: ok ? null : (ep || st().offPending || 'unknown') });
+    return ok;
+  }
+  async function disable() {
+    const ep = st().ep || null;
+    put({ on: false, offPending: ep || 'unknown' });
+    await offNow(ep);
     badge(0);
     return true;
   }
+  // A switch is kept only once the server has it, so a failed save never leaves a hidden OFF behind.
   async function setKind(k, on) {
     const kinds = { ...st().kinds, [k]: !!on };
-    put({ kinds });
-    if (!st().on) return true;
-    try { const sub = await subscription(false); if (sub) await save(sub, kinds); return true; }
+    if (!st().on) { put({ kinds }); return true; }
+    try { const sub = await subscription(false); if (sub) await save(sub, kinds); else put({ kinds }); return true; }
     catch (e) { console.warn('Notes: could not save the switch', e); return false; }
   }
 
@@ -11477,10 +11485,13 @@ Notes = (() => {
     } catch (e) { console.warn('Notes: could not mark seen', e); }
   }
   // The browser may swap the subscription, or another player may be on this phone now: keep the server in step.
+  // A switch-off that couldn't finish is tried again; an expired subscription is renewed while permission stands.
   async function recheck() {
-    const s0 = st(); if (!s0.on || !pushOk() || Notification.permission !== 'granted') return;
+    const s0 = st();
+    if (!s0.on && s0.offPending) { if (ONLINE) await offNow(s0.offPending === 'unknown' ? null : s0.offPending); return; }
+    if (!s0.on || !pushOk() || Notification.permission !== 'granted') return;
     const w = who(); if (!w) return;
-    try { const sub = await subscription(false); if (!sub) { put({ on: false }); return; } if (sub.endpoint !== s0.ep || s0.for !== w.p_id) await save(sub, s0.kinds); }
+    try { const sub = await subscription(true); if (sub.endpoint !== s0.ep || s0.for !== w.p_id) await save(sub, s0.kinds); }
     catch (e) { console.warn('Notes: could not check the subscription', e); }
   }
 
@@ -11586,6 +11597,7 @@ Notes = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(true); });
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
+  window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
   return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, _st: st, pushOk };
 })();
 </script>

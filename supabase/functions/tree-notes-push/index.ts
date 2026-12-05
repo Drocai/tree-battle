@@ -20,7 +20,8 @@ const env = { publicKey: Deno.env.get('TB_VAPID_PUBLIC_KEY') ?? '', privateKey: 
 const cfg = { publicKey: '', privateKey: '', subject: 'https://tree-battle.netlify.app', ttl: 6 * 3600 };
 
 async function rpc(fn: string, args: Record<string, unknown>) {
-  const headers: Record<string, string> = { apikey: SB_SERVICE, 'Content-Type': 'application/json' };
+  // The database serves more than one schema: name ours, or the server looks elsewhere and answers 404.
+  const headers: Record<string, string> = { apikey: SB_SERVICE, 'Content-Type': 'application/json', 'Content-Profile': 'public', 'Accept-Profile': 'public' };
   if (SB_SERVICE.split('.').length === 3) headers.Authorization = `Bearer ${SB_SERVICE}`;
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args) });
   if (!r.ok) throw new Error(`${fn} answered ${r.status}`);

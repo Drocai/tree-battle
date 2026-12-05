@@ -214,3 +214,15 @@ test('the VAPID pair is made once and kept: new keys sign valid tokens, a second
   assert.deepEqual(calls, ['tree_note_vapid', 'tree_note_vapid_init', 'tree_note_vapid'], 'made only once');
   assert.deepEqual(await loadVapidKeys({ rpc, env: { publicKey: 'P', privateKey: 'Q' } }), { publicKey: 'P', privateKey: 'Q' }, 'edge secrets win if set');
 });
+
+test('notes stay honest: OFF is retried until the server forgets the phone, failed switches are not kept, expired subscriptions renew', () => {
+  const block = game.slice(game.indexOf('async function offNow('), game.indexOf('/* ---------- the ask'));
+  assert.match(block, /put\(\{ offPending: ok \? null :/, 'a failed switch-off is remembered');
+  assert.match(block, /if \(!s0\.on && s0\.offPending\) \{ if \(ONLINE\) await offNow/, 'and tried again on the next check');
+  assert.match(game, /window\.addEventListener\('online', \(\) => \{ recheck\(\); \}\)/, 'including when the connection comes back');
+  assert.match(block, /if \(!st\(\)\.on\) \{ put\(\{ kinds \}\); return true; \}/);
+  assert.doesNotMatch(block.slice(block.indexOf('async function setKind'), block.indexOf('// The number on the app icon')), /^\s*put\(\{ kinds \}\);\s*$/m, 'a switch is not kept before the server has it');
+  assert.match(block, /const sub = await subscription\(true\); if \(sub\.endpoint !== s0\.ep/, 'an expired subscription is renewed, not switched off');
+  const idx = readFileSync(new URL('../supabase/functions/tree-notes-push/index.ts', import.meta.url), 'utf8');
+  assert.match(idx, /'Content-Profile': 'public', 'Accept-Profile': 'public'/, 'the sender names the public schema');
+});
