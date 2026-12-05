@@ -235,6 +235,11 @@ test('home-screen steps match the browser in hand, and the player moves into the
   assert.match(line('ios-chrome'), /Chrome's address bar/);
   for (const k of ['ios-chrome', 'ios-edge', 'ios-firefox', 'android-chrome', 'android-samsung', 'android-firefox']) assert.doesNotMatch(line(k), /Safari/, `${k} never names Safari`);
   assert.doesNotMatch(block, /stays here in Safari/, 'the old Safari-only line is gone');
+  // iPads keep Safari's and Edge's buttons at the top, so no step says where on screen the button sits.
+  assert.doesNotMatch(block, /at the bottom of (Safari|Edge)/);
+  // With no code, the sheet says to try again, never a button that isn't there.
+  assert.doesNotMatch(block, /BRING MY PLAYER/);
+  assert.match(block, /Your player didn\\'t copy just now/);
   // The move code is copied in the same tap, kept in a cookie for the app to pick up by itself, and pasted otherwise.
   assert.match(block, /navigator\.clipboard\.writeText\(moveText\(move\.code\)\)/);
   assert.match(block, /new ClipboardItem\(\{ 'text\/plain': got\.then/, 'a code still on its way is copied in the same tap');

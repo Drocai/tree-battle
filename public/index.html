@@ -11243,7 +11243,7 @@ var Profile = (() => {
     if (me && online()) fetchExtras().then(() => { if (ui && ui.root.isConnected) renderKey(); }, e => console.warn('Profile: key check failed', e));
     if (ui.q('.pfGrown')) { ui.q('.pfGrown').open = false; gMode = 'backup'; showStep('email'); }
     ui.root.classList.add('pfShow');
-    const useNow = !!(o && o.use === true);   // the home-screen app's BRING MY PLAYER opens straight on the code box
+    const useNow = !!(o && o.use === true);   // the home-screen app's PASTE MY PLAYER opens straight on the code box
     if (useNow) ui.q('.pfUseBox').hidden = false;
     const x = useNow ? ui.q('#pfCodeIn') : ui.q('.pfX'); if (x && x.focus) x.focus();
     if (me && online() && st.s !== 'saving') load().catch(e => console.warn('Profile: refresh on open failed', e));
@@ -11438,9 +11438,9 @@ var Install = (() => {
   const SHARE_ICON = '<svg class="instShare" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 11H5v10h14V11h-1" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linejoin="round"/></svg>';
   const DOTS = '<b>•••</b>', ADD = '<b>Add to Home Screen</b>';
   const STEPS = {
-    'ios-safari': [`Tap <b>Share</b> ${SHARE_ICON} at the bottom of Safari. If you only see ${DOTS}, tap that first.`, `Tap ${ADD} (scroll down if it's hidden), then <b>Add</b>.`],
+    'ios-safari': [`Tap <b>Share</b> ${SHARE_ICON} in Safari's toolbar. If you only see ${DOTS}, tap that first.`, `Tap ${ADD} (scroll down if it's hidden), then <b>Add</b>.`],
     'ios-chrome': [`Tap <b>Share</b> ${SHARE_ICON} in Chrome's address bar.`, `Tap ${ADD} (scroll down if it's hidden), then <b>Add</b>.`],
-    'ios-edge': [`Tap ${DOTS} at the bottom of Edge, then <b>Share</b> ${SHARE_ICON}.`, `Tap ${ADD}, then <b>Add</b>.`],
+    'ios-edge': [`Tap ${DOTS} in Edge, then <b>Share</b> ${SHARE_ICON}.`, `Tap ${ADD}, then <b>Add</b>.`],
     'ios-firefox': [`Tap the menu <b>☰</b> in Firefox, then <b>Share</b> ${SHARE_ICON}.`, `Tap ${ADD}, then <b>Add</b>.`],
     'ios-other': [`Open this browser's <b>Share</b> ${SHARE_ICON} menu.`, `Tap ${ADD}, then <b>Add</b>. Not there? Open this page in Safari or Chrome.`],
     'android-chrome': [`Tap <b>⋮</b> at the top right of Chrome.`, `Tap <b>Add to home screen</b> or <b>Install app</b>, then <b>Install</b>.`],
@@ -11485,7 +11485,7 @@ var Install = (() => {
         Promise.resolve(copied).then(code => {
           if (code) mv.innerHTML = 'Your player is copied. In the app, tap <b>PASTE MY PLAYER</b>.';
           else if (move && move.code) mv.innerHTML = `In the app, tap <b>PASTE MY PLAYER</b>, or type <b class="instCodeInline">${move.code.slice(0, 4)}-${move.code.slice(4)}</b>.`;
-          else mv.innerHTML = 'In the app, tap <b>BRING MY PLAYER</b> to move your player over.';
+          else mv.innerHTML = 'Your player didn\'t copy just now. Check your connection, close this, and tap <b>ADD TO HOME SCREEN</b> again before you add the app.';
         });
       }
     }
