@@ -100,3 +100,9 @@ test('a new dare reads as a new battle, never as the last dare still waiting', (
   assert.match(game, /goDecorate\(\);\s*if \(store\.get\(LS_ONLINE\)\) toast\('New battle! Your other battles stay in MY BATTLES\.'/);
   assert.match(game, /m\.code \? 'Match code ' \+ m\.code : \(store\.get\(LS_ONLINE\) \? 'Your other battles stay in MY BATTLES' : 'Not sent yet'\)/);
 });
+
+test('MY BATTLES shows with even one battle, so the new-dare note always points somewhere real', () => {
+  const src = pick('async function battlesHome() {', '\n}\n');
+  assert.match(src, /btn\.hidden = !rows\.length;/);
+  assert.doesNotMatch(src, /others\.length/);
+});

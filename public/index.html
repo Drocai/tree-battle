@@ -9999,8 +9999,8 @@ async function battlesHome() {
   try { rows = await battleList(false); } catch (e) { console.warn('TB battles check failed', e); }
   if (n !== battlesSeq || screen !== 'lobby') return;
   const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
-  const local = store.get(LS_ONLINE), others = rows.filter(r => !(local && battleKey(local.code) === battleKey(r.s.code)));
-  btn.hidden = !others.length;   // one battle is already on the RESUME button
+  // Shown whenever there is any battle, so "your other battles stay in MY BATTLES" always has somewhere to go.
+  btn.hidden = !rows.length;
   btn.classList.toggle('resumeTurn', mine > 0);
   btn.textContent = mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
 }
