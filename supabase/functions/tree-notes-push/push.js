@@ -120,27 +120,31 @@ export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
   if (!pushHostOk(row.endpoint)) return 410;   // treat a strange endpoint as gone, so it is dropped
   const payload = JSON.stringify(cleanPayload(row.payload));
   const host = new URL(row.endpoint).hostname;
-  // One POST. withTopic false leaves the Topic header out (Apple refuses some topics with a 400).
-  const post = async withTopic => {
+  // One POST. plain true sends the bare request that WECU News' library (pywebpush) sends, which
+  // reaches iPhones: only TTL, Content-Encoding and the VAPID token.
+  const post = async plain => {
     const headers = {
-      TTL: String(cfg.ttl || 6 * 3600), Urgency: 'normal',
-      'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+      TTL: String(cfg.ttl || 6 * 3600), 'Content-Encoding': 'aes128gcm',
       Authorization: await vapidAuth({ endpoint: row.endpoint, subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey }),
     };
-    if (withTopic) headers.Topic = topicFor(row.payload && row.payload.t);
+    if (!plain) {
+      headers.Urgency = 'normal';
+      headers['Content-Type'] = 'application/octet-stream';
+      headers.Topic = topicFor(row.payload && row.payload.t);
+    }
     const r = await fetchImpl(row.endpoint, { method: 'POST', headers, body: await encrypt(row, payload) });
     let why = '';
     // A refusal says why in its body (Apple: {"reason":"..."}). Log the host, status and reason, never the address.
     if (r.status >= 300) {
       try { why = String(await r.text()).slice(0, 160).replace(/\s+/g, ' '); } catch (e) { why = '(no body)'; }
-      console.warn('tree-notes: refused by', host, r.status, why || '(no reason)', withTopic ? '' : '(sent without Topic)');
+      console.warn('tree-notes: refused by', host, r.status, why || '(no reason)', plain ? '(sent plain)' : '');
     }
     return { status: r.status, why };
   };
   try {
-    let r = await post(true);
-    // A bad request is not worth repeating as it was; once without the Topic header, which is optional.
-    if (r.status === 400) r = await post(false);
+    let r = await post(false);
+    // A bad request is not worth repeating as it was; once more as the bare request, without the optional headers.
+    if (r.status === 400) r = await post(true);
     return r.status;
   } catch (e) {
     console.warn('tree-notes: send failed', host, e && e.message);

@@ -229,7 +229,7 @@ test('notes stay honest: OFF is retried until the server forgets the phone, fail
   assert.match(idx, /'Content-Profile': 'public', 'Accept-Profile': 'public'/, 'the sender names the public schema');
 });
 
-test("a push service's refusal is logged with its reason, and a 400 is tried once more without the Topic header", async () => {
+test("a push service's refusal is logged with its reason, and a 400 is tried once more as the bare request WECU News sends", async () => {
   const v = vapidPair(), p1 = phone();
   const due = [{ id: 'a1', endpoint: 'https://web.push.apple.com/abc', ...p1.sub, payload: { k: 'turn', w: 'GIGI', n: 1, t: 'm0123456789ab' } }];
   const rpc = async fn => (fn === 'tree_note_claim' ? due : {});
@@ -240,7 +240,9 @@ test("a push service's refusal is logged with its reason, and a 400 is tried onc
     let posts = [];
     let r = await run({ rpc, cfg, fetchImpl: async (url, o) => { posts.push(o); return 'Topic' in o.headers ? { status: 400, text: async () => '{"reason":"BadWebPushTopic"}' } : { status: 201, text: async () => '' }; } });
     assert.deepEqual(r, { due: 1, sent: 1, gone: 0, failed: 0, retry: 0 });
-    assert.equal(posts.length, 2); assert.ok(!('Topic' in posts[1].headers));
+    assert.equal(posts.length, 2);
+    assert.deepEqual(Object.keys(posts[1].headers).sort(), ['Authorization', 'Content-Encoding', 'TTL'], 'the retry carries only what pywebpush sends');
+    assert.ok('Urgency' in posts[0].headers && 'Topic' in posts[0].headers, 'the first try keeps the full headers');
     assert.deepEqual(JSON.parse(decrypt(Buffer.from(posts[1].body), p1.ua, p1.auth)), due[0].payload, 'the retry is a fresh, readable message');
     assert.ok(logged.some(l => /refused by web\.push\.apple\.com 400 \{"reason":"BadWebPushTopic"\}/.test(l)), 'the reason is in the log');
     assert.ok(!logged.some(l => l.includes('/abc')), 'the phone address never goes in the log');
