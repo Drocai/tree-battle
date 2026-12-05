@@ -1,5 +1,5 @@
-// Personal result cards, the game's side: what the server is sent for a card's preview, and the share link
-// falling back to the plain one whenever the card can't be saved.
+// Personal result cards, the game's side: which battle the server is asked to draw (never a picture),
+// and the share link falling back to the plain one whenever the card can't be saved.
 // Run with: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,35 +11,43 @@ const pick = (startMark, endMark = '\n}\n') => {
   assert.ok(s > 0, `${startMark} is in the game file`);
   return game.slice(s, game.indexOf(endMark, s) + endMark.length);
 };
-const oppOf = s => (s === 'A' ? 'B' : 'A');
-const infoFor = (m, seat = 'A') =>
-  new Function('lastResult', 'game', 'oppOf', pick('function resultCardInfo') + 'return resultCardInfo;')(m, { seat }, oppOf);
+const shotsOf = (m, seat) => m[seat.toLowerCase() + '_shots'] || [];
+const slimPieces = pcs => pcs.map(p => ({ type: p.type, r: p.r, c: p.c, vert: !!p.vert, hue: p.hue || 0 }));
+const battleFor = () => new Function('shotsOf', 'slimPieces', pick('function resultCardBattle') + 'return resultCardBattle;')(shotsOf, slimPieces);
+const TREE = [{ type: 'top', r: 0, c: 0, cells: ['0,0'] }];
 
-test('a battle card names the winner and the loser with their hits', () => {
-  const m = { over: { winner: 'B' }, a_name: 'DAD', b_name: 'KENNA', a_hits: 6, b_hits: 14 };
-  assert.deepEqual(infoFor(m, 'A')('battle'), { w: 'KENNA', l: 'DAD', wh: 14, lh: 6 });
-  assert.deepEqual(infoFor(m, 'B')('battle'), { w: 'KENNA', l: 'DAD', wh: 14, lh: 6 });
+test('a friend battle is named by its code and seat token, and no picture is sent', () => {
+  const m = { code: 'ABCD-1234', over: { winner: 'B' }, reveal: { a: TREE, b: TREE } };
+  assert.deepEqual(battleFor()(m, { kind: 'online', match: { code: 'ABCD-1234' }, token: 'seat-token' }), { code: 'ABCD-1234', seat: 'seat-token' });
+  // a different match on screen now, or no seat token: nothing to draw
+  assert.equal(battleFor()(m, { kind: 'online', match: { code: 'ZZZZ-0000' }, token: 'seat-token' }), null);
+  assert.equal(battleFor()(m, { kind: 'online', match: { code: 'ABCD-1234' } }), null);
 });
 
-test('a tree card names its owner, the rival and the result', () => {
-  const m = { over: { winner: 'A' }, a_name: 'DAD', b_name: '', code: 'VS CPU', a_hits: 14, b_hits: 3 };
-  assert.deepEqual(infoFor(m, 'A')('tree'), { by: 'DAD', vs: 'Frasty', r: 'w' });
+test('a battle against Frasty sends both trees and every throw spot, nothing else', () => {
+  const m = { code: 'VS CPU', over: { winner: 'A' }, a_name: 'DAD', b_name: 'Frasty', reveal: { a: TREE, b: TREE },
+    a_shots: [{ k: '0,0', hit: true, a: 'snowball' }], b_shots: [{ k: '3,4', hit: false }] };
+  assert.deepEqual(battleFor()(m, { kind: 'cpu', seat: 'A' }), { battle: { me: 'A', cpu: true, a_name: 'DAD', b_name: 'Frasty',
+    a_pieces: [{ type: 'top', r: 0, c: 0, vert: false, hue: 0 }], b_pieces: [{ type: 'top', r: 0, c: 0, vert: false, hue: 0 }],
+    a_shots: ['0,0'], b_shots: ['3,4'] } });
+  assert.equal(battleFor()({ ...m, over: {} }, { kind: 'cpu' }), null);                 // not won by anyone
+  assert.equal(battleFor()({ ...m, reveal: null }, { kind: 'cpu' }), null);              // trees not shown yet
+  assert.equal(battleFor()({ ...m, code: 'RAID' }, { kind: 'defense' }), null);          // other modes keep the plain link
 });
 
-test('a player with no name yet is left out, never sent as PLAYER', () => {
-  const m = { over: { winner: 'A' }, a_name: 'PLAYER', b_name: 'KENNA', a_hits: 14, b_hits: 2 };
-  assert.deepEqual(infoFor(m, 'A')('battle'), { w: '', l: 'KENNA', wh: 14, lh: 2 });
-  assert.equal(infoFor(m, 'A')('tree').by, '');
-});
-
-const linkFor = ({ online = true, site = 'https://tree-battle.netlify.app', me, rpc } = {}) => {
+const linkFor = ({ online = true, site = 'https://tree-battle.netlify.app', me, answer, which = { code: 'ABCD-1234', seat: 'tok' } } = {}) => {
   const calls = [];
-  class RemoteGame { rpc(fn, args) { calls.push([fn, args]); return rpc ? rpc(fn, args) : Promise.resolve('ABCDEFGHJK'); } }
+  const fetch = async (url, opt) => {
+    calls.push([url, JSON.parse(opt.body), opt.headers]);
+    const a = answer ? answer(calls.length) : { ok: true, body: { id: 'ABCDEFGHJK' } };
+    if (a instanceof Error) throw a;
+    return { ok: a.ok, json: async () => a.body };
+  };
   const store = { get: () => me };
-  const f = new Function('ONLINE', 'siteLink', 'store', 'resultCardSVG', 'resultCardInfo', 'svgToJpeg', 'blobToDataUrl', 'RemoteGame', 'console',
+  const CFG = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'pk' };
+  const f = new Function('ONLINE', 'siteLink', 'store', 'resultCardBattle', 'game', 'fetch', 'CFG', 'console',
     'const resultCards = new WeakMap();\n' + pick('async function resultCardLink') + 'return resultCardLink;')(
-    online, p => (site ? site + p : ''), store, () => '<svg/>', () => ({ w: 'DAD', l: 'KENNA', wh: 14, lh: 3 }),
-    async () => ({ size: 1000 }), async () => 'data:image/jpeg;base64,/9j/', RemoteGame, { warn: () => {} });
+    online, p => (site ? site + p : ''), store, () => which, {}, fetch, CFG, { warn: () => {} });
   return { f, calls };
 };
 const ME = { id: '11111111-2222-4333-8444-555555555555', token: '66666666-7777-4888-9999-000000000000' };
@@ -49,12 +57,13 @@ test('a saved card shares its own /r/ link, and the same result reuses it', asyn
   assert.equal(await f('battle', result), 'https://tree-battle.netlify.app/r/ABCDEFGHJK');
   assert.equal(await f('battle', result), 'https://tree-battle.netlify.app/r/ABCDEFGHJK');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][0], 'tree_result_card_put');
-  assert.deepEqual(Object.keys(calls[0][1]), ['p_id', 'p_token', 'p_kind', 'p_info', 'p_image']);
+  assert.equal(calls[0][0], 'https://db.example/functions/v1/tree-result-card');
+  assert.deepEqual(calls[0][1], { id: ME.id, token: ME.token, kind: 'battle', code: 'ABCD-1234', seat: 'tok' });
+  assert.equal(calls[0][2].apikey, 'pk');
 });
 
-test('no card is saved without a player, offline, or in a portal build', async () => {
-  for (const o of [{ me: null }, { me: { id: 'x', token: 'y' } }, { me: ME, online: false }, { me: ME, site: '' }]) {
+test('no card is saved without a player, offline, in a portal build, or for a battle that can\'t be drawn', async () => {
+  for (const o of [{ me: null }, { me: { id: 'x', token: 'y' } }, { me: ME, online: false }, { me: ME, site: '' }, { me: ME, which: null }]) {
     const { f, calls } = linkFor(o);
     assert.equal(await f('battle', {}), null);
     assert.equal(calls.length, 0);
@@ -62,23 +71,25 @@ test('no card is saved without a player, offline, or in a portal build', async (
 });
 
 test('a server refusal falls back to the plain link and lets a later tap try again', async () => {
-  let n = 0;
-  const { f, calls } = linkFor({ me: ME, rpc: () => (++n === 1 ? Promise.reject(new Error('Too many cards today')) : Promise.resolve('ZZZZZZZZZZ')) });
+  const { f, calls } = linkFor({ me: ME, answer: n => (n === 1 ? { ok: false, body: { error: 'That\'s a lot of sharing' } } : { ok: true, body: { id: 'ZZZZZZZZZZ' } }) });
   const result = {};
   assert.equal(await f('tree', result), null);
   assert.equal(await f('tree', result), 'https://tree-battle.netlify.app/r/ZZZZZZZZZZ');
   assert.equal(calls.length, 2);
+  const { f: g } = linkFor({ me: ME, answer: () => new Error('offline') });
+  assert.equal(await g('tree', {}), null);
 });
 
 test('an odd answer from the server is never put in a link', async () => {
-  const { f } = linkFor({ me: ME, rpc: () => Promise.resolve('../../evil') });
+  const { f } = linkFor({ me: ME, answer: () => ({ ok: true, body: { id: '../../evil' } }) });
   assert.equal(await f('battle', {}), null);
 });
 
-test('the wide card is the 1200x630 link picture and the share waits for it', () => {
-  assert.match(pick('function resultCardSVG'), /const card = wide \? Art\.linkCard : Art\.shareCard;/);
-  assert.match(pick('async function resultCardLink'), /resultCardSVG\(kind, true\)/);
-  assert.match(pick('async function resultCardLink'), /svgToJpeg\(svg, 1200, 630\)/);
+test('the game sends no picture: the link picture is drawn by the server', () => {
+  const link = pick('async function resultCardLink');
+  assert.doesNotMatch(link, /resultCardSVG|toBlob|base64|p_image|image/i);
+  assert.doesNotMatch(game, /tree_result_card_put|svgToJpeg|blobToDataUrl/);
+  assert.match(pick('function resultCardSVG'), /const card = Art\.shareCard;/);
 });
 
 test('a shared card link opens with its picture and its own words', () => {

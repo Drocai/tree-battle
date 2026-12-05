@@ -1,6 +1,7 @@
 // Personal result cards: one shared battle, one link, its own picture.
 //   /r/CARDID        the game, with link-preview tags naming who won and pointing at the card's picture
-//   /r/CARDID.jpg    the picture itself (1200x630 JPEG drawn by the game when the player shared)
+//   /r/CARDID.jpg    the picture itself (1200x630 JPEG our server drew from the battle when the player shared;
+//                    see supabase/functions/tree-result-card)
 // Cards never change once saved, so both are cached on Netlify's servers: the database is asked once per card.
 // An unknown or unreachable card falls back to the stock victory picture and an honest title.
 import { cleanName, withMeta, SB_URL, SB_KEY, DESC_PLAY } from './preview.js';

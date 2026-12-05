@@ -1,0 +1,21 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@resvg/resvg-wasm@2.6.2": "2.6.2",
+    "npm:jpeg-js@0.4.4": "0.4.4"
+  },
+  "npm": {
+    "@resvg/resvg-wasm@2.6.2": {
+      "integrity": "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="
+    },
+    "jpeg-js@0.4.4": {
+      "integrity": "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@resvg/resvg-wasm@2.6.2",
+      "npm:jpeg-js@0.4.4"
+    ]
+  }
+}

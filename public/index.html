@@ -9150,9 +9150,10 @@ function showResult(m) {
   $('overlay').classList.add('show');
 }
 // kind 'tree': your own finished tree with the hits it took. kind 'battle': both trees side by side.
-// wide: the 1200x630 picture for link previews (Facebook, Messages, WhatsApp...). Otherwise the tall picture to post or save.
-function resultCardSVG(kind = 'battle', wide = false) {
-  const card = wide ? Art.linkCard : Art.shareCard;
+// The tall picture to post or save. The 1200x630 link-preview picture is drawn by our server from the
+// battle itself (supabase/functions/tree-result-card), with the same words and Art.linkCard.
+function resultCardSVG(kind = 'battle') {
+  const card = Art.shareCard;
   const m = lastResult; if (!m) return null;
   const me = game ? game.seat : 'A', op = oppOf(me), win = m.over.winner === me;
   const raw = (me === 'A' ? m.a_name : m.b_name) || '', opN = (op === 'A' ? m.a_name : m.b_name) || (m.code === 'VS CPU' ? 'Frasty' : 'Friend');
@@ -9194,55 +9195,40 @@ function svgToPng(svg, w, h) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
-// What the server keeps for a result card's link preview: names and counts only, cleaned again on the server.
-// A player with no name yet is left out, and the preview speaks in general words.
-function resultCardInfo(kind) {
-  const m = lastResult; if (!m) return null;
-  const me = game ? game.seat : 'A', op = oppOf(me), win = m.over.winner === me;
-  const raw = (me === 'A' ? m.a_name : m.b_name) || '', myN = raw && raw !== 'PLAYER' ? raw : '';
-  const opN = (op === 'A' ? m.a_name : m.b_name) || (m.code === 'VS CPU' ? 'Frasty' : '');
-  if (kind === 'tree') return { by: myN, vs: opN, r: win ? 'w' : 'l' };
-  const ws = win ? me : op, ls = oppOf(ws), hits = s => m[s.toLowerCase() + '_hits'] | 0;
-  return { w: win ? myN : opN, l: win ? opN : myN, wh: hits(ws), lh: hits(ls) };
+// Which battle the server should draw. A friend battle is named by its code and our seat token: the server
+// reads the match itself. A battle against Frasty lives only on this device, so its two trees and the throws
+// are sent, and the server checks them like a real match. Null when this result can't be drawn.
+function resultCardBattle(m, g) {
+  if (!m || !m.over || (m.over.winner !== 'A' && m.over.winner !== 'B')) return null;
+  if (g && g.kind === 'online') return g.match && g.match.code === m.code && g.token ? { code: m.code, seat: g.token } : null;
+  if (m.code !== 'VS CPU' || !m.reveal || !m.reveal.a || !m.reveal.b) return null;
+  const keys = s => shotsOf(m, s).map(x => x.k);
+  return { battle: { me: 'A', cpu: true, a_name: m.a_name || '', b_name: m.b_name || '',
+    a_pieces: slimPieces(m.reveal.a), b_pieces: slimPieces(m.reveal.b), a_shots: keys('A'), b_shots: keys('B') } };
 }
-// The wide picture as a JPEG small enough for every app's link preview (kept under about 240 KB).
-function svgToJpeg(svg, w, h) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = async () => {
-      try {
-        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-        const cx = cv.getContext('2d'); cx.fillStyle = '#0b1a2e'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
-        let blob = null;
-        for (const q of [0.82, 0.7, 0.58, 0.45]) {
-          blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
-          if (blob && blob.size <= 240000) break;
-        }
-        blob && blob.size <= 250000 ? res(blob) : rej(new Error('Picture too big'));
-      } catch (e) { rej(e); }
-    };
-    img.onerror = () => rej(new Error('Image failed'));
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  });
-}
-const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('Read failed')); r.readAsDataURL(b); });
 // One saved card per result and kind: sharing the same result twice reuses the first link.
 const resultCards = new WeakMap();
 // The result's own link, /r/CARDID, whose preview shows this battle's picture. Null when it can't be saved
 // (no player yet, offline, a portal build, the server says no): the caller falls back to the plain link.
+// The device sends only which battle it was; our server draws the picture, so nobody can swap in their own.
 async function resultCardLink(kind, result) {
   if (!ONLINE || !siteLink('/') || !result) return null;
   let per = resultCards.get(result); if (!per) resultCards.set(result, per = {});
   if (!per[kind]) per[kind] = (async () => {
     const me = store.get('TB_PROFILE_V1'), UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!me || !UUID.test(me.id) || !UUID.test(me.token)) return null;
-    const svg = resultCardSVG(kind, true), info = resultCardInfo(kind); if (!svg || !info) return null;
-    const image = await blobToDataUrl(await svgToJpeg(svg, 1200, 630));
-    const id = await Promise.race([
-      new RemoteGame().rpc('tree_result_card_put', { p_id: me.id, p_token: me.token, p_kind: kind, p_info: info, p_image: image }),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('Saving the card took too long')), 6000)),
-    ]);
-    return typeof id === 'string' && /^[A-Za-z0-9]{10}$/.test(id) ? siteLink('/r/' + id) : null;
+    const which = resultCardBattle(result, game); if (!which) return null;
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/tree-result-card', {
+        method: 'POST', signal: ctl.signal,
+        headers: { apikey: CFG.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ id: me.id, token: me.token, kind, ...which }),
+      });
+      const out = await r.json().catch(() => null);
+      if (!r.ok || !out) throw new Error((out && out.error) || 'Card not saved');
+      return typeof out.id === 'string' && /^[A-Za-z0-9]{10}$/.test(out.id) ? siteLink('/r/' + out.id) : null;
+    } finally { clearTimeout(timer); }
   })().catch(e => { console.warn('TB result card not saved, sharing the plain link', e); per[kind] = null; return null; });
   return per[kind];
 }
