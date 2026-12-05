@@ -22,6 +22,12 @@ test('a battle card names the winner and the score and uses its own picture', ()
   assert.equal(m.imgUrl, `${ORIGIN}/r/ABCDEFGHJK.jpg`);
 });
 
+test('a battle card with no loser name leaves out the score line', () => {
+  const m = cardMeta({ kind: 'battle', info: { w: 'FRASTY', wh: 14, lh: 3 } }, 'X', ORIGIN);
+  assert.doesNotMatch(m.desc, /knocked/);
+  assert.doesNotMatch(m.desc, /,  got/);
+});
+
 test('a tree card says whose tree and how it went', () => {
   assert.equal(cardMeta({ kind: 'tree', info: { by: 'MOM', vs: 'FRASTY', r: 'w' } }, 'X', ORIGIN).title, "MOM's tree beat FRASTY at Tree Battle!");
   assert.equal(cardMeta({ kind: 'tree', info: { by: 'MOM', vs: 'FRASTY', r: 'l' } }, 'X', ORIGIN).title, "MOM's tree after a Tree Battle with FRASTY");

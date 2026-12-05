@@ -3116,13 +3116,18 @@ if (typeof module !== 'undefined') module.exports = Paint;
   // is copied first so the player can paste it into a link sticker. Both start in the same tap, as phones require.
   async function story() {
     const url = cur.url, file = cur.file;
+    // The copy's result is caught at once, so a refused clipboard never goes unhandled while the share menu is open.
     let copied = null;
-    try { if (url && root.navigator.clipboard && root.navigator.clipboard.writeText) copied = root.navigator.clipboard.writeText(url); }
-    catch (err) { console.warn('ShareSheet: could not copy the link for the story', err); }
+    try {
+      if (url && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        copied = Promise.resolve(root.navigator.clipboard.writeText(url))
+          .then(() => true, err => { console.warn('ShareSheet: link copy for the story failed', err); return false; });
+      }
+    } catch (err) { console.warn('ShareSheet: could not copy the link for the story', err); }
     try {
       await root.navigator.share({ files: [file] });
       emit('story');
-      let ok = false; try { if (copied) { await copied; ok = true; } } catch (err) { console.warn('ShareSheet: link copy for the story failed', err); }
+      const ok = copied ? await copied : false;
       status(ok ? 'Link copied. In your story, add a Link sticker and paste it.' : 'Picture sent. Add the link in a Link sticker so friends can play.');
     } catch (err) {
       if (err && err.name === 'AbortError') { console.warn('ShareSheet: share menu closed without posting the picture', err); return; }
@@ -9836,7 +9841,15 @@ const closeShared = () => $('rcWelcome').classList.remove('show');
 $('rcDare').onclick = () => { closeShared(); $('btnCreate').click(); };
 $('rcFrasty').onclick = () => { closeShared(); $('btnSolo').click(); };
 $('rcClose').onclick = closeShared;
-$('rcWelcome').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeShared(); } });
+$('rcWelcome').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeShared(); return; }
+  if (e.key !== 'Tab') return;   // Tab stays inside the welcome while it is open
+  const f = [...$('rcWelcome').querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('btnBattles').onclick = () => openBattles();
 $('mbClose').onclick = closeBattles;
 $('mbNew').onclick = () => { $('myBattles').classList.remove('show'); $('btnCreate').click(); };

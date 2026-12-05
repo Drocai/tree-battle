@@ -168,6 +168,20 @@ test('SAVE FOR STORY copies the link and shares the picture in the same tap', as
   assert.match(st.at(-1), /Link sticker/);
 });
 
+test('SAVE FOR STORY: a refused clipboard is handled at once, even while the share menu is open', async () => {
+  const i = game.indexOf('async function story()');
+  const src = game.slice(i, game.indexOf('\n  function showQR', i));
+  const st = [], unhandled = [];
+  const onU = r => unhandled.push(r); process.on('unhandledRejection', onU);
+  const nav = { clipboard: { writeText: () => Promise.reject(new Error('denied')) }, share: () => new Promise(r => setTimeout(r, 20)) };
+  const story = new Function('root', 'cur', 'emit', 'status', src + 'return story;')({ navigator: nav }, { url: 'https://tree-battle.netlify.app/r/ABCDEFGHJK', file: { name: 'x.png' } }, () => {}, t => st.push(t));
+  await story();
+  await new Promise(r => setTimeout(r, 10));
+  process.off('unhandledRejection', onU);
+  assert.equal(unhandled.length, 0);
+  assert.match(st.at(-1), /^Picture sent/);
+});
+
 test('inside a frame (itch.io) the body scrolls, so the home screen never freezes', () => {
   const head = game.slice(0, game.indexOf('</head>'));
   // The flag is set by a head script, before first paint, for real frames and the ?framed=1 preview.

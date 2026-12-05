@@ -111,4 +111,7 @@ test('the welcome offers a tree of their own first, and Frasty only as a choice'
   assert.ok(html.indexOf('id="rcDare"') < html.indexOf('id="rcFrasty"'));
   assert.match(html, /id="rcClose"/);
   assert.match(game, /#myBattles\.show, #rcWelcome\.show,/);   // nothing else pops up over it
+  // Tab stays inside the welcome, as it does in My battles
+  assert.match(game, /\$\('rcWelcome'\)\.addEventListener\('keydown', e => \{\n  if \(e\.key === 'Escape'\)[^\n]*\n  if \(e\.key !== 'Tab'\) return;/);
+  assert.match(game, /\[\.\.\.\$\('rcWelcome'\)\.querySelectorAll\('button:not\(\[disabled\]\)'\)\]/);
 });
