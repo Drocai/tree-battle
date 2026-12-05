@@ -209,6 +209,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .stars .dim{opacity:.25;filter:grayscale(1)}
 .vline{font-family:var(--disp);font-size:24px;color:#fff;margin:10px 12px 0;padding:6px 0;border-top:1px solid rgba(255,214,107,.35);border-bottom:1px solid rgba(255,214,107,.35);text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .xpBig{font-family:var(--disp);font-size:30px;color:#9cf07a;margin-top:8px;text-shadow:0 2px 0 #0b3d1a}
+.xpBig.done{font-size:20px;color:#e9e2c8}
 .rewardLab{font-family:var(--disp);font-size:16px;color:#ffe9a8;margin-top:6px}
 .rewards{display:flex;justify-content:center;gap:24px;align-items:center;margin-top:4px}
 .rewards div{display:flex;align-items:center;gap:6px;font-family:var(--disp);font-size:26px}
@@ -8799,6 +8800,8 @@ async function resumeGame(online, quiet) {
     if (!g && ONLINE) g = await RemoteGame.resume();
     if (!g) { if (quiet) return false; toast('Nothing to resume'); goLobby(); return false; }
     attach(g); pieces = g.pieces || [];
+    // Opened after it ended (My Battles, RESUME, a reload): the result is shown, never counted again.
+    g.viewOnly = !!(g.match && g.match.over);
     if (typeof MM !== 'undefined' && MM.isRandom(g)) MM.adopt(g.match);
     const m = g.match, mine = g.seat === 'A' ? m.a_ready : m.b_ready;
     seen.A = shotsOf(m, 'A').length; seen.B = shotsOf(m, 'B').length;
@@ -9136,9 +9139,9 @@ function renderBattle(animate = true) {
   lastTurn = m.turn;
   if (m.over && !resultShown) {
     resultShown = true;
-    if (m.over.winner === me) setTimeout(() => Juice.restore($('mineBoard')), 600);
     const g = game;   // left the match during the last-hit animation: no result over the next screen
-    setTimeout(() => { if (game === g) showResult(m); }, 1900);
+    if (!g.viewOnly && m.over.winner === me) setTimeout(() => Juice.restore($('mineBoard')), 600);
+    setTimeout(() => { if (game === g) showResult(m); }, g.viewOnly ? 250 : 1900);
   }
 }
 // Fly the right weapon at the board, then call the result.
@@ -9265,19 +9268,26 @@ function showResult(m) {
   const me = game.seat, win = m.over.winner === me, s = me.toLowerCase();
   const shots = shotsOf(m, me).length, hits = m[s + '_hits'], acc = shots ? Math.round(hits / shots * 100) : 0;
   const starsN = win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : 0;
-  const rew = (typeof Defense !== 'undefined' && Defense.reward(game)) || (win ? { xp: 250, coins: 100, gifts: 2 } : { xp: 100, coins: 40, gifts: 1 });
-  const p = profile(), pl = played(); if (game.kind === 'cpu') { if (win) p.rec.w++; else p.rec.l++; }
-  const streak = win ? (prefsGet().streak | 0) + 1 : 0;
-  prefsSet({ played: pl + 1, xp: p.xp + rew.xp, coins: p.coins + rew.coins, gifts: p.gifts + rew.gifts, rec: p.rec, streak });
+  const view = !!game.viewOnly;   // an old result opened again: show it, count nothing
+  const won = (typeof Defense !== 'undefined' && Defense.reward(game)) || (win ? { xp: 250, coins: 100, gifts: 2 } : { xp: 100, coins: 40, gifts: 1 });
+  const rew = view ? { xp: 0, coins: 0, gifts: 0 } : won;
+  const p = profile(), pl = played();
+  const streak = view ? 0 : win ? (prefsGet().streak | 0) + 1 : 0;
+  if (!view) {
+    if (game.kind === 'cpu') { if (win) p.rec.w++; else p.rec.l++; }
+    prefsSet({ played: pl + 1, xp: p.xp + rew.xp, coins: p.coins + rew.coins, gifts: p.gifts + rew.gifts, rec: p.rec, streak });
+  }
   $('vic').classList.toggle('lose', !win);
   $('resultTitle').textContent = win ? 'VICTORY!' : 'SNOWED UNDER!';
   $('stars').innerHTML = win ? [0, 1, 2].map(i => `<span class="${i < starsN ? '' : 'dim'}"><svg viewBox="0 0 100 100">${Art.star(50, 52, 40, false)}</svg></span>`).join('') : '';
   $('resultLine').textContent = win ? `You crushed ${oppName()}!` : `${oppName()} crushed your tree`;
-  $('rXp').textContent = `+${rew.xp} XP`;
+  $('rXp').textContent = view ? 'Already counted' : `+${rew.xp} XP`;
+  $('rXp').classList.toggle('done', view);
+  $('vic').querySelector('.rewardLab').hidden = view; $('vic').querySelector('.rewards').hidden = view;
   $('rCoins').textContent = `×${rew.coins}`; $('rGifts').textContent = `×${rew.gifts}`;
   $('rStats').textContent = `${shots} ${shots === 1 ? 'throw' : 'throws'} · ${acc}% accuracy` + (game.kind === 'cpu' ? ` · ${p.rec.w}-${p.rec.l} vs Frasty` : '');
   $('rH2H').textContent = game.kind === 'online' ? h2hLine(m) : '';
-  $('btnAgain').textContent = game.kind === 'online' ? (win ? 'REMATCH!' : 'DARE THEM BACK!') : (win ? 'PLAY AGAIN' : 'TRY AGAIN');
+  $('btnAgain').textContent = game.kind === 'online' ? (myRematch(m) ? 'OPEN MY REMATCH' : win ? 'REMATCH!' : 'DARE THEM BACK!') : (win ? 'PLAY AGAIN' : 'TRY AGAIN');
   $('rStreak').hidden = streak < 2; $('rStreak').textContent = `${streak} WINS IN A ROW!`;
   { // how close the next level is, after this battle's XP
     const xpNow = p.xp + rew.xp, into = xpNow % LEVEL_XP, pct = Math.round(into / LEVEL_XP * 100);
@@ -9287,15 +9297,21 @@ function showResult(m) {
   }
   $('btnAgain').classList.remove('resumeTurn');
   if (typeof Defense !== 'undefined') Defense.onResult(m);
-  if (typeof Raids !== 'undefined') Raids.onResult(m);
-  Locker.afterBattle({ win });
-  if (window.Saga) Saga.onResult(m);
+  $('rAdv').textContent = '';
+  if (!view) {
+    if (typeof Raids !== 'undefined') Raids.onResult(m);
+    Locker.afterBattle({ win });
+    if (window.Saga) Saga.onResult(m);
+  }
   game.clear();
-  const lvBefore = Math.floor(p.xp / LEVEL_XP) + 1, lvAfter = Math.floor((p.xp + rew.xp) / LEVEL_XP) + 1;
-  const coinsTo = { from: $('resultTitle'), to: $('rCoins'), n: rew.coins, start: 0 };
-  win ? Juice.win({ coins: coinsTo }) : Juice.lose({ coins: coinsTo });
-  if (lvAfter > lvBefore) setTimeout(() => Juice.levelUp(lvAfter), 2600);
+  if (!view) {
+    const lvBefore = Math.floor(p.xp / LEVEL_XP) + 1, lvAfter = Math.floor((p.xp + rew.xp) / LEVEL_XP) + 1;
+    const coinsTo = { from: $('resultTitle'), to: $('rCoins'), n: rew.coins, start: 0 };
+    win ? Juice.win({ coins: coinsTo }) : Juice.lose({ coins: coinsTo });
+    if (lvAfter > lvBefore) setTimeout(() => Juice.levelUp(lvAfter), 2600);
+  }
   $('overlay').classList.add('show');
+  rematchState(m);
 }
 // kind 'tree': your own finished tree with the hits it took. kind 'battle': both trees side by side.
 // The tall picture to post or save. The 1200x630 link-preview picture is drawn by our server from the
@@ -9414,8 +9430,28 @@ $('scResult').onclick = () => { $('shareChoice').classList.remove('show'); share
 $('scBattle').onclick = () => { $('shareChoice').classList.remove('show'); shareResult('battle'); };
 $('scClose').onclick = closeShareChoice;
 $('shareChoice').addEventListener('keydown', e => { if (e.key === 'Escape') closeShareChoice(); else trapTab(e, $('shareChoice')); });
+// This player already sent a rematch from this result: the button opens it.
+function myRematch(m) { return !!(game && game.kind === 'online' && m && m.next_code && m.next_by === game.seat); }
+async function openMyRematch(m) {
+  const code = m.next_code, opp = oppName(), g = game;
+  let rows = [];
+  try { rows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); }
+  if (game !== g || lastResult !== m || !$('overlay').classList.contains('show')) return;   // they moved on meanwhile
+  const r = rows.find(x => battleKey(x.s.code) === battleKey(code));
+  if (!r) { toast(`Your rematch is sent. Waiting for ${opp} to join.`, 2600); return; }
+  $('overlay').classList.remove('show');
+  if (game && game.stop) game.stop();
+  store.set(LS_ONLINE, r.s);
+  const ok = await resumeGame(true, true);
+  if (ok === false) { toast('That rematch is gone. Start a new one from My Battles.', 2400); goLobby(); }
+}
 $('btnAgain').onclick = async () => {
   if (typeof Defense !== 'undefined' && Defense.again()) return;
+  if (game && game.kind === 'online' && myRematch(lastResult)) {
+    if (busy) return; busy = true;
+    try { await openMyRematch(lastResult); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open your rematch. Try again.'), 2400); }
+    busy = false; return;
+  }
   if (game && game.kind === 'online') {
     if (busy) return; busy = true;
     const old = game, opp = oppName();
@@ -10310,8 +10346,30 @@ var Profile = (() => {
      remoteNewer: the server's save is newer than this device's last sync.
      Newer wins for everything spendable (coins, gifts, power-ups, what is equipped).
      Owned lists are unioned, counters take the max, the advent calendar never loses an opened door. */
+  /* A one-time correction written on the server with the corrected numbers, e.g. "g1;xp<1795;coins<725;streak<1".
+     The first part names it. key<N: at most N. key=N adds N. A copy that has taken it carries prefs.fixDone,
+     so it is never taken twice and progress made after it is kept.
+     Without it, counters that only grow (xp, played, wins) would come straight back from this device's copy. */
+  const FIX_KEYS = ['xp', 'coins', 'gifts', 'played', 'wins', 'streak'];
+  // One copy (this device's or the server's) brought in line with the correction, if it hasn't been yet.
+  // Each copy is corrected on its own before the merge, so a stale copy can't bring its old totals back
+  // through the "only grows" counters, and a lower balance (coins spent since) is kept.
+  function fixSide(snap, fix) {
+    const id = fix.split(';')[0], pr = isObj(snap && snap.prefs) ? snap.prefs : null;
+    if (!id || !pr || pr.fixDone === id) return snap;
+    const p = { ...pr };
+    for (const part of fix.split(';').slice(1)) {
+      const m = /^([A-Za-z]+)([=<])(-?\d{1,9})$/.exec(part); if (!m || !FIX_KEYS.includes(m[1])) continue;
+      const n = +m[3], cur = num(p[m[1]]);
+      p[m[1]] = Math.max(0, m[2] === '<' ? Math.min(cur, n) : cur + n);
+    }
+    p.fixDone = id;
+    return { ...snap, prefs: p };
+  }
   function merge(local, remote, remoteNewer) {
     local = local || {}; remote = remote || {};
+    const fix = [remote, local].map(x => isObj(x.prefs) && typeof x.prefs.fix === 'string' ? x.prefs.fix : '').find(Boolean);
+    if (fix) { local = fixSide(local, fix); remote = fixSide(remote, fix); }
     const newer = remoteNewer ? remote : local, older = remoteNewer ? local : remote;
     const np = isObj(newer.prefs) ? newer.prefs : {}, op = isObj(older.prefs) ? older.prefs : {};
     const p = { ...op, ...np };
