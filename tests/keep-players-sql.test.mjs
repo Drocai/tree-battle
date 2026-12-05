@@ -22,3 +22,14 @@ test('result-cards database change passes its checks', { skip: !url && 'TB_PG_UR
        '-f', 'supabase/migrations/20261206000000_result_cards.sql', '-f', 'supabase/migrations/20261206000000_result_cards.sql',
        '-f', 'tests/sql/result-cards.test.sql');
 });
+
+// Fair kit and score-only cards build on result cards. Same file again, so tests never share the database.
+test('fair-kit and score-card database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The new migration runs twice: applying it again must change nothing. The result-card checks run again after it.
+  psql('-f', 'tests/sql/base.sql', '-f', 'tests/sql/fair-kit.base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql',
+       '-f', 'supabase/migrations/20261206000000_result_cards.sql',
+       '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql', '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql',
+       '-f', 'tests/sql/result-cards.test.sql', '-f', 'tests/sql/fair-kit.test.sql');
+});

@@ -6,7 +6,7 @@ import { name as kindName } from './kind-words.js';
 
 export const SITE = 'tree-battle.netlify.app';
 
-// draw: { kind: 'battle'|'tree', me: 'A'|'B', cpu, winner: 'A'|'B', a_name, b_name,
+// draw: { kind: 'battle'|'tree'|'result', me: 'A'|'B', cpu, winner: 'A'|'B', a_name, b_name,
 //         a_pieces, b_pieces (slim pieces), a_shots, b_shots (A's throws land on B's tree: [{k, hit}]) }
 export function cardParts(draw) {
   const me = draw.me === 'B' ? 'B' : 'A', op = me === 'A' ? 'B' : 'A', win = draw.winner === me;
@@ -24,6 +24,19 @@ export function cardParts(draw) {
     return { treePieces: piecesOf(seat), hits, misses: [...new Set(sh.filter(x => !x.hit).map(x => x.k))], knocked: hits.length };
   };
   const footer = `Can you beat my tree? ${SITE}`;
+  if (draw.kind === 'result') {
+    // The score only. The database keeps no tree or throw for these, just the counts.
+    const cnt = k => { const v = Number(draw[k]); return Number.isInteger(v) && v >= 0 && v <= 9999 ? v : 0; };
+    const myHits = Math.min(BOARD_CELLS, cnt(me.toLowerCase() + '_hits')), opHits = Math.min(BOARD_CELLS, cnt(op.toLowerCase() + '_hits'));
+    const t = cnt(me.toLowerCase() + '_throws'), acc = t ? Math.round(myHits / t * 100) : 0;
+    return {
+      title: win ? `${I} crushed ${opN}!` : `${opN} crushed ${named ? raw : 'me'}!`,
+      sub: 'Decorations knocked off. Trees stay secret.', boards: [],
+      score: { me: { label: named ? raw : 'ME', n: myHits, won: win }, op: { label: opN, n: opHits, won: !win },
+        stars: win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : null },
+      foot2: `${myN}: ${t} ${t === 1 ? 'throw' : 'throws'}, ${acc}% on target`, footer,
+    };
+  }
   const myShots = shotsBy(me), myHits = board(op).knocked;
   const acc = myShots.length ? Math.round(myHits / myShots.length * 100) : 0;
   const foot2 = `${myN}: ${myShots.length} ${myShots.length === 1 ? 'throw' : 'throws'}, ${acc}% on target`;

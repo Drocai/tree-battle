@@ -162,8 +162,30 @@ const Art = (() => {
     s += `<path d="M50 50 L30 30 M50 50 L72 36 M50 50 L64 74 M50 50 L32 70" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>`;
     return s + `</svg>`;
   }
+  // The score-only card: who knocked how many decorations, with no tree shown. The faded tree behind the
+  // numbers is a bare, undecorated one, so nothing about anyone's real tree is on the picture.
+  function scoreBlock(sc, o) {
+    const { W, font, esc, nest } = o, cx = W / 2;
+    const tx = cx - o.treeS / 2;
+    // the tree fades out toward its edges, so no square shows around it
+    let s = `<defs><radialGradient id="tb-scFadeG" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <mask id="tb-scFade" maskUnits="userSpaceOnUse" x="${f(tx)}" y="${o.treeY}" width="${o.treeS}" height="${o.treeS}"><rect x="${f(tx)}" y="${o.treeY}" width="${o.treeS}" height="${o.treeS}" fill="url(#tb-scFadeG)"/></mask></defs>`;
+    s += `<g opacity=".4" mask="url(#tb-scFade)">${nest(richTree(7, { bare: true }), tx, o.treeY, o.treeS, o.treeS)}</g>`;
+    if (sc.stars) for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * o.starS * 1.2 - o.starS / 2;
+      s += `<g opacity="${i < sc.stars ? 1 : .25}">${nest(`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${star(50, 52, 40, false)}</svg>`, x, o.starY, o.starS, o.starS)}</g>`;
+    }
+    const side = (x, p) => {
+      s += `<text x="${x}" y="${o.numY}" text-anchor="middle" ${font} font-size="${o.numS}" fill="${p.won ? 'url(#tb-cardTitle)' : '#ffffff'}" stroke="${p.won ? '#5a2a00' : '#0b1a3a'}" stroke-width="8" paint-order="stroke">${p.n | 0}</text>`;
+      const lf = Math.min(o.labS, Math.floor(o.labS * 9 / Math.max(9, String(p.label).length)));
+      s += `<text x="${x}" y="${o.labY}" text-anchor="middle" ${font} font-size="${lf}" fill="${p.won ? '#ffe08a' : '#ffffff'}" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(p.label)}</text>`;
+    };
+    side(cx - o.gap, sc.me); side(cx + o.gap, sc.op);
+    s += `<circle cx="${cx}" cy="${o.vsY}" r="44" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="${cx}" y="${o.vsY + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    return s;
+  }
   // One tree (portrait) or the whole battle: both trees side by side with every hit and miss.
-  function shareCard({ title, sub, boards, footer, foot2 }) {
+  function shareCard({ title, sub, boards, footer, foot2, score }) {
     const W = 1080, H = 1350, two = boards.length > 1;
     const G = two ? 490 : 820, gy = two ? 450 : 360, cs = G / 8;
     const nest = (svg, x, y, w, h) => svg.replace('<svg ', `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" `);
@@ -193,13 +215,14 @@ const Art = (() => {
       if (b.caption) s += `<text x="${f(gx + G / 2)}" y="${gy + G + 64}" text-anchor="middle" ${font} font-size="${two ? 36 : 40}" fill="#ffffff" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(b.caption)}</text>`;
     });
     if (two) s += `<circle cx="540" cy="${gy + G / 2}" r="44" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="540" y="${gy + G / 2 + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    if (score) s += scoreBlock(score, { W, font, esc, nest, starY: 330, starS: 120, treeY: 470, treeS: 640, numY: 900, numS: 260, gap: 260, labY: 1000, labS: 48, vsY: 815 });
     if (foot2) s += `<text x="540" y="${two ? 1130 : 1250}" text-anchor="middle" ${font} font-size="48" fill="#ffffff" stroke="#0b1a3a" stroke-width="5" paint-order="stroke">${esc(foot2)}</text>`;
     s += `<text x="540" y="1300" text-anchor="middle" ${font} font-size="44" fill="#ffe08a" stroke="#3a1800" stroke-width="4" paint-order="stroke">${esc(footer)}</text>`;
     return s + `</svg>`;
   }
   // The link-preview picture for a shared result (1200x630, the size Facebook, Messages, WhatsApp and X show):
   // both trees side by side, or one tree with the score beside it. Same boards as shareCard.
-  function linkCard({ title, sub, boards, footer, foot2 }) {
+  function linkCard({ title, sub, boards, footer, foot2, score }) {
     const W = 1200, H = 630, two = boards.length > 1;
     const G = two ? 330 : 400, gy = two ? 190 : 170, cs = G / 8;
     const nest = (svg, x, y, w, h) => svg.replace('<svg ', `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" `);
@@ -229,6 +252,8 @@ const Art = (() => {
     if (two) {
       boards.forEach((b, bi) => drawBoard(b, bi, bi ? W - 150 - G : 150));
       s += `<circle cx="600" cy="${gy + G / 2}" r="46" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="600" y="${gy + G / 2 + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    } else if (score) {
+      s += scoreBlock(score, { W, font, esc, nest, starY: 136, starS: 70, treeY: 150, treeS: 420, numY: 430, numS: 190, gap: 260, labY: 500, labS: 38, vsY: 370 });
     } else {
       drawBoard(boards[0], 0, 110);
       const cx = 860;

@@ -40,7 +40,8 @@ export function cardMeta(card, id, origin) {
   const w = cleanName(i.w, ''), l = cleanName(i.l, ''), wh = n(i.wh), lh = n(i.lh);
   const title = w && l ? `${w} crushed ${l} at Tree Battle!` : 'Tree Battle: see how the battle ended';
   const score = w && l && wh !== null && lh !== null ? `${w} knocked ${wh} of ${CELLS} decorations off, ${l} got ${lh}. ` : '';
-  return { title, desc: `${score}Both trees, every hit. Think you can do better? ${DESC_PLAY}`, imgUrl };
+  const what = card.kind === 'result' ? 'The trees stay secret.' : 'Both trees, every hit.';
+  return { title, desc: `${score}${what} Think you can do better? ${DESC_PLAY}`, imgUrl };
 }
 
 function b64ToBytes(b64) {
