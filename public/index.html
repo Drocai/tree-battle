@@ -8755,8 +8755,8 @@ var World = (() => {
 $('btnWorld').onclick = () => { if (handOff('world', null, () => World.open())) return; World.open(); };
 /* ---------- Timed Battle: a shot clock on every throw. Time runs out and the turn passes. ---------- */
 const SHOT_SECONDS = 10;
-var clock = { key: null, end: 0, iv: null, lastSec: null };
-function clockStop() { clearInterval(clock.iv); clock.iv = null; clock.key = null; $('shotClock').hidden = true; $('turnPill').hidden = false; }
+var clock = { key: null, end: 0, iv: null, lastSec: null, pausedAt: 0 };
+function clockStop() { clearInterval(clock.iv); clock.iv = null; clock.key = null; clock.pausedAt = 0; $('shotClock').hidden = true; $('turnPill').hidden = false; }
 function clockSync() {
   const m = game && game.match;
   const on = game && game.timed && screen === 'battle' && m && !m.over && m.turn === game.seat && m.a_ready && m.b_ready;
@@ -8766,7 +8766,16 @@ function clockSync() {
   // the first throw of a turn gets a moment extra while the "YOUR MOVE!" banner shows
   clock.key = k; clock.end = Date.now() + SHOT_SECONDS * 1000 + (m.ammo === TURN_AMMO ? 1500 : 0); clock.lastSec = null;
   $('shotClock').hidden = false; $('turnPill').hidden = true;
-  clearInterval(clock.iv); clock.iv = setInterval(clockTick, 100); clockTick();
+  clearInterval(clock.iv); clock.iv = null; clock.pausedAt = 0;
+  if ($('kitOv').classList.contains('show')) { clock.pausedAt = Date.now(); clockTick(); return; }   // the weapons card is open: wait for it
+  clock.iv = setInterval(clockTick, 100); clockTick();
+}
+// The weapons card stops the shot clock while it is open, so reading it never costs a turn.
+function clockPause() { if (!clock.iv) return; clearInterval(clock.iv); clock.iv = null; clock.pausedAt = Date.now(); }
+function clockResume() {
+  if (!clock.pausedAt) return;
+  clock.end += Date.now() - clock.pausedAt; clock.pausedAt = 0;
+  if (clock.key) { clock.iv = setInterval(clockTick, 100); clockTick(); }
 }
 async function clockTick() {
   const left = Math.max(0, clock.end - Date.now()), sec = Math.min(SHOT_SECONDS, Math.ceil(left / 1000)), el = $('shotClock');
@@ -8992,18 +9001,29 @@ function showKit() {
     const n = w === 'snowball' ? '' : w === 'santa' ? (charges(m, w) ? ` ×${charges(m, w)}` : '') : ` ×${charges(m, w)}`;
     return `<li>${Art.weaponIcon(w)}<div><b>${WEAPONS[w].name}${n}</b><span>${KIT_WORDS[w]}</span></div></li>`;
   }).join('');
-  $('kitOv').classList.add('show'); $('kitGo').focus();
+  $('kitOv').classList.add('show'); clockPause(); $('kitGo').focus();
 }
-function closeKit() { $('kitOv').classList.remove('show'); const t = $('weapons').querySelector('.slot[tabindex="0"]'); if (t && document.activeElement === document.body) t.focus(); }
+function closeKit() { $('kitOv').classList.remove('show'); clockResume(); const t = $('weapons').querySelector('.slot[tabindex="0"]'); if (t && document.activeElement === document.body) t.focus(); }
 $('kitGo').onclick = closeKit;
-$('kitOv').addEventListener('keydown', e => { if (e.key === 'Escape') closeKit(); });
+// Tab and Shift+Tab stay inside an open card, so keyboard players can't reach the screen behind it.
+function trapTab(e, box) {
+  if (e.key !== 'Tab') return;
+  const f = [...box.querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !box.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+}
+$('kitOv').addEventListener('keydown', e => { if (e.key === 'Escape') closeKit(); else trapTab(e, $('kitOv')); });
 $('kitHelp').onclick = showKit;
 function goBattle() {
   setScreen('battle'); buildBattleBoards();
   if (!game.kitShown && !game.match.over) {
     game.kitShown = true;
-    const seen = prefsGet().kitSeen | 0;
-    if (seen < 3) { prefsSet({ kitSeen: seen + 1 }); setTimeout(showKit, 400); }
+    // the card opens by itself for a player's first 3 battles; finished battles count, not visits, so reopening one doesn't use them up
+    const p = prefsGet(), rec = p.rec || {};
+    const played = typeof p.played === 'number' ? p.played : (rec.w | 0) + (rec.l | 0);
+    if (played < 3) setTimeout(showKit, 400);
   }
   const a = shotsOf(game.match, 'A');
   if (game.kind === 'online' && a.length === 1 && a[0].open && !game.openShown && !game.match.over) {
@@ -9393,7 +9413,7 @@ $('btnShareResult').onclick = () => { if (!lastResult) return; $('shareChoice').
 $('scResult').onclick = () => { $('shareChoice').classList.remove('show'); shareResult('result'); };
 $('scBattle').onclick = () => { $('shareChoice').classList.remove('show'); shareResult('battle'); };
 $('scClose').onclick = closeShareChoice;
-$('shareChoice').addEventListener('keydown', e => { if (e.key === 'Escape') closeShareChoice(); });
+$('shareChoice').addEventListener('keydown', e => { if (e.key === 'Escape') closeShareChoice(); else trapTab(e, $('shareChoice')); });
 $('btnAgain').onclick = async () => {
   if (typeof Defense !== 'undefined' && Defense.again()) return;
   if (game && game.kind === 'online') {
@@ -11148,7 +11168,7 @@ var Profile = (() => {
   };
 })();
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
-Profile.rules.union.push('wDays', 'seenUnl');
+Profile.rules.union.push('wDays', 'seenUnl', 'usedW');
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
 Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');
