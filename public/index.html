@@ -192,6 +192,8 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 @keyframes shake{20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;z-index:95;padding:10px 16px;border-radius:14px;background:rgba(6,16,36,.92);border:2px solid rgba(255,214,107,.5);font-weight:900;font-size:13px;text-align:center;max-width:90vw;transition:.2s;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+body[data-screen="battle"] .toast{bottom:auto;top:calc(86px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px)}
+body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 
 /* victory */
 .overlay{position:fixed;inset:0;display:none;z-index:50;background:rgba(2,8,22,.78);backdrop-filter:blur(5px);overflow:auto}
@@ -350,7 +352,7 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .kitList b{font-family:var(--disp);font-weight:400;font-size:19px;color:var(--gold)}
 .kitList span{display:block;font-size:15px;font-weight:700;color:#f4f8ff;line-height:1.3}
 .kitTip{font-size:16px;font-weight:900;color:#9cf0b8;margin:10px 0 4px}
-.kitHelp{display:block;margin:6px auto 0;font-size:14px}
+.mini-btn.kitHelp{font-family:var(--disp);font-size:20px;line-height:1;padding-top:3px}
 .slot.try{border-color:#9cf0b8;animation:tryGlow 1.1s ease-in-out infinite}
 .slot .tryTag{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:999px;font-family:var(--disp);font-size:12px;color:#06331a;background:#9cf0b8;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none;z-index:2}
 @keyframes tryGlow{0%,100%{box-shadow:0 0 0 0 rgba(156,240,184,0)}50%{box-shadow:0 0 0 4px rgba(156,240,184,.55),0 0 22px rgba(156,240,184,.8)}}
@@ -1896,8 +1898,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="boardBox mine" id="mineBox"><div class="art" id="mineArt"></div><div class="board" id="mineBoard"></div><div class="ribbon" id="mineRibbon">Your Tree</div></div>
     </div>
     <div class="tray gframe" id="weapons"></div>
-    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
-    <button class="linkBtn kitHelp" id="kitHelp" type="button">What do my weapons do?</button>
+    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn kitHelp" id="kitHelp" type="button" aria-label="What do my weapons do?" title="What do my weapons do?">?</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
   </section>
 
   <!-- WORLD TREE -->
