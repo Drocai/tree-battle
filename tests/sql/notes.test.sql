@@ -1,0 +1,188 @@
+-- Tests for supabase/migrations/20261209000000_notes.sql on a throwaway database.
+-- Every check raises (and so fails the run) when it doesn't hold.
+-- Live match columns the trigger reads that the trimmed base copy leaves out.
+alter table tree_matches add column if not exists a_nudges int not null default 0, add column if not exists b_nudges int not null default 0,
+  add column if not exists next_code text, add column if not exists next_by text, add column if not exists rev int not null default 0;
+grant usage on schema public to service_role;
+
+create or replace function pg_temp.expect_error(q text, pat text) returns void language plpgsql as $$
+begin
+  execute q;
+  raise exception 'expected an error like "%" from: %', pat, q;
+exception when others then
+  if sqlerrm like 'expected an error%' or sqlerrm !~ pat then raise; end if;
+end $$;
+
+do $$
+declare
+  a jsonb := tree_profile_create('ALEX'); b jsonb := tree_profile_create('BEA');
+  aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+  bid uuid := (b->>'id')::uuid; btok uuid := (b->>'token')::uuid;
+  m jsonb := tree_create_match('ALEX'); c text := m->'match'->>'code'; j jsonb;
+  k87 text := repeat('B', 87); k22 text := repeat('A', 22);
+  -- Tomorrow, 12:00 and 23:00 in New York (close to now, so the 3-day tidy-up never touches the test's notes).
+  r jsonb; noon timestamptz := date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 day 17 hours';
+  night timestamptz := noon + interval '11 hours';
+  x jsonb;
+begin
+  -- Sign-up: only real push services, valid keys, a real player.
+  perform pg_temp.expect_error(format('select tree_note_save(%L, %L, %L, %L, %L)', aid, atok, 'https://evil.example.com/x', k87, k22), 'not supported');
+  perform pg_temp.expect_error(format('select tree_note_save(%L, %L, %L, %L, %L)', aid, atok, 'https://fcm.googleapis.com.evil.com/x', k87, k22), 'not supported');
+  perform pg_temp.expect_error(format('select tree_note_save(%L, %L, %L, %L, %L)', aid, gen_random_uuid(), 'https://fcm.googleapis.com/fcm/send/a', k87, k22), 'Player not found');
+  r := tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/alex', k87, k22, 'America/New_York', -300, null);
+  assert (r->>'on')::boolean and (r->'kinds'->>'turn')::boolean, 'Alex is signed up with every kind on';
+  perform tree_note_save(bid, btok, 'https://web.push.apple.com/bea', k87, k22, 'America/New_York', 300, '{"nudge":false}');
+  assert not (select (kinds->>'nudge')::boolean from tree_note_subs where profile_id = bid), 'Bea switched nudges off';
+  update tree_note_subs set seen_at = now() - interval '1 hour';
+  update tree_profiles set data = '{"advent":{"opened":25}}' where id in (aid, bid);   -- every door open: only match notes here
+
+  -- Seats are kept with the players.
+  perform tree_profile_seat_put(aid, atok, c, (m->>'token')::uuid);
+  j := tree_join_match(c, 'BEA');
+  perform tree_profile_seat_put(bid, btok, c, (j->>'token')::uuid);
+  -- Bea joined: Alex hears the dare was taken.
+  assert (select kind from tree_note_queue where profile_id = aid) = 'dare', 'dare taken is queued for Alex';
+  assert (select who from tree_note_queue where profile_id = aid) = 'BEA';
+  assert not exists (select 1 from tree_note_queue where profile_id = bid), 'nothing for Bea, she just acted';
+
+  -- Both ready, Alex's turn: the dare note for Alex becomes a turn note (one note per match).
+  update tree_matches set a_ready = true, b_ready = true, turn = 'A' where code = c;
+  assert (select count(*) from tree_note_queue where profile_id = aid) = 1, 'one note per match';
+  assert (select kind from tree_note_queue where profile_id = aid) = 'turn', 'it is now a turn note';
+
+  -- Quiet hours: at 23:00 nothing goes out, and the note stays queued.
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  assert jsonb_array_length(tree_note_claim(300, night)) = 0, 'nothing at 23:00 on the phone';
+  assert exists (select 1 from tree_note_queue where profile_id = aid), 'it waits for the morning';
+
+  -- Noon: Alex gets one note, with the icon number (it's his turn in 1 match).
+  x := tree_note_claim(300, noon);
+  assert jsonb_array_length(x) = 1, format('one note at noon, got %s', x);
+  assert x->0->'payload'->>'k' = 'turn' and x->0->'payload'->>'w' = 'BEA' and (x->0->'payload'->>'n')::int = 1, format('turn note for Alex: %s', x);
+  assert x->0->>'endpoint' = 'https://fcm.googleapis.com/fcm/send/alex';
+  assert x->0->'payload'->>'t' ~ '^m[0-9a-f]{12}$', 'the tag names the match without its code';
+  assert position(c in x::text) = 0 and position(replace(c, '-', '') in x::text) = 0, 'the match code never leaves the database';
+  assert not exists (select 1 from tree_note_queue where profile_id = aid), 'sent notes leave the queue';
+
+  -- Alex throws: turn passes to Bea; any note left for Alex on this match is dropped.
+  update tree_matches set turn = 'B' where code = c;
+  assert (select kind from tree_note_queue where profile_id = bid) = 'turn', 'Bea gets her turn note';
+  -- Bea opens the game before it is sent: it is never sent.
+  perform tree_note_seen(bid, btok);
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '10 minutes')) = 0, 'seen notes are not sent';
+
+  -- Nudges follow the switch: Alex nudges Bea (switched off), Bea nudges Alex (on).
+  update tree_matches set a_nudges = a_nudges + 1 where code = c;
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '20 minutes')) = 0, 'Bea switched nudges off';
+  delete from tree_note_queue;
+  update tree_matches set b_nudges = b_nudges + 1 where code = c;
+  assert (select kind from tree_note_queue where profile_id = aid) = 'nudge', 'Alex is nudged';
+
+  -- Never two within 2 minutes: Alex was sent a note at noon; at 12:01 he waits.
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  update tree_note_subs set last_push_at = noon + interval '30 minutes' where profile_id = aid;
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '31 minutes')) = 0, 'no second note within 2 minutes';
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '33 minutes')) = 1, 'it goes after 2 minutes';
+
+  -- Battle over: Bea made the winning throw; Alex hears he lost.
+  update tree_matches set turn = 'B' where code = c;
+  delete from tree_note_queue;
+  update tree_matches set over = '{"winner":"B"}' where code = c;
+  assert (select kind from tree_note_queue where profile_id = aid) = 'over', 'Alex hears the battle is over';
+  assert (select won from tree_note_queue where profile_id = aid) = false, 'and that he lost';
+  assert not exists (select 1 from tree_note_queue where profile_id = bid), 'Bea made the last move: nothing for her';
+
+  -- Rematch offered by Bea: Alex.
+  delete from tree_note_queue;
+  update tree_matches set next_code = 'ZZZZ-0001', next_by = 'B' where code = c;
+  assert (select kind from tree_note_queue where profile_id = aid) = 'rematch', 'Alex hears about the rematch';
+
+  -- Daily cap: 6 a day per phone.
+  update tree_note_subs set day = (noon at time zone 'America/New_York')::date, day_count = 6, last_push_at = null where profile_id = aid;
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '2 hours')) = 0, 'at most 6 a day';
+  -- Next morning the count starts over.
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '22 hours')) = 1, 'the next day it goes';
+end $$;
+
+-- Several matches waiting become one note.
+do $$
+declare
+  a jsonb := tree_profile_create('CAL'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+  m1 jsonb := tree_create_match('CAL'); m2 jsonb := tree_create_match('CAL'); x jsonb;
+begin
+  perform tree_note_save(aid, atok, 'https://updates.push.services.mozilla.com/wpush/v2/cal', repeat('C', 87), repeat('D', 22), null, -300, null);
+  update tree_note_subs set seen_at = now() - interval '1 hour' where profile_id = aid;
+  update tree_profiles set data = '{"advent":{"opened":25}}' where id = aid;
+  perform tree_profile_seat_put(aid, atok, m1->'match'->>'code', (m1->>'token')::uuid);
+  perform tree_profile_seat_put(aid, atok, m2->'match'->>'code', (m2->>'token')::uuid);
+  perform tree_join_match(m1->'match'->>'code', 'DEE');
+  perform tree_join_match(m2->'match'->>'code', 'EVE');
+  update tree_note_queue set due_at = now() - interval '1 minute';
+  x := tree_note_claim(300, date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 day 17 hours');
+  assert jsonb_array_length(x) = 1 and x->0->'payload'->>'k' = 'many' and (x->0->'payload'->>'c')::int = 2, format('two dares, one note: %s', x);
+end $$;
+
+-- Advent: once a day from 10:00, Dec 1 to 24, only while today's door is shut.
+do $$
+declare a jsonb := tree_profile_create('FAY'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid; x jsonb;
+begin
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/fay', repeat('F', 87), repeat('G', 22), 'America/New_York', null, null);
+  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 9)) where id = aid;
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-10 14:30:00+00')) = 0, 'not before 10:00 (09:30 here)';
+  x := tree_note_claim(300, '2026-12-10 15:30:00+00');
+  assert jsonb_array_length(x) = 1 and x->0->'payload'->>'k' = 'advent' and (x->0->'payload'->>'d')::int = 10, format('door 10: %s', x);
+  update tree_note_subs set last_push_at = null where profile_id = aid;
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-10 18:00:00+00')) = 0, 'once a day';
+  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 11)) where id = aid;
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-11 16:00:00+00')) = 0, 'door already opened: nothing';
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-26 16:00:00+00')) = 0, 'not after Christmas Eve';
+  -- Switching Advent off.
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/fay', repeat('F', 87), repeat('G', 22), 'America/New_York', null, '{"advent":false}');
+  update tree_profiles set data = '{}'::jsonb where id = aid;
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-12 16:00:00+00')) = 0, 'Advent switched off';
+end $$;
+
+-- A broken note can never break a game: the match update still goes through.
+do $$
+declare m jsonb := tree_create_match('GUS'); c text := m->'match'->>'code';
+begin
+  alter table tree_note_queue rename to tree_note_queue_away;
+  update tree_matches set b_name = 'HAL' where code = c;
+  assert (select b_name from tree_matches where code = c) = 'HAL', 'the game carried on';
+  alter table tree_note_queue_away rename to tree_note_queue;
+end $$;
+
+-- Players can only reach their own sign-up; only the sender can claim.
+do $$
+begin
+  assert has_function_privilege('anon', 'public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb)', 'execute');
+  assert has_function_privilege('anon', 'public.tree_note_seen(uuid, uuid)', 'execute');
+  assert not has_function_privilege('anon', 'public.tree_note_claim(int, timestamptz)', 'execute'), 'players cannot claim notes';
+  assert not has_function_privilege('anon', 'public.tree_note_put(text, text, text, text, int, boolean)', 'execute'), 'players cannot queue notes';
+  assert has_function_privilege('service_role', 'public.tree_note_claim(int, timestamptz)', 'execute');
+  assert (select count(*) from pg_policies where tablename in ('tree_note_subs', 'tree_note_queue')) = 0, 'no table is open to players';
+end $$;
+
+-- Deleting a sign-up; a gone phone is removed.
+do $$
+declare a jsonb := tree_profile_create('IVY'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid; sid uuid;
+begin
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/ivy', repeat('I', 87), repeat('J', 22), null, null, null);
+  perform tree_note_delete(aid, atok, 'https://fcm.googleapis.com/fcm/send/ivy');
+  assert not exists (select 1 from tree_note_subs where profile_id = aid), 'signed out';
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/ivy2', repeat('I', 87), repeat('J', 22), null, null, null);
+  select id into sid from tree_note_subs where profile_id = aid;
+  perform tree_note_gone(array[sid]);
+  assert not exists (select 1 from tree_note_subs where profile_id = aid), 'a gone phone is removed';
+end $$;
+
+-- A phone with no time zone name uses its offset: -300 is New York in winter (minutes east of UTC).
+do $$
+begin
+  assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', null, -300)) = 12, 'offset -300 is noon in New York';
+  assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', 'Europe/Berlin', -300)) = 18, 'a time zone name wins';
+  assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', null, null)) = 12, 'no clock at all: New York';
+end $$;

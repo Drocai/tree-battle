@@ -1,0 +1,124 @@
+// Tree Battle notes: Web Push sending (RFC 8030), message encryption (RFC 8291, aes128gcm)
+// and VAPID sign-in (RFC 8292), with nothing but the standard Web Crypto API, so the same
+// file runs in the Supabase edge function (Deno) and in the Node tests.
+
+const enc = new TextEncoder();
+const subtle = globalThis.crypto.subtle;
+
+export function b64u(bytes) {
+  let s = '';
+  const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function unb64u(s) {
+  const t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(t + '='.repeat((4 - (t.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const cat = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+
+async function hmac(key, data) {
+  const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await subtle.sign('HMAC', k, data));
+}
+// HKDF in two steps, exactly as RFC 5869: extract with the salt, then one expand block (enough for <= 32 bytes).
+async function hkdf(salt, ikm, info, len) {
+  const prk = await hmac(salt, ikm);
+  const okm = await hmac(prk, cat(info, new Uint8Array([1])));
+  return okm.slice(0, len);
+}
+
+// Push services the game sends to. A subscription pointing anywhere else is refused, so the
+// sender can never be made to post to an arbitrary address.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^(?:[a-z0-9-]+\.)*push\.apple\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^[a-z0-9-]+\.notify\.windows\.com$/];
+export function pushHostOk(endpoint) {
+  try { const u = new URL(endpoint); return u.protocol === 'https:' && !u.port && PUSH_HOSTS.some(r => r.test(u.hostname)); }
+  catch (e) { return false; }
+}
+
+// Encrypts one push message for one subscription (RFC 8291). The salt and the sender's one-time
+// key pair are fresh for every message unless a test passes its own.
+export async function encrypt(sub, payload, fixed = {}) {
+  const uaPublic = unb64u(sub.p256dh), authSecret = unb64u(sub.auth);
+  if (uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error('bad p256dh');
+  if (authSecret.length < 16) throw new Error('bad auth');
+  const salt = fixed.salt || globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const as = fixed.keyPair || await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await subtle.exportKey('raw', as.publicKey));
+  const uaKey = await subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ecdh = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: uaKey }, as.privateKey, 256));
+  const ikm = await hkdf(authSecret, ecdh, cat(enc.encode('WebPush: info\0'), uaPublic, asPublic), 32);
+  const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const body = typeof payload === 'string' ? enc.encode(payload) : payload;
+  if (body.length > 3000) throw new Error('payload too big');
+  const key = await subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, cat(body, new Uint8Array([2]))));
+  const rs = new Uint8Array([0, 0, 16, 0]);   // record size 4096
+  return cat(salt, rs, new Uint8Array([asPublic.length]), asPublic, ct);
+}
+
+// A short-lived VAPID token for one push service origin (RFC 8292), signed with ES256.
+export async function vapidAuth({ endpoint, subject, publicKey, privateKey, now = Date.now() }) {
+  const pub = unb64u(publicKey), d = unb64u(privateKey);
+  if (pub.length !== 65 || pub[0] !== 4) throw new Error('VAPID public key must be a 65-byte uncompressed P-256 key');
+  if (d.length !== 32) throw new Error('VAPID private key must be 32 bytes');
+  const key = await subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: b64u(d), x: b64u(pub.slice(1, 33)), y: b64u(pub.slice(33, 65)), ext: true },
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: subject })));
+  const sig = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body)));
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${publicKey}`;
+}
+
+// Topic header: lets the push service keep only the newest note per match while a phone is offline.
+// At most 32 characters from the URL-safe base64 alphabet.
+export function topicFor(tag) { return String(tag || 'tb').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'tb'; }
+
+// Sends one note. Returns the push service's status (0 when the request itself failed).
+export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
+  if (!pushHostOk(row.endpoint)) return 410;   // treat a strange endpoint as gone, so it is dropped
+  const payload = JSON.stringify(row.payload || {});
+  const body = await encrypt(row, payload);
+  try {
+    const r = await fetchImpl(row.endpoint, {
+      method: 'POST',
+      headers: {
+        TTL: String(cfg.ttl || 6 * 3600), Urgency: 'normal', Topic: topicFor(row.payload && row.payload.t),
+        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+        Authorization: await vapidAuth({ endpoint: row.endpoint, subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey }),
+      },
+      body,
+    });
+    return r.status;
+  } catch (e) {
+    console.warn('tree-notes: send failed', new URL(row.endpoint).hostname, e && e.message);
+    return 0;
+  }
+}
+
+// One run: ask the database which notes are due (it applies quiet hours, the daily cap and
+// "already seen"), send them, and tell it which subscriptions the push service says are gone.
+export async function run({ rpc, cfg, fetchImpl = globalThis.fetch, batch = 10 }) {
+  let due = await rpc('tree_note_claim', { p_limit: 300 });
+  if (!Array.isArray(due)) due = [];
+  const gone = []; let sent = 0, failed = 0;
+  for (let i = 0; i < due.length; i += batch) {
+    const part = due.slice(i, i + batch);
+    const codes = await Promise.all(part.map(r => sendNote(r, cfg, fetchImpl).catch(e => { console.warn('tree-notes: could not send', e && e.message); return 0; })));
+    codes.forEach((c, k) => {
+      if (c >= 200 && c < 300) sent++;
+      else if (c === 404 || c === 410) gone.push(part[k].id);
+      else { failed++; console.warn('tree-notes: push service answered', c); }
+    });
+  }
+  if (gone.length) await rpc('tree_note_gone', { p_ids: gone });
+  return { due: due.length, sent, gone: gone.length, failed };
+}

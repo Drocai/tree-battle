@@ -111,25 +111,75 @@ const LINES = [
   'Frasty knocked some ornaments loose. A win puts them right.',
 ];
 
+// The words of a note. The server sends only a kind, the other player's name and a couple of
+// numbers (encrypted); everything a player reads is written here.
+function noteFor(d) {
+  const who = typeof d.w === 'string' && d.w ? d.w.slice(0, 16) : 'Your friend';
+  const battles = { url: '/?from=note&go=battles' };
+  switch (d.k) {
+    case 'turn': return { title: `Your turn vs ${who}`, body: 'Your snowballs are ready. Their tree is waiting.', ...battles };
+    case 'over': return d.won
+      ? { title: 'You won!', body: `${who} is out of decorations. Tap to see the battle.`, ...battles }
+      : { title: `${who} won this one`, body: 'Tap for a rematch.', ...battles };
+    case 'dare': return { title: `${who} took your dare`, body: 'Your battle is on.', ...battles };
+    case 'rematch': return { title: `${who} wants a rematch`, body: 'Tap to take them on again.', ...battles };
+    case 'nudge': return { title: `${who} nudged you`, body: 'It’s your move in Tree Battle.', ...battles };
+    case 'advent': return { title: `Door ${(d.d | 0) || ''} is ready`.replace('  ', ' '), body: 'A new Advent door is waiting on your tree.', url: '/?from=note&go=advent' };
+    case 'many': return { title: `${(d.c | 0) || 'A few'} battles are waiting`, body: 'Your move in Tree Battle.', ...battles };
+    default: return null;
+  }
+}
+
+// The number on the home-screen icon (installed app, where the phone supports it).
+async function setBadge(n) {
+  const nav = self.navigator;
+  try {
+    if (n > 0 && nav && nav.setAppBadge) await nav.setAppBadge(n);
+    else if (nav && nav.clearAppBadge) await nav.clearAppBadge();
+  } catch (err) { console.warn('Tree Battle: could not set the app badge', err); }
+}
+
 self.addEventListener('push', e => {
-  const body = LINES[Math.floor(Math.random() * LINES.length)];
-  e.waitUntil(self.registration.showNotification('Tree Battle', {
-    body,
-    tag: 'frasty-raid',          // a newer note replaces an older one
-    renotify: false,
-    icon: '/og/snowball.png',
-    data: { url: '/?from=raid' },
-  }).catch(err => console.warn('Tree Battle: could not show the raid note', err)));
+  let d = null;
+  try { d = e.data ? e.data.json() : null; } catch (err) { console.warn('Tree Battle: unreadable note', err); }
+  const note = d && noteFor(d);
+  if (!note) {
+    // An empty push is a Frasty raid note (raid-push).
+    const body = LINES[Math.floor(Math.random() * LINES.length)];
+    e.waitUntil(self.registration.showNotification('Tree Battle', {
+      body,
+      tag: 'frasty-raid',          // a newer note replaces an older one
+      renotify: false,
+      icon: '/og/snowball.png',
+      data: { url: '/?from=raid' },
+    }).catch(err => console.warn('Tree Battle: could not show the raid note', err)));
+    return;
+  }
+  const badge = Math.max(0, (d.n | 0) + (d.k === 'advent' ? 1 : 0));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(note.title, {
+      body: note.body,
+      tag: 'tb-' + String(d.t || d.k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24),   // one note per match: a newer one replaces it
+      renotify: false,
+      icon: '/icons/icon-192.png',
+      data: { url: note.url },
+    }).catch(err => console.warn('Tree Battle: could not show the note', err)),
+    setBadge(badge),
+  ]));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+  const go = url.searchParams.get('go');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) {
-      if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+      if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+        if (go) c.postMessage({ tb: 'open', go });   // the open game shows My Battles or the calendar
+        return c.focus();
+      }
     }
-    return self.clients.openWindow(url);
+    return self.clients.openWindow(url.href);
   }).catch(err => console.warn('Tree Battle: could not open the game from the note', err)));
 });
 

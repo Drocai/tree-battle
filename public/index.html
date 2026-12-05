@@ -264,6 +264,11 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .instMove{background:rgba(10,30,70,.6);border:1px solid rgba(191,227,255,.3);border-radius:12px;padding:10px;font-size:13px;font-weight:700;color:#bfe3ff;line-height:1.4;text-align:center;margin-bottom:12px}
 .instCode{font-family:var(--disp);font-size:28px;letter-spacing:2px;color:#fff;margin:6px 0 2px}
 .instCard .instDone{display:block;width:100%}
+.noteKick{font-family:var(--disp);color:#7dffa0;text-align:center;font-size:14px;letter-spacing:1px;margin-bottom:2px}
+.noteLine{font-size:16px;font-weight:800;text-align:center;margin:0 0 8px;line-height:1.35}
+.noteSmall{font-size:13px;font-weight:700;color:#bfe3ff;text-align:center;margin:0 0 14px;line-height:1.35}
+.instCard .noteNo{display:block;margin:8px auto 0}
+.noteHead{margin-top:14px;text-align:left}
 #lobbyKeep{max-width:420px;margin:8px auto 0}
 .ivStage{position:relative;width:min(80vw,320px);aspect-ratio:10/11;margin:0 auto;perspective:1200px;cursor:pointer;border-radius:18px}
 .ivStage>*{position:absolute;inset:0}
@@ -5274,6 +5279,7 @@ if (typeof module !== 'undefined') module.exports = Iv2;
     }
     function openDoor(n, d) {
       const item = Advent.open(n); if (!item) return;
+      if (window.Notes) Notes.moment('advent', false);
       if (d) d.classList.add('is-flip');
       const left = Advent.ready();
       renderAdv();
@@ -9730,6 +9736,7 @@ $('ivGo').onclick = async () => {
   busy = true;
   try {
     const g = new RemoteGame(); attach(g); await g.join(ivInfo.code, myName());
+    if (Notes) Notes.moment('join', false);   // asked on the next home screen, never mid-decorating
     pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces(); selected = 'top'; vert = false;
     $('ivOpen').classList.remove('show'); ivInfo = null;
     goDecorate(); banner('CHALLENGE ACCEPTED!', 'green', 'Same weapons for both of you');
@@ -9801,6 +9808,7 @@ function markInviteSent() {
   if (!game || game.kind !== 'online') return;
   const first = !game.inviteSent; game.inviteSent = true; game.save();
   if (first) prefsSet({ invSent: (prefsGet().invSent | 0) + 1 });
+  if (first && Notes) Notes.moment('dare', true);   // the moment a heads-up is worth asking about
 }
 /* Keep my match: a friend match that survives a wiped browser.
    Inside another site's page (itch.io on iPhone), Safari can wipe saved data when it closes,
@@ -10202,9 +10210,9 @@ async function worldBanner() {
 Locker.boot({ gate: () => true, autoOpen: false });
 seedFirsts();
 const _goLobby1 = goLobby;
-var linkedLater = null;   // a link opened offline whose connection came back mid-battle: opens on the home screen
+var linkedLater = null, Notes = null;   // a link opened offline whose connection came back mid-battle: opens on the home screen
 goLobby = () => {
-  _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint();
+  _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint(); if (Notes) Notes.onLobby();
   if (linkedLater && navigator.onLine !== false) { const f = linkedLater; linkedLater = null; setTimeout(() => { if (screen === 'lobby') f(); else linkedLater = f; }, 0); }
 };
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
@@ -11371,7 +11379,212 @@ var Install = (() => {
   function close() { const el = document.getElementById('instSheet'); if (el) el.classList.remove('show'); const b = $('installGo'); if (b && !b.closest('[hidden]')) b.focus(); }
   addEventListener('keydown', e => { const el = document.getElementById('instSheet'); if (e.key === 'Escape' && el && el.classList.contains('show')) close(); });
   paint();
-  return { paint, ok, standalone };
+  return { paint, ok, standalone, sheet };
+})();
+
+/* ---------------------------------------------------------------- notes (web push)
+   Your turn, your dare was taken, a rematch, a nudge, how a battle ended, and a new Advent door.
+   Quiet by design: the server sends at most 6 a day, none from 9 PM to 9 AM on this phone's clock,
+   one per match, and nothing already seen in the game. The game asks only after a moment that
+   earns it (a dare sent, a dare joined, a door opened), never on first open, at most twice.
+   Each kind has its own switch under the bell. On iPhone, notes work in the home-screen app. */
+Notes = (() => {
+  const K = 'TB_NOTES_V1';
+  const KINDS = [
+    ['turn', 'Your turn and results', 'When it’s your move, and how a battle ended.'],
+    ['dare', 'Dares and rematches', 'When someone takes your dare or wants a rematch.'],
+    ['nudge', 'Nudges', 'When a friend nudges you to move.'],
+    ['advent', 'Advent doors', 'Once a day when a new door is ready.'],
+  ];
+  const st = () => Object.assign({ on: false, kinds: { turn: true, dare: true, nudge: true, advent: true }, askN: 0, askAt: 0 }, store.get(K) || {});
+  const put = o => store.set(K, Object.assign(st(), o));
+  const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const who = () => { const v = store.get('TB_PROFILE_V1'); return v && UUIDRE.test(v.id || '') && UUIDRE.test(v.token || '') ? { p_id: v.id, p_token: v.token } : null; };
+  let net = null;
+  const rpc = (fn, args) => (net || (net = new RemoteGame())).rpc(fn, args);
+  const pushOk = () => !!(Install.ok && ONLINE && CFG.VAPID_PUBLIC_KEY && 'PushManager' in window && 'Notification' in window && navigator.serviceWorker);
+  const needsHome = () => IS_IOS && !Install.standalone;   // iPhone: notes only in the home-screen app
+  const clockArgs = () => { let tz = null; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { console.warn('Notes: time zone unreadable', e); } return { p_tz: tz, p_off: -new Date().getTimezoneOffset() }; };
+  const keyBytes = b64 => { const pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, ch => ch.charCodeAt(0)); };
+
+  async function subscription(create) {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(CFG.VAPID_PUBLIC_KEY) });
+    return sub;
+  }
+  async function save(sub, kinds) {
+    const w = who(); if (!w) throw new Error('No saved player yet');
+    const j = sub.toJSON();
+    const r = await rpc('tree_note_save', { ...w, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, ...clockArgs(), p_kinds: kinds });
+    put({ on: true, kinds: r.kinds || kinds, ep: j.endpoint, for: w.p_id });
+    badge(r.badge | 0);
+    return r;
+  }
+  // Switch notes on: the browser asks for permission here, right after the player said yes.
+  async function enable() {
+    if (!pushOk()) { if (needsHome()) Install.sheet(); else toast('This browser can’t show notes. Battles still show in MY BATTLES.', 2800); return false; }
+    let perm = Notification.permission;
+    try { if (perm !== 'granted') perm = await Notification.requestPermission(); } catch (e) { console.warn('Notes: permission ask failed', e); perm = 'default'; }
+    if (perm !== 'granted') { put({ on: false }); toast('No problem. Battles still show in MY BATTLES.', 2400); return false; }
+    try {
+      await save(await subscription(true), st().kinds);
+      toast('Notes are on. Never at night, 6 a day at most.', 2600);
+      return true;
+    } catch (e) {
+      console.warn('Notes: could not switch on', e); put({ on: false });
+      toast('Notes could not be switched on. Try again in a moment.', 2600);
+      return false;
+    }
+  }
+  async function disable() {
+    let ep = st().ep || null;
+    put({ on: false });
+    try { const sub = await subscription(false); if (sub) { ep = sub.endpoint || ep; await sub.unsubscribe(); } } catch (e) { console.warn('Notes: could not unsubscribe here', e); }
+    const w = who();
+    if (w && ep) { try { await rpc('tree_note_delete', { ...w, p_endpoint: ep }); } catch (e) { console.warn('Notes: could not forget this phone', e); } }
+    badge(0);
+    return true;
+  }
+  async function setKind(k, on) {
+    const kinds = { ...st().kinds, [k]: !!on };
+    put({ kinds });
+    if (!st().on) return true;
+    try { const sub = await subscription(false); if (sub) await save(sub, kinds); return true; }
+    catch (e) { console.warn('Notes: could not save the switch', e); return false; }
+  }
+
+  // The number on the app icon: battles waiting on this player, plus a ready Advent door.
+  function badge(n) {
+    const total = Math.max(0, (n | 0) + (typeof Advent !== 'undefined' && Advent.ready && Advent.ready() > 0 ? 1 : 0));
+    try { if (total > 0 && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
+    catch (e) { console.warn('Notes: app badge failed', e); }
+  }
+  // The game is open: what's waiting has been seen. The server stops anything queued, the old
+  // notes leave the lock screen, and the icon number catches up.
+  let seenAt = 0;
+  async function seen(force) {
+    if (!st().on || document.hidden || !ONLINE) return;
+    if (!force && Date.now() - seenAt < 60000) return;
+    seenAt = Date.now();
+    const w = who(); if (!w) return;
+    try {
+      const r = await rpc('tree_note_seen', w); badge(r.badge | 0);
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.getNotifications) (await reg.getNotifications()).forEach(n => { if (/^tb-/.test(n.tag || '')) n.close(); });
+    } catch (e) { console.warn('Notes: could not mark seen', e); }
+  }
+  // The browser may swap the subscription, or another player may be on this phone now: keep the server in step.
+  async function recheck() {
+    const s0 = st(); if (!s0.on || !pushOk() || Notification.permission !== 'granted') return;
+    const w = who(); if (!w) return;
+    try { const sub = await subscription(false); if (!sub) { put({ on: false }); return; } if (sub.endpoint !== s0.ep || s0.for !== w.p_id) await save(sub, s0.kinds); }
+    catch (e) { console.warn('Notes: could not check the subscription', e); }
+  }
+
+  /* ---------- the ask: only after a moment that earns it ---------- */
+  let queued = null;
+  const MOMENTS = {
+    dare: ['DARE SENT!', 'We can tell you the moment they take your dare, and when it’s your turn.'],
+    join: ['YOU’RE IN!', 'We can tell you when it’s your turn, so the battle keeps moving.'],
+    advent: ['DOOR OPENED!', 'We can tell you when tomorrow’s door is ready, and when it’s your turn in a battle.'],
+  };
+  function canAsk() {
+    const s0 = st();
+    if (s0.on || s0.askN >= 2 || (s0.askAt && Date.now() - s0.askAt < 3 * 86400000)) return false;
+    if (!who() || !ONLINE || !Install.ok) return false;
+    if (needsHome()) return !Install.standalone;            // iPhone in Safari: offer the home-screen app instead
+    return pushOk() && Notification.permission === 'default';
+  }
+  // now: ask straight away (the player is waiting, e.g. after sending a dare); else on the next home screen.
+  function moment(kind, now) {
+    if (!MOMENTS[kind] || !canAsk()) return;
+    if (now) setTimeout(() => ask(kind), 1800); else queued = kind;
+  }
+  function onLobby() {
+    if (queued) { const k = queued; queued = null; setTimeout(() => { if (screen === 'lobby') ask(k); }, 900); }
+    seen(false); recheck();
+  }
+  function card(id, html) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div'); el.id = id; el.className = 'instSheet';
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+      document.body.appendChild(el);
+      el.addEventListener('click', ev => { if (ev.target === el) el.classList.remove('show'); });
+      el.addEventListener('keydown', ev => { if (ev.key === 'Escape') el.classList.remove('show'); else trapTab(ev, el); });
+    }
+    el.innerHTML = '<div class="instCard">' + html + '</div>';
+    el.classList.add('show');
+    return el;
+  }
+  function ask(kind) {
+    if (!canAsk() || document.querySelector('.instSheet.show')) return;
+    const s0 = st(); put({ askN: s0.askN + 1, askAt: Date.now() });
+    const [kick, line] = MOMENTS[kind];
+    const home = needsHome();
+    const el = card('noteAsk', `<div class="noteKick">${kick}</div><h3>WANT A HEADS-UP?</h3>
+      <p class="noteLine">${line}</p>
+      <p class="noteSmall">${home ? 'On iPhone, notes work once Tree Battle is on your home screen.' : 'Never 9 PM to 9 AM, 6 a day at most. Switch them off any time with the bell.'}</p>
+      <button class="pill green instDone" id="noteYes" type="button">${home ? 'ADD TO HOME SCREEN' : 'YES, PLEASE'}</button>
+      <button class="appNo noteNo" id="noteNo" type="button">Not now</button>`);
+    el.querySelector('#noteYes').onclick = () => { el.classList.remove('show'); if (home) Install.sheet(); else enable(); };
+    el.querySelector('#noteNo').onclick = () => el.classList.remove('show');
+    el.querySelector('#noteYes').focus();
+  }
+
+  /* ---------- settings, under the bell ---------- */
+  function row(label, sub, on, flip) {
+    const r = document.createElement('div'); r.className = 'rd-set';
+    const tx = document.createElement('div'); tx.className = 'rd-setTx';
+    const b1 = document.createElement('b'); b1.textContent = label; const s1 = document.createElement('small'); s1.textContent = sub; tx.append(b1, s1);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill rd-tog ' + (on ? 'green' : 'ghost'); b.textContent = on ? 'ON' : 'OFF';
+    b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!!on)); b.setAttribute('aria-label', label);
+    b.onclick = async () => {
+      b.disabled = true; const want = b.getAttribute('aria-checked') !== 'true';
+      let ok = true; try { ok = (await flip(want)) !== false; } catch (e) { console.warn('Notes: switch failed', label, e); ok = false; }
+      const v = ok ? want : !want; b.setAttribute('aria-checked', String(v)); b.textContent = v ? 'ON' : 'OFF';
+      b.classList.toggle('green', v); b.classList.toggle('ghost', !v); b.disabled = false;
+    };
+    r.append(tx, b); return r;
+  }
+  function mountSettings(host) {
+    const box = document.createElement('div'); box.className = 'rd-settings noteSettings';
+    const paint = () => {
+      box.textContent = '';
+      if (!Install.ok || !ONLINE) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'Notes work on the full game site.'; box.append(p); return; }
+      if (needsHome()) {
+        const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'On iPhone, add Tree Battle to your home screen to get notes when it’s your turn.';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pill green'; b.textContent = 'ADD TO HOME SCREEN'; b.onclick = () => Install.sheet();
+        box.append(p, b); return;
+      }
+      if (!pushOk()) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'This browser can’t show notes. Battles still show in MY BATTLES.'; box.append(p); return; }
+      const s0 = st();
+      box.append(row('Notes on this phone', 'Never 9 PM to 9 AM, 6 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
+      if (s0.on) for (const [k, label, sub] of KINDS) box.append(row(label, sub, s0.kinds[k] !== false, want => setKind(k, want)));
+    };
+    paint();
+    if (host) host.appendChild(box);
+    return box;
+  }
+
+  /* ---------- a tapped note opens the right place ---------- */
+  function go(where) {
+    if (where === 'advent') { if (typeof Locker !== 'undefined' && Locker.openAdvent) Locker.openAdvent(); }
+    else if (where === 'battles') openBattles();
+  }
+  if (Install.ok && navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.tb === 'open' && /^(battles|advent)$/.test(d.go || '')) { if (screen !== 'lobby') goLobby(); go(d.go); } });
+  (() => {
+    let q = null; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    if (q.get('from') !== 'note') return;
+    const where = q.get('go');
+    try { history.replaceState(null, '', location.pathname); } catch (e) { console.warn('Notes: could not tidy the address', e); }
+    if (/^(battles|advent)$/.test(where || '') && screen === 'lobby') setTimeout(() => go(where), 600);
+  })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(true); });
+  setInterval(() => seen(false), 60000);
+  setTimeout(() => { seen(true); recheck(); }, 1500);
+  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, _st: st, pushOk };
 })();
 </script>
 <script>
@@ -15329,7 +15542,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
   /* ---------------------------------------------------------------- notes (web push) */
   function pushSupported() {
     const w = win(), n = w && w.navigator, C = dep('CFG') || {};
-    return !!(w && n && 'serviceWorker' in n && 'PushManager' in w && 'Notification' in w && C.VAPID_PUBLIC_KEY && me() && online());
+    return !!(w && n && 'serviceWorker' in n && 'PushManager' in w && 'Notification' in w && C.VAPID_PUBLIC_KEY && C.RAID_PUSH && me() && online());
   }
   function keyBytes(b64) {
     const pad = '='.repeat((4 - b64.length % 4) % 4), raw = win().atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
@@ -15458,8 +15671,10 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
   function mountSettings(host) {
     const box = el('div', 'rd-settings');
     box.append(switchRow('Frasty visits', 'He sneaks up and throws snowballs now and then. Nothing is ever lost.', !prefs().raidsOff, setVisits));
-    if (pushSupported()) box.append(switchRow('Notes on this phone', 'A heads-up when Frasty raids. Two a day at most, never at night.', prefs().raidPush === 'on', want => (want ? enablePush() : disablePush())));
-    else box.append(el('p', 'rd-small', 'Notes are not available in this browser. Raids show here in the game.'));
+    if (pushSupported()) box.append(switchRow('Frasty raid notes', 'A heads-up when Frasty raids. Two a day at most, never at night.', prefs().raidPush === 'on', want => (want ? enablePush() : disablePush())));
+    const N = win().Notes;
+    if (N && N.mountSettings) { box.append(el('div', 'rd-kick noteHead', 'NOTES')); N.mountSettings(box); }
+    else if (!pushSupported()) box.append(el('p', 'rd-small', 'Notes are not available in this browser. Raids show here in the game.'));
     if (host) host.appendChild(box);
     return box;
   }
