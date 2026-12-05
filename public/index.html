@@ -265,6 +265,13 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .instCode{font-family:var(--disp);font-size:28px;letter-spacing:2px;color:#fff;margin:6px 0 2px}
 .instCodeInline{font-family:var(--disp);letter-spacing:1px;color:#fff}
 .instCard .instDone{display:block;width:100%}
+.instInline{margin:4px auto 0;padding-left:22px;max-width:360px;text-align:left;font-size:14px;line-height:1.45;color:#fff}
+.instInline li{margin:0 0 4px}
+.instInline li b{color:#ffd66b}
+.appTip .instMove{margin:8px auto 0;max-width:360px}
+.instOpen .instShare{animation:instPulse 1.1s ease-in-out infinite}
+@keyframes instPulse{50%{transform:scale(1.35)}}
+@media (prefers-reduced-motion:reduce){.instOpen .instShare{animation:none}}
 .noteKick{font-family:var(--disp);color:#7dffa0;text-align:center;font-size:14px;letter-spacing:1px;margin-bottom:2px}
 .noteLine{font-size:16px;font-weight:800;text-align:center;margin:0 0 8px;line-height:1.35}
 .noteSmall{font-size:13px;font-weight:700;color:#bfe3ff;text-align:center;margin:0 0 14px;line-height:1.35}
@@ -11339,7 +11346,7 @@ var Install = (() => {
   // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
   // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
   const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
-    (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android)));
+    (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android || typeof navigator.install === 'function')));
   // The home-screen app on iPhone keeps its own storage, so the player comes over once, by itself if it can.
   const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
 
@@ -11417,22 +11424,58 @@ var Install = (() => {
     if (inst) prepMove();
     if (home && showBring()) autoBring();
   }
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; paint(); });
+  // Chrome's own install arrives late sometimes: put the one-tap button back if the steps were already showing.
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; resetTip(); paint(); });
   addEventListener('appinstalled', () => { ask = null; store.set(K_NO, { no: Date.now(), installed: true }); paint(); });
   $('installNo').onclick = () => { store.set(K_NO, { no: Date.now() }); paint(); };
   $('bringNo').onclick = () => { store.set(K_BRING, { no: Date.now() }); paint(); };
   $('bringGo').onclick = pasteBring;
   $('installGo').onclick = async () => {
+    // Newer Chrome on computers can install from the button itself.
+    if (!IS_IOS && typeof navigator.install === 'function') {
+      try { await navigator.install(); store.set(K_NO, { no: Date.now(), installed: true }); paint(); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; console.warn('TB direct install failed, showing the steps', e); }
+    }
     if (ask) {
       const a = ask; ask = null;
       try { await a.prompt(); const c = await a.userChoice; if (c && c.outcome === 'accepted') store.set(K_NO, { no: Date.now(), installed: true }); }
       catch (e) { console.warn('TB install prompt failed', e); }
       paint(); return;
     }
-    // iPhone: the code is copied in this same tap, before the steps show.
-    const copied = IS_IOS && !IN_APP_BROWSER && Profile.me() && ONLINE ? copyMove() : Promise.resolve('');
-    sheet(copied);
+    // iPhone: the code is copied in this same tap, and the tip itself turns into the steps (no pop-up).
+    const copied = IS_IOS && !IN_APP_BROWSER && Profile.me() && ONLINE ? copyMove() : null;
+    inline(copied);
   };
+  // No website can open Add to Home Screen on an iPhone, so the tip shows only the taps Apple asks for, in place.
+  let tipText = '';
+  function resetTip() {
+    const tip = $('installTip'); if (!tip.classList.contains('instOpen')) return;
+    tip.classList.remove('instOpen'); tip.querySelector('span').innerHTML = tipText;
+    const mv = tip.querySelector('.instMove'); if (mv) mv.remove();
+    const go = $('installGo'); go.textContent = 'ADD TO HOME SCREEN'; go.hidden = false;
+  }
+  async function inline(copied) {
+    const tip = $('installTip'), tx = tip.querySelector('span'), go = $('installGo');
+    if (!tip.classList.contains('instOpen')) tipText = tx.innerHTML;
+    tip.classList.add('instOpen'); go.hidden = true;
+    if (kind === 'inapp') {
+      const how = `Tap ${DOTS} on this screen, then <b>Open in browser</b>, and add Tree Battle from there.`;
+      if (await copyLink(true)) { tx.innerHTML = `Link copied. ${how}`; return; }
+      tx.innerHTML = `${how} Or copy <b>${location.host}</b> into your browser.`;
+      go.textContent = 'COPY THE LINK'; go.hidden = false;
+      return;
+    }
+    tx.innerHTML = `<ol class="instInline">${(STEPS[kind] || STEPS['ios-other']).map(t => `<li>${t}</li>`).join('')}</ol>`;
+    if (!copied || !IS_IOS) return;
+    let mv = tip.querySelector('.instMove');
+    if (!mv) { mv = document.createElement('div'); mv.className = 'instMove'; mv.setAttribute('role', 'status'); tip.insertBefore(mv, go); }
+    mv.textContent = 'Getting your player ready…';
+    Promise.resolve(copied).then(code => {
+      if (code) mv.innerHTML = 'Your player is copied too. In the app, it comes over by itself or with one tap.';
+      else if (move && move.code) mv.innerHTML = `In the app, tap <b>PASTE MY PLAYER</b>, or type <b class="instCodeInline">${move.code.slice(0, 4)}-${move.code.slice(4)}</b>.`;
+      else { mv.innerHTML = 'Your player didn\'t copy. Check your connection and tap <b>COPY MY PLAYER</b>.'; go.textContent = 'COPY MY PLAYER'; go.hidden = false; }
+    });
+  }
 
   // Each browser's own steps: only buttons this player can see. Icons are drawn, not emoji.
   const SHARE_ICON = '<svg class="instShare" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 11H5v10h14V11h-1" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linejoin="round"/></svg>';
@@ -11492,9 +11535,10 @@ var Install = (() => {
     el.classList.add('show');
     done.focus();
   }
-  async function copyLink() {
-    try { await navigator.clipboard.writeText(location.origin + '/'); toast('Link copied. Paste it in your browser.', 2400); }
-    catch (e) { console.warn('TB could not copy the link', e); toast(location.origin.replace(/^https?:\/\//, ''), 3200); }
+  // quiet: the caller says what happened, so no toast. Returns whether the link really copied.
+  async function copyLink(quiet) {
+    try { await navigator.clipboard.writeText(location.origin + '/'); if (!quiet) toast('Link copied. Paste it in your browser.', 2400); return true; }
+    catch (e) { console.warn('TB could not copy the link', e); if (!quiet) toast(location.origin.replace(/^https?:\/\//, ''), 3200); return false; }
   }
   function close() { const el = document.getElementById('instSheet'); if (el) el.classList.remove('show'); const b = $('installGo'); if (b && !b.closest('[hidden]')) b.focus(); }
   addEventListener('keydown', e => { const el = document.getElementById('instSheet'); if (e.key === 'Escape' && el && el.classList.contains('show')) close(); });

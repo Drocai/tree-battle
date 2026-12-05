@@ -246,6 +246,11 @@ test('home-screen steps match the browser in hand, and the player moves into the
   assert.match(block, /tb_move/); assert.match(block, /Max-Age=86400/); assert.match(block, /readCookie\(\); if \(!code\) return;\s*dropCookie\(\);\s*try \{ await Profile\.useCode\(code\)/, 'the cookie is used once');
   assert.match(block, /navigator\.clipboard\.readText\(\)/, 'PASTE MY PLAYER reads the copied code');
   assert.match(game, /id="bringGo" type="button">PASTE MY PLAYER</);
+  // One tap: the home tip never opens a pop-up. Newer Chrome installs from the button; elsewhere the tip turns into the steps.
+  assert.match(block, /typeof navigator\.install === 'function'[\s\S]*?await navigator\.install\(\)/);
+  assert.match(block, /: null;\s*inline\(copied\);\s*\};/, 'the home button shows the steps in place');
+  assert.doesNotMatch(block, /\$\('installGo'\)\.onclick = async \(\) => \{[^]*?sheet\(copied\);\s*\};/, 'no pop-up from the home tip');
+  assert.match(block, /No website can open Add to Home Screen on an iPhone/);
   // The app's own player must load first, so a player who already has battles there is never replaced.
   assert.match(block, /async function autoBring\(\) \{[\s\S]*?await Profile\.ready\(8000\);\s*if \(!showBring\(\)\) \{ paint\(\); return; \}\s*const code = readCookie\(\)/, 'the cookie waits for the app player to load');
   assert.match(block, /async function pasteBring\(\) \{[\s\S]*?readText\(\)[\s\S]*?await Profile\.ready\(8000\);\s*if \(!showBring\(\)\) \{ paint\(\); return; \}/, 'the paste reads during the tap, then waits for the app player');
