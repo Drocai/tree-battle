@@ -80,3 +80,43 @@ begin
   return jsonb_build_object('match', to_jsonb(v_row), 'seat', 'B', 'token', v_tok);
 end $$;
 revoke all on function tree_pf_auth(uuid, uuid), tree_pf_new_device(uuid), tree_pf_out(tree_profiles, uuid) from public;
+
+-- Match columns and rule helpers the result cards read (copied from the live database on Dec 5, 2026).
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
+end $$;
+alter table tree_matches add column a_shots jsonb, add column b_shots jsonb, add column a_hits integer not null default 0,
+  add column b_hits integer not null default 0, add column reveal jsonb;
+alter table tree_match_secrets add column a_pieces jsonb, add column b_pieces jsonb;
+create function tree_piece_len(t text) returns integer language sql immutable set search_path to 'public' as $$
+  select case t when 'top' then 4 when 'lig' then 3 when 'gar' then 2 when 'orn' then 1 end
+$$;
+create function tree_clean_name(p text) returns text language sql immutable set search_path to 'public' as $$
+  select coalesce(nullif(upper(left(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9 ._-]', '', 'g'), 16)), ''), 'PLAYER')
+$$;
+create function tree_board_map(p_pieces jsonb) returns jsonb language plpgsql immutable set search_path to 'public' as $$
+declare
+  pc jsonb; len int; r int; c int; v boolean; i int; rr int; cc int; k text;
+  m jsonb := '{}'::jsonb; n_top int := 0; n_lig int := 0; n_gar int := 0; n_orn int := 0;
+begin
+  if p_pieces is null or jsonb_typeof(p_pieces) <> 'array' or jsonb_array_length(p_pieces) <> 8 then
+    raise exception 'Hang every decoration first';
+  end if;
+  for pc in select value from jsonb_array_elements(p_pieces) loop
+    len := tree_piece_len(pc->>'type');
+    if len is null then raise exception 'Unknown decoration'; end if;
+    r := (pc->>'r')::int; c := (pc->>'c')::int; v := coalesce((pc->>'vert')::boolean, false);
+    for i in 0 .. len - 1 loop
+      rr := r + case when v then i else 0 end;
+      cc := c + case when v then 0 else i end;
+      if rr not between 0 and 7 or cc not between 0 and 7 then raise exception 'Decoration hangs off the tree'; end if;
+      k := rr || ',' || cc;
+      if m ? k then raise exception 'Decorations overlap'; end if;
+      m := m || jsonb_build_object(k, pc->>'type');
+    end loop;
+    case pc->>'type' when 'top' then n_top := n_top + 1; when 'lig' then n_lig := n_lig + 1;
+                     when 'gar' then n_gar := n_gar + 1; else n_orn := n_orn + 1; end case;
+  end loop;
+  if n_top <> 1 or n_lig <> 1 or n_gar <> 1 or n_orn <> 5 then raise exception 'Hang every decoration first'; end if;
+  return m;
+end $$;

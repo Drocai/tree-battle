@@ -20,6 +20,12 @@
   from = "/c"
   to = "/index.html"
   status = 200
+# A shared result: /r/CARDID opens the game; the result-card edge function adds that battle's preview
+# and serves /r/CARDID.jpg itself.
+[[redirects]]
+  from = "/r/*"
+  to = "/index.html"
+  status = 200
 
 # The vendored database library has its version in its name, so it can be cached for a year.
 [[headers]]

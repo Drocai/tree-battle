@@ -82,7 +82,8 @@ test('the /c dare link has its own honest preview', async () => {
     assert.equal(m.title, 'Tree Battle: decorate your tree, dare someone to knock it down');
     assert.equal(m.desc, 'A free Christmas game for two. Plays in your browser, nothing to download.');
     assert.equal(m.img, 'dare');
-    assert.match(metaTags(m, u(path)), /\/og\/dare\.png/);
+    assert.equal(m.ext, 'jpg');
+    assert.match(metaTags(m, u(path)), /\/og\/dare\.jpg/);
   }
   assert.equal(await buildMeta(u('/cards')), null);
 });

@@ -12,3 +12,13 @@ test('keep-players database change passes its checks', { skip: !url && 'TB_PG_UR
   psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql',
        '-f', 'supabase/migrations/20261205000000_keep_players.sql', '-f', 'tests/sql/keep-players.test.sql');
 });
+
+// Result cards build on keep-players. Same file, so the two never share the database at once.
+test('result-cards database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The new migration runs twice: applying it again must change nothing.
+  psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql',
+       '-f', 'supabase/migrations/20261206000000_result_cards.sql', '-f', 'supabase/migrations/20261206000000_result_cards.sql',
+       '-f', 'tests/sql/result-cards.test.sql');
+});

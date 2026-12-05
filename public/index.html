@@ -330,6 +330,7 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .wMove p{margin:4px 6px 8px}
 .shareRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.shareRow .pill{flex:1 1 140px}
 .pill.resumeTurn{animation:ivPulse 1.2s ease-in-out infinite}
+.rcPic{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:14px;margin:4px 0 10px;background:#0b1a2e;box-shadow:0 4px 0 rgba(0,0,0,.3)}
 .mbList{display:grid;gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
 .mbRow{display:flex;gap:8px;align-items:stretch}
 .mbOpen{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;padding:9px 12px;min-height:58px;border-radius:16px;border:2px solid rgba(255,214,107,.4);background:rgba(4,14,34,.6);color:#fff;font:inherit;cursor:pointer}
@@ -544,6 +545,8 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .shQrBtn .shIco{background:rgba(255,255,255,.45)}
 .shCopy{--a:#5f86c8;--b:#264f94;--c:#13305e;--sh:#0a1c3c}
 .shSave{--a:#ffb36b;--b:#e07a1f;--c:#9a4a08;--sh:#5a2a00}
+.shStory{--a:#ff9ad0;--b:#d63a8f;--c:#8a1458;--sh:#4e0832}
+.shX{--a:#5a5f6a;--b:#2a2d34;--c:#15171c;--sh:#06070a}
 .shMore{--a:#1a3566;--b:#0f2448;--c:#0a1a36;--sh:#050e20}
 .shSend{--a:#5fe39a;--b:#139a52;--c:#07602f;--sh:#033a1b;grid-column:1/-1;min-height:76px}
 .shSend .shLbl{font-size:21px}
@@ -1928,6 +1931,18 @@ html.st-lock,html.st-lock body{overflow:hidden}
     </div>
   </div>
 </div>
+<div class="overlay" id="rcWelcome" role="dialog" aria-labelledby="rcHead">
+  <div class="ivWrap">
+    <div class="ivHead" id="rcHead">A Tree Battle was shared with you</div>
+    <img class="rcPic" id="rcPic" alt="Both trees after the battle, every hit" width="1200" height="630">
+    <div class="ivSub">Think you can do better? Decorate your own tree and dare anyone. Free.</div>
+    <div class="ivBtns">
+      <button class="pill green big" id="rcDare" type="button">DECORATE &amp; DARE</button>
+      <button class="pill blue" id="rcFrasty" type="button">BATTLE FRASTY</button>
+      <button class="linkBtn" id="rcClose" type="button">Look around first</button>
+    </div>
+  </div>
+</div>
 <div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
   <div class="ivWrap">
     <div class="ivHead">Who's the dare from?</div>
@@ -2037,7 +2052,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #rcWelcome.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -2943,6 +2958,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
       whatsapp: 'https://wa.me/?text=' + enc(msg),
       messenger: url ? 'fb-messenger://share/?link=' + enc(url) : '',
       facebook: url ? 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url) : '',
+      x: url ? 'https://x.com/intent/post?text=' + enc(String(o.text || '').split(url).join('').trim()) + '&url=' + enc(url) : '',
     };
   }
   function isPhone() {
@@ -2979,6 +2995,8 @@ if (typeof module !== 'undefined') module.exports = Paint;
     copy: sv(`<path d="M13.5 18.5l5-5" ${ST}/><path d="M11.5 15l-3 3a4 4 0 0 0 5.6 5.6l3-3" ${ST}/><path d="M20.5 17l3-3a4 4 0 0 0-5.6-5.6l-3 3" ${ST}/>`),
     more: sv(`<path d="M16 4v14M10.5 9.5L16 4l5.5 5.5" ${ST}/><path d="M10 14H7v13h18V14h-3" ${ST}/>`),
     save: sv(`<path d="M16 4v15M10.5 13.5L16 19l5.5-5.5" ${ST}/><path d="M6 22v5h20v-5" ${ST}/>`),
+    x: sv('<rect x="4" y="4" width="24" height="24" rx="6" fill="#fff"/><path d="M9.5 9h4.2l9 14h-4.2z" fill="#111"/><path d="M22.4 9l-5.6 6.3M9.6 23l5.6-6.3" stroke="#111" stroke-width="2" stroke-linecap="round"/>'),
+    story: sv(`<rect x="7" y="3.5" width="18" height="25" rx="4" ${ST}/><circle cx="16" cy="15" r="4.2" ${ST}/><circle cx="21" cy="8.5" r="1.2" fill="#fff"/>`),
   };
   const BULBS = ['#ff4d5e', '#ffd66b', '#5fe07a', '#6fb6ff', '#ff9a3c', '#ff4d5e', '#ffd66b', '#5fe07a', '#6fb6ff'];
   function lightsSVG() {
@@ -3055,6 +3073,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
     if (ch === 'qr') { showQR(true); emit('qr'); return; }
     if (ch === 'copy') { copy(b); emit('copy'); return; }
     if (ch === 'more') { more(); return; }
+    if (ch === 'story') { story(); return; }
     emit(ch); // sms, email, whatsapp, messenger, facebook, save: the anchor does the work
     status(ch === 'save' ? 'Picture saved. Share it anywhere!' : '');
   }
@@ -3082,14 +3101,38 @@ if (typeof module !== 'undefined') module.exports = Paint;
 
   async function more() {
     // The link rides inside the words, last, and never in the url field: Messages can drop or swap a url field,
-    // and a link at the end of the words is what it turns into a card.
+    // and a link at the end of the words is what it turns into a card. No picture file rides along: with a file,
+    // Facebook, Instagram and Messages drop the words and the link. The link's own preview shows the picture.
     const data = { title: cur.title || 'Tree Battle', text: cur.message };
-    if (canSharePic(cur.file)) data.files = [cur.file];   // same phone-only rule as the label and caption
     try { await root.navigator.share(data); emit('more'); }
     catch (err) {
       if (err && err.name === 'AbortError') { console.warn('ShareSheet: share menu closed without sending', err); return; }
       console.warn('ShareSheet: system share failed', err);
       status('The share menu is not available here. Try another button.');
+    }
+  }
+
+  // Instagram and TikTok take no links in posts: the picture goes alone through the share menu, and the link
+  // is copied first so the player can paste it into a link sticker. Both start in the same tap, as phones require.
+  async function story() {
+    const url = cur.url, file = cur.file;
+    // The copy's result is caught at once, so a refused clipboard never goes unhandled while the share menu is open.
+    let copied = null;
+    try {
+      if (url && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        copied = Promise.resolve(root.navigator.clipboard.writeText(url))
+          .then(() => true, err => { console.warn('ShareSheet: link copy for the story failed', err); return false; });
+      }
+    } catch (err) { console.warn('ShareSheet: could not copy the link for the story', err); }
+    try {
+      await root.navigator.share({ files: [file] });
+      emit('story');
+      const ok = copied ? await copied : false;
+      status(ok ? 'Link copied. In your story, add a Link sticker and paste it.' : 'Picture sent. Add the link in a Link sticker so friends can play.');
+    } catch (err) {
+      if (err && err.name === 'AbortError') { console.warn('ShareSheet: share menu closed without posting the picture', err); return; }
+      console.warn('ShareSheet: picture share failed', err);
+      status('Tap SAVE PICTURE, then post it from your photos.');
     }
   }
 
@@ -3138,7 +3181,8 @@ if (typeof module !== 'undefined') module.exports = Paint;
       tile('whatsapp', 'shWa', 'WHATSAPP', 'Send in a chat', L.whatsapp, '_blank'),
     ];
     if (phone && L.messenger) tiles.push(tile('messenger', 'shMsg', 'MESSENGER', 'Send in a Facebook chat', L.messenger, custom));
-    if (L.facebook) tiles.push(tile('facebook', 'shFb', 'FACEBOOK', 'Post it for everyone', L.facebook, '_blank'));
+    if (L.facebook) tiles.push(tile('facebook', 'shFb', 'FACEBOOK', 'Post it with its picture', L.facebook, '_blank'));
+    if (L.x) tiles.push(tile('x', 'shX', 'X', 'Post it with its picture', L.x, '_blank'));
     tiles.push(tile('qr', 'shQrBtn', 'QR CODE', 'Scan it with a phone', '', ''));
     tiles.push(tile('copy', 'shCopy', copyLabel(cur.text, cur.url), 'Paste it anywhere', '', ''));
     if (cur.file && root.URL && root.URL.createObjectURL) {
@@ -3147,17 +3191,18 @@ if (typeof module !== 'undefined') module.exports = Paint;
         tiles.push(tile('save', 'shSave', 'SAVE PICTURE', 'Keep the picture', objUrl, '').replace('<a ', `<a download="${esc(cur.file.name || 'tree-battle.png')}" `));
       } catch (e) { console.warn('ShareSheet: could not prepare picture download', e); }
     }
-    // The system share menu is the only way to send the picture itself, so where it can, it comes first.
+    // Every app button sends the words and the link, and the link's preview shows the picture.
+    // Instagram and TikTok take pictures, not links, so they get their own button that posts the picture itself.
     const withPic = canSharePic(cur.file);
     const canShare = typeof root.navigator.share === 'function';
-    if (withPic) tiles.unshift(tile('more', 'shMore', 'SHARE WITH PICTURE', 'Picture and link, any app', '', ''));
-    else if (canShare && phone && !framed) tiles.unshift(tile('more', 'shMore shSend', 'SEND IT', 'Messages or any app', '', ''));
+    if (canShare && phone && !framed) tiles.unshift(tile('more', 'shMore shSend', 'SEND IT', 'Messages, Facebook or any app', '', ''));
     else if (canShare) tiles.push(tile('more', 'shMore', 'MORE...', 'Other apps', '', ''));
+    if (withPic) tiles.splice(canShare && phone && !framed ? 1 : 0, 0, tile('story', 'shStory', 'SAVE FOR STORY', 'Instagram or TikTok', '', ''));
     const picRow = sheet.querySelector('.shPicRow');
     picRow.hidden = !objUrl;
     if (objUrl) {
       picRow.querySelector('.shPic').src = objUrl;
-      picRow.querySelector('.shPicCap').textContent = withPic ? 'This picture goes along when you tap SHARE WITH PICTURE.' : 'Tap SAVE PICTURE to keep this picture, then add it to your text or post.';
+      picRow.querySelector('.shPicCap').textContent = withPic ? 'For Instagram or TikTok, tap SAVE FOR STORY: it posts this picture and copies the link for a Link sticker.' : 'Tap SAVE PICTURE to keep this picture for a post.';
     }
 
     sheet.querySelector('.shTitle').textContent = o.heading || HEADINGS[cur.kind] || 'SHARE';
@@ -7666,6 +7711,48 @@ const Art = (() => {
     s += `<text x="540" y="1300" text-anchor="middle" ${font} font-size="44" fill="#ffe08a" stroke="#3a1800" stroke-width="4" paint-order="stroke">${esc(footer)}</text>`;
     return s + `</svg>`;
   }
+  // The link-preview picture for a shared result (1200x630, the size Facebook, Messages, WhatsApp and X show):
+  // both trees side by side, or one tree with the score beside it. Same boards as shareCard.
+  function linkCard({ title, sub, boards, footer, foot2 }) {
+    const W = 1200, H = 630, two = boards.length > 1;
+    const G = two ? 330 : 400, gy = two ? 190 : 170, cs = G / 8;
+    const nest = (svg, x, y, w, h) => svg.replace('<svg ', `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" `);
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const font = `font-family="LilitaCard,'Lilita One',Impact,sans-serif"`;
+    const fs = Math.min(66, Math.floor(1900 / Math.max(10, String(title).length)));
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs()}<style>@font-face{font-family:'LilitaCard';src:url(data:font/ttf;base64,${typeof LILITA_B64 === 'string' ? LILITA_B64 : ''}) format('truetype')}</style>
+      <linearGradient id="tb-cardTitle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffd65a"/><stop offset="1" stop-color="#e08a12"/></linearGradient></defs>`;
+    s += `<rect width="${W}" height="${H}" fill="url(#tb-sky)"/>`;
+    for (let i = 0; i < 50; i++) s += `<circle cx="${(i * 197) % W}" cy="${(i * 131) % H}" r="${2 + (i % 4)}" fill="#fff" opacity="${.25 + (i % 3) * .2}"/>`;
+    s += nest(garlandBar(14), -10, 0, W + 20, 64);
+    s += `<text x="600" y="${two ? 128 : 118}" text-anchor="middle" ${font} font-size="${fs}" fill="url(#tb-cardTitle)" stroke="#5a2a00" stroke-width="5" paint-order="stroke">${esc(title)}</text>`;
+    const drawBoard = (b, bi, gx) => {
+      if (b.label && two) {
+        const lf = Math.min(36, Math.floor(G * 1.7 / Math.max(6, b.label.length)));
+        s += `<text x="${f(gx + G / 2)}" y="${gy - 14}" text-anchor="middle" ${font} font-size="${lf}" fill="${b.won ? '#ffe08a' : '#ffffff'}" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(b.label)}</text>`;
+      }
+      s += `<rect x="${f(gx - 10)}" y="${gy - 10}" width="${G + 20}" height="${G + 20}" rx="20" fill="url(#tb-goldbar)"/>`;
+      s += `<clipPath id="tb-lclip${bi}"><rect x="${f(gx)}" y="${gy}" width="${G}" height="${G}" rx="13"/></clipPath><g clip-path="url(#tb-lclip${bi})">${nest(richTree(7 + bi, { bare: true }), gx, gy, G, G)}`;
+      for (let i = 1; i < 8; i++) s += `<path d="M${f(gx + i * cs)} ${gy} V${gy + G} M${f(gx)} ${f(gy + i * cs)} H${f(gx + G)}" stroke="rgba(255,255,255,.18)" stroke-width="2"/>`;
+      s += `</g>`;
+      for (const p of b.treePieces) { const len = PIECES[p.type].len; s += nest(piece(p.type, len, p.vert, p.hue || 0), gx + p.c * cs, gy + p.r * cs, p.vert ? cs : cs * len, p.vert ? cs * len : cs); }
+      for (const k of b.misses) { const [r, c] = parseKey(k); s += nest(missMark(), gx + c * cs + cs * .15, gy + r * cs + cs * .15, cs * .7, cs * .7); }
+      for (const k of b.hits) { const [r, c] = parseKey(k); s += nest(crackMark(), gx + c * cs + cs * .05, gy + r * cs + cs * .05, cs * .9, cs * .9); }
+      if (b.caption && two) s += `<text x="${f(gx + G / 2)}" y="${gy + G + 46}" text-anchor="middle" ${font} font-size="30" fill="#ffffff" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(b.caption)}</text>`;
+    };
+    if (two) {
+      boards.forEach((b, bi) => drawBoard(b, bi, bi ? W - 150 - G : 150));
+      s += `<circle cx="600" cy="${gy + G / 2}" r="46" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="600" y="${gy + G / 2 + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    } else {
+      drawBoard(boards[0], 0, 110);
+      const cx = 860;
+      const fit = (t, max) => Math.min(max, Math.floor(1100 / Math.max(10, String(t).length)));
+      s += `<text x="${cx}" y="320" text-anchor="middle" ${font} font-size="${fit(sub, 42)}" fill="#ffffff" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(sub)}</text>`;
+      if (foot2) s += `<text x="${cx}" y="400" text-anchor="middle" ${font} font-size="${fit(foot2, 34)}" fill="#ffe08a" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(foot2)}</text>`;
+    }
+    s += `<text x="600" y="${H - 22}" text-anchor="middle" ${font} font-size="34" fill="#ffe08a" stroke="#3a1800" stroke-width="4" paint-order="stroke">${esc(footer)}</text>`;
+    return s + `</svg>`;
+  }
   function missMark() {
     return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 26 C64 24 76 34 74 46 C84 52 80 68 68 70 C62 80 44 80 38 72 C24 74 18 60 26 52 C20 40 32 28 44 32 C46 28 48 27 50 26 Z" fill="#eef4ff" opacity=".85"/><circle cx="22" cy="34" r="4" fill="#eef4ff" opacity=".7"/><circle cx="80" cy="30" r="3" fill="#eef4ff" opacity=".7"/><circle cx="78" cy="80" r="4" fill="#eef4ff" opacity=".6"/></svg>`;
   }
@@ -7878,7 +7965,7 @@ const Art = (() => {
     return s + `<circle cx="100" cy="100" r="22" fill="#fffde8"/></svg>`;
   }
   function setPalette(cols) { ORN.splice(0, ORN.length, ...cols); }
-  return { setPalette, extraDefs, richTree, weaponIcon, santaHead, santaFly, snowmanAvatar, playerAvatar, coin, gift, chimney, garlandBar, tinselBolt, burst, defs, piece, tree, hitMark, hitSprite, shareCard, missMark, crackMark, snowball, firework, strand, logo, stepIcon, speaker, pickerIcon, bauble, star };
+  return { setPalette, extraDefs, richTree, weaponIcon, santaHead, santaFly, snowmanAvatar, playerAvatar, coin, gift, chimney, garlandBar, tinselBolt, burst, defs, piece, tree, hitMark, hitSprite, shareCard, linkCard, missMark, crackMark, snowball, firework, strand, logo, stepIcon, speaker, pickerIcon, bauble, star };
 })();
 
 /* =====================================================================
@@ -9068,7 +9155,10 @@ function showResult(m) {
   $('overlay').classList.add('show');
 }
 // kind 'tree': your own finished tree with the hits it took. kind 'battle': both trees side by side.
+// The tall picture to post or save. The 1200x630 link-preview picture is drawn by our server from the
+// battle itself (supabase/functions/tree-result-card), with the same words and Art.linkCard.
 function resultCardSVG(kind = 'battle') {
+  const card = Art.shareCard;
   const m = lastResult; if (!m) return null;
   const me = game ? game.seat : 'A', op = oppOf(me), win = m.over.winner === me;
   const raw = (me === 'A' ? m.a_name : m.b_name) || '', opN = (op === 'A' ? m.a_name : m.b_name) || (m.code === 'VS CPU' ? 'Frasty' : 'Friend');
@@ -9085,14 +9175,14 @@ function resultCardSVG(kind = 'battle') {
   const h2h = game && game.kind === 'online' ? h2hLine(m) : `${myN}: ${myShots.length} ${myShots.length === 1 ? 'throw' : 'throws'}, ${acc}% on target`;
   if (kind === 'tree') {
     const b = board(me), left = BOARD_CELLS - b.knocked;
-    return Art.shareCard({
+    return card({
       title: win ? `${myTree[0].toUpperCase() + myTree.slice(1)} beat ${opN}!` : `${opN} crushed ${myTree}!`,
       sub: win ? `${left} of ${BOARD_CELLS} decorations still standing` : `${I} knocked ${m[me.toLowerCase() + '_hits']} of ${opN}'s ${BOARD_CELLS}`,
       boards: [b], foot2: h2h, footer,
     });
   }
   const mine = board(me), theirs = board(op);
-  return Art.shareCard({
+  return card({
     title: win ? `${I} crushed ${opN}!` : `${opN} crushed ${named ? raw : 'me'}!`,
     sub: 'Both trees after the battle, every hit',
     boards: [
@@ -9110,6 +9200,43 @@ function svgToPng(svg, w, h) {
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
+// Which battle the server should draw. A friend battle is named by its code and our seat token: the server
+// reads the match itself. A battle against Frasty lives only on this device, so its two trees and the throws
+// are sent, and the server checks them like a real match. Null when this result can't be drawn.
+function resultCardBattle(m, g) {
+  if (!m || !m.over || (m.over.winner !== 'A' && m.over.winner !== 'B')) return null;
+  if (g && g.kind === 'online') return g.match && g.match.code === m.code && g.token ? { code: m.code, seat: g.token } : null;
+  if (m.code !== 'VS CPU' || !m.reveal || !m.reveal.a || !m.reveal.b) return null;
+  const keys = s => shotsOf(m, s).map(x => x.k);
+  return { battle: { me: 'A', cpu: true, a_name: m.a_name || '', b_name: m.b_name || '',
+    a_pieces: slimPieces(m.reveal.a), b_pieces: slimPieces(m.reveal.b), a_shots: keys('A'), b_shots: keys('B') } };
+}
+// One saved card per result and kind: sharing the same result twice reuses the first link.
+const resultCards = new WeakMap();
+// The result's own link, /r/CARDID, whose preview shows this battle's picture. Null when it can't be saved
+// (no player yet, offline, a portal build, the server says no): the caller falls back to the plain link.
+// The device sends only which battle it was; our server draws the picture, so nobody can swap in their own.
+async function resultCardLink(kind, result) {
+  if (!ONLINE || !siteLink('/') || !result) return null;
+  let per = resultCards.get(result); if (!per) resultCards.set(result, per = {});
+  if (!per[kind]) per[kind] = (async () => {
+    const me = store.get('TB_PROFILE_V1'), UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!me || !UUID.test(me.id) || !UUID.test(me.token)) return null;
+    const which = resultCardBattle(result, game); if (!which) return null;
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const r = await fetch(CFG.SUPABASE_URL + '/functions/v1/tree-result-card', {
+        method: 'POST', signal: ctl.signal,
+        headers: { apikey: CFG.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ id: me.id, token: me.token, kind, ...which }),
+      });
+      const out = await r.json().catch(() => null);
+      if (!r.ok || !out) throw new Error((out && out.error) || 'Card not saved');
+      return typeof out.id === 'string' && /^[A-Za-z0-9]{10}$/.test(out.id) ? siteLink('/r/' + out.id) : null;
+    } finally { clearTimeout(timer); }
+  })().catch(e => { console.warn('TB result card not saved, sharing the plain link', e); per[kind] = null; return null; });
+  return per[kind];
+}
 // The picture takes a moment to draw. Words, link and picture are all taken from the same result up front,
 // and the sheet opens only if that result is still on screen and no newer share tap came in meanwhile.
 let shareSeq = 0;
@@ -9117,12 +9244,16 @@ async function shareResult(kind) {
   const svg = resultCardSVG(kind); if (!svg) return;
   const seq = ++shareSeq, result = lastResult, text = resultHeadline(kind), url = shareLink(kind);
   let file = null;
-  try {
-    const blob = await svgToPng(svg, 1080, 1350);
-    file = new File([blob], kind === 'tree' ? 'my-tree.png' : 'tree-battle.png', { type: 'image/png' });
-  } catch (e) { console.warn('TB share picture failed', e); }
+  const slow = setTimeout(() => { if (seq === shareSeq) toast('Making your card...', 1600); }, 900);
+  const [link] = await Promise.all([
+    resultCardLink(kind, result),
+    svgToPng(svg, 1080, 1350)
+      .then(blob => { file = new File([blob], kind === 'tree' ? 'my-tree.png' : 'tree-battle.png', { type: 'image/png' }); })
+      .catch(e => console.warn('TB share picture failed', e)),
+  ]);
+  clearTimeout(slow);
   if (seq !== shareSeq || result !== lastResult || !$('overlay').classList.contains('show')) return;
-  ShareSheet.open({ title: 'Tree Battle', text, url, subject: 'Tree Battle', kind, file });
+  ShareSheet.open({ title: 'Tree Battle', text, url: link || url, subject: 'Tree Battle', kind, file });
 }
 $('btnShareResult').onclick = () => shareResult('battle');
 $('btnShareTree').onclick = () => shareResult('tree');
@@ -9690,6 +9821,35 @@ async function openBattle(code) {
   const ok = await resumeGame(true, true);
   if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
 }
+// The words over a shared card's picture, from the names the server kept. Null when there's nothing to say.
+// Every name goes through the same kindness check as names in battles: an unkind one is left out.
+function sharedCardTitle(c) {
+  const raw = (c && c.info) || {}, ok = v => (typeof v === 'string' && v ? Kind.name(v, '') : '');
+  const i = { by: ok(raw.by), vs: ok(raw.vs), w: ok(raw.w), l: ok(raw.l), r: raw.r };
+  if (c && c.kind === 'tree' && i.by) return i.vs ? (i.r === 'w' ? `${i.by}'s tree beat ${i.vs}!` : `${i.by}'s tree after a battle with ${i.vs}`) : `${i.by}'s Christmas tree`;
+  if (c && c.kind === 'battle' && i.w && i.l) return `${i.w} crushed ${i.l}!`;
+  return null;
+}
+function sharedCard(id) {
+  $('rcPic').src = '/r/' + id + '.jpg';
+  $('rcWelcome').classList.add('show'); $('rcDare').focus();
+  if (ONLINE) new RemoteGame().rpc('tree_result_card_meta', { p_card: id })
+    .then(c => { const t = sharedCardTitle(c); if (t) $('rcHead').textContent = t; })
+    .catch(e => console.warn('TB shared card details unavailable', e));
+}
+const closeShared = () => $('rcWelcome').classList.remove('show');
+$('rcDare').onclick = () => { closeShared(); $('btnCreate').click(); };
+$('rcFrasty').onclick = () => { closeShared(); $('btnSolo').click(); };
+$('rcClose').onclick = closeShared;
+$('rcWelcome').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closeShared(); return; }
+  if (e.key !== 'Tab') return;   // Tab stays inside the welcome while it is open
+  const f = [...$('rcWelcome').querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('btnBattles').onclick = () => openBattles();
 $('mbClose').onclick = closeBattles;
 $('mbNew').onclick = () => { $('myBattles').classList.remove('show'); $('btnCreate').click(); };
@@ -9853,6 +10013,12 @@ else (() => {
   else if (/^\/c\/?$/.test(location.pathname) && ONLINE && !CFG.PORTAL) {
     try { history.replaceState(null, '', '/' + location.search + location.hash); } catch (e) { console.warn('TB could not tidy the /c address', e); }
     startDare();
+  }
+  // /r/CARDID is a shared result: show that battle's picture and offer a tree of their own.
+  else if (/^\/r\/[A-Za-z0-9]{10}\/?$/.test(location.pathname)) {
+    const id = location.pathname.split('/')[2].toUpperCase();
+    try { history.replaceState(null, '', '/' + location.search + location.hash); } catch (e) { console.warn('TB could not tidy the /r address', e); }
+    sharedCard(id);
   }
 })();
 window.TreeBattle = { Art, applyTurn, autoPieces, cpuMove, newMatch, validBoard, validPieces, boardMap, fatPieces, slimPieces, LocalGame, BOARD_CELLS, WEAPONS, resultCardSVG };

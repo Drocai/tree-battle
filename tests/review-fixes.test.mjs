@@ -55,11 +55,12 @@ test('the picture rides along only where the system share menu can carry it', ()
   assert.equal(make({ canShare: () => { throw new Error('nope'); } })(file), false);
 });
 
-test('the share sheet shows the real picture and puts picture sharing first', () => {
+test('the share sheet shows the real picture and gives Instagram and TikTok their own picture button', () => {
   assert.match(game, /<div class="shLab">THE MESSAGE THEY GET<\/div>/);
   assert.doesNotMatch(game, /THIS IS WHAT THEY GET/);
   assert.match(game, /<div class="shPicRow" hidden><img class="shPic"/);
-  assert.match(game, /if \(withPic\) tiles\.unshift\(tile\('more', 'shMore', 'SHARE WITH PICTURE'/);
+  assert.doesNotMatch(game, /SHARE WITH PICTURE/);
+  assert.match(game, /if \(withPic\) tiles\.splice\([^;]*tile\('story', 'shStory', 'SAVE FOR STORY', 'Instagram or TikTok'/);
   assert.match(game, /picRow\.querySelector\('\.shPic'\)\.src = objUrl;/);
   assert.match(game, /if \(stuck\) picRow\.hidden = true;/);
 });
@@ -102,7 +103,7 @@ test('a result share opens only for the result still on screen', () => {
   const src = pick('async function shareResult', '\n}\n');
   assert.match(src, /const seq = \+\+shareSeq, result = lastResult, text = resultHeadline\(kind\), url = shareLink\(kind\);/);
   assert.match(src, /if \(seq !== shareSeq \|\| result !== lastResult \|\| !\$\('overlay'\)\.classList\.contains\('show'\)\) return;/);
-  assert.match(src, /ShareSheet\.open\(\{ title: 'Tree Battle', text, url,/);
+  assert.match(src, /ShareSheet\.open\(\{ title: 'Tree Battle', text, url: link \|\| url,/);
 });
 
 test('an old check never deletes a newer saved match', () => {
@@ -147,11 +148,38 @@ test('a shared result preview promises only what the link opens', async () => {
   assert.doesNotMatch(m.desc, /See both trees/);
 });
 
-test('MORE only attaches the picture where the sheet offered it (phones, not framed)', () => {
+test('SEND IT never attaches the picture, so every app keeps the words and the link', () => {
   const i = game.indexOf('async function more()');
-  const body = game.slice(i, game.indexOf('function showQR', i));
-  assert.match(body, /if \(canSharePic\(cur\.file\)\) data\.files = \[cur\.file\]/);
-  assert.doesNotMatch(body, /navigator\.canShare\(/);
+  const body = game.slice(i, game.indexOf('async function story()', i));
+  assert.doesNotMatch(body, /files/);
+  assert.match(body, /const data = \{ title: cur\.title \|\| 'Tree Battle', text: cur\.message \};/);
+});
+
+test('SAVE FOR STORY copies the link and shares the picture in the same tap', async () => {
+  const i = game.indexOf('async function story()');
+  const src = game.slice(i, game.indexOf('\n  function showQR', i));
+  const calls = [], st = [];
+  const nav = { clipboard: { writeText: u => { calls.push(['copy', u]); return Promise.resolve(); } }, share: d => { calls.push(['share', d]); return Promise.resolve(); } };
+  const story = new Function('root', 'cur', 'emit', 'status', src + 'return story;')({ navigator: nav }, { url: 'https://tree-battle.netlify.app/r/ABCDEFGHJK', file: { name: 'x.png' } }, () => {}, t => st.push(t));
+  await story();
+  assert.deepEqual(calls.map(c => c[0]), ['copy', 'share']);
+  assert.equal(calls[0][1], 'https://tree-battle.netlify.app/r/ABCDEFGHJK');
+  assert.deepEqual(Object.keys(calls[1][1]), ['files']);   // the picture alone: Instagram drops anything else
+  assert.match(st.at(-1), /Link sticker/);
+});
+
+test('SAVE FOR STORY: a refused clipboard is handled at once, even while the share menu is open', async () => {
+  const i = game.indexOf('async function story()');
+  const src = game.slice(i, game.indexOf('\n  function showQR', i));
+  const st = [], unhandled = [];
+  const onU = r => unhandled.push(r); process.on('unhandledRejection', onU);
+  const nav = { clipboard: { writeText: () => Promise.reject(new Error('denied')) }, share: () => new Promise(r => setTimeout(r, 20)) };
+  const story = new Function('root', 'cur', 'emit', 'status', src + 'return story;')({ navigator: nav }, { url: 'https://tree-battle.netlify.app/r/ABCDEFGHJK', file: { name: 'x.png' } }, () => {}, t => st.push(t));
+  await story();
+  await new Promise(r => setTimeout(r, 10));
+  process.off('unhandledRejection', onU);
+  assert.equal(unhandled.length, 0);
+  assert.match(st.at(-1), /^Picture sent/);
 });
 
 test('inside a frame (itch.io) the body scrolls, so the home screen never freezes', () => {

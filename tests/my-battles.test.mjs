@@ -42,7 +42,7 @@ test('the share menu gets the link inside the words, never in a url field Messag
 });
 
 test('on a phone, SEND IT comes first and opens Messages or any app', () => {
-  assert.match(game, /else if \(canShare && phone && !framed\) tiles\.unshift\(tile\('more', 'shMore shSend', 'SEND IT', 'Messages or any app', '', ''\)\);/);
+  assert.match(game, /if \(canShare && phone && !framed\) tiles\.unshift\(tile\('more', 'shMore shSend', 'SEND IT', 'Messages, Facebook or any app', '', ''\)\);/);
   assert.match(game, /\.shSend\{[^}]*grid-column:1\/-1/);
 });
 
