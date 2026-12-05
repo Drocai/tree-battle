@@ -74,7 +74,7 @@ Deno.serve(async req => {
   if (text.length > 32768) return json(413, { error: 'Too much to draw' });
   let b: any;
   try { b = JSON.parse(text); } catch { return json(400, { error: 'Unreadable request' }); }
-  if (!b || typeof b !== 'object' || !UUID.test(String(b.id)) || !UUID.test(String(b.token)) || !['battle', 'tree'].includes(b.kind)) {
+  if (!b || typeof b !== 'object' || !UUID.test(String(b.id)) || !UUID.test(String(b.token)) || !['battle', 'tree', 'result'].includes(b.kind)) {
     return json(400, { error: 'Unreadable request' });
   }
   const friend = typeof b.code === 'string' && b.code.length <= 16 && UUID.test(String(b.seat));

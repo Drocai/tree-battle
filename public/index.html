@@ -132,14 +132,14 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .slot{position:relative;aspect-ratio:1/1;border-radius:12px;border:2px solid rgba(255,214,107,.35);background:radial-gradient(circle at 50% 35%,#2a7a46,#0c3a1f 75%);display:grid;place-items:center;cursor:pointer;padding:6px;user-select:none;max-height:76px;margin:0 auto;width:100%}
 .slot svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
 .slot .n{position:absolute;right:-5px;top:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;font-family:var(--disp);font-size:13px;line-height:20px;text-align:center;color:#3a2000;background:linear-gradient(180deg,#fff1b0,#e2ad3a);border:1px solid #8a5a12}
-.slot .lab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:9.5px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.slot .lab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:10.5px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
 .slot.on{border-color:#ffe28a;box-shadow:0 0 0 2px rgba(255,226,138,.6),0 0 18px rgba(255,214,107,.75);background:radial-gradient(circle at 50% 35%,#3fa060,#14532d 75%)}
 .slot.off{filter:grayscale(.85) brightness(.6);cursor:not-allowed}
 .slot.ready{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 2px rgba(255,226,138,.7),0 0 22px rgba(255,214,107,.9)}}
 .tipRow{display:flex;align-items:center;gap:8px;margin-top:4px}.tipRow .tip{flex:1;margin-top:0}
 #decBox .cell{cursor:pointer}
-.tip{min-height:16px;text-align:center;font-size:12px;font-weight:800;color:#ffe9a8;margin-top:6px;padding:0 6px}
+.tip{min-height:16px;text-align:center;font-size:14px;font-weight:800;color:#ffe9a8;margin-top:6px;padding:0 6px}
 
 /* buttons */
 .pill{border:3px solid transparent;border-radius:999px;padding:11px 18px;font-family:var(--disp);font-size:19px;letter-spacing:.4px;color:#fff;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.35);user-select:none;transition:transform .08s,filter .15s}
@@ -192,6 +192,8 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 @keyframes shake{20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;z-index:95;padding:10px 16px;border-radius:14px;background:rgba(6,16,36,.92);border:2px solid rgba(255,214,107,.5);font-weight:900;font-size:13px;text-align:center;max-width:90vw;transition:.2s;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+body[data-screen="battle"] .toast{bottom:auto;top:calc(86px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px)}
+body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 
 /* victory */
 .overlay{position:fixed;inset:0;display:none;z-index:50;background:rgba(2,8,22,.78);backdrop-filter:blur(5px);overflow:auto}
@@ -329,6 +331,32 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .wMove summary{cursor:pointer;text-decoration:underline;padding:6px}
 .wMove p{margin:4px 6px 8px}
 .shareRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.shareRow .pill{flex:1 1 140px}
+.vStreak{margin:8px auto 0;display:inline-block;padding:4px 14px;border-radius:999px;font-family:var(--disp);font-size:18px;color:#3a2000;background:linear-gradient(180deg,#fff1b8,#ffc93c)}
+.vNext{margin:10px 26px 0;text-align:left}
+.vNextLab{font-size:14px;font-weight:900;color:#ffe9a8;margin-bottom:5px}
+.vNextBar{height:12px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.vNextBar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ffd65a,#ff8a3c);transition:width 1.2s cubic-bezier(.2,.8,.2,1) .5s}
+#overlay.show .vic h2{animation:vicPop .55s cubic-bezier(.2,1.6,.4,1) both}
+#overlay.show .stars span{animation:starPop .45s cubic-bezier(.2,1.6,.4,1) .15s both}
+#overlay.show .stars span:nth-child(2){animation-delay:.33s}#overlay.show .stars span:nth-child(3){animation-delay:.51s}
+@keyframes vicPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes starPop{0%{transform:scale(0) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+.scOpt{display:block;width:100%;text-align:left;margin:12px 0 0;padding:14px 16px;border-radius:16px;border:3px solid rgba(255,214,107,.5);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;font:inherit}
+.scOpt b{display:block;font-family:var(--disp);font-weight:400;font-size:22px;color:var(--gold)}
+.scOpt small{display:block;font-size:15px;font-weight:800;color:rgba(244,248,255,.88);margin-top:3px}
+.scOpt.main{border-color:#9cf0b8;background:rgba(60,170,100,.22)}
+.scOpt:focus-visible{outline:3px solid #ffd65a;outline-offset:2px}
+.kitList{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:8px;text-align:left}
+.kitList li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.07)}
+.kitList svg{width:48px;height:48px;flex:none}
+.kitList b{font-family:var(--disp);font-weight:400;font-size:19px;color:var(--gold)}
+.kitList span{display:block;font-size:15px;font-weight:700;color:#f4f8ff;line-height:1.3}
+.kitTip{font-size:16px;font-weight:900;color:#9cf0b8;margin:10px 0 4px}
+.mini-btn.kitHelp{font-family:var(--disp);font-size:20px;line-height:1;padding-top:3px}
+.slot.try{border-color:#9cf0b8;animation:tryGlow 1.1s ease-in-out infinite}
+.slot .tryTag{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:999px;font-family:var(--disp);font-size:12px;color:#06331a;background:#9cf0b8;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none;z-index:2}
+@keyframes tryGlow{0%,100%{box-shadow:0 0 0 0 rgba(156,240,184,0)}50%{box-shadow:0 0 0 4px rgba(156,240,184,.55),0 0 22px rgba(156,240,184,.8)}}
+@media (prefers-reduced-motion:reduce){#overlay.show .vic h2,#overlay.show .stars span,.slot.try{animation:none}}
 .pill.resumeTurn{animation:ivPulse 1.2s ease-in-out infinite}
 .rcPic{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:14px;margin:4px 0 10px;background:#0b1a2e;box-shadow:0 4px 0 rgba(0,0,0,.3)}
 .mbList{display:grid;gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
@@ -1870,7 +1898,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="boardBox mine" id="mineBox"><div class="art" id="mineArt"></div><div class="board" id="mineBoard"></div><div class="ribbon" id="mineRibbon">Your Tree</div></div>
     </div>
     <div class="tray gframe" id="weapons"></div>
-    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
+    <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn kitHelp" id="kitHelp" type="button" aria-label="What do my weapons do?" title="What do my weapons do?">?</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
   </section>
 
   <!-- WORLD TREE -->
@@ -1905,12 +1933,13 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="rewards"><div><span id="rCoinIco"></span><span id="rCoins">×100</span></div><div><span id="rGiftIco"></span><span id="rGifts">×2</span></div></div>
     <div class="vstats" id="rStats"></div>
     <div class="h2h" id="rH2H"></div>
+    <div class="vStreak" id="rStreak" hidden></div>
+    <div class="vNext" id="rNext"><div class="vNextLab" id="rNextLab"></div><div class="vNextBar" id="rNextBarWrap" role="progressbar" aria-label="Progress to your next level" aria-valuemin="0" aria-valuemax="100"><i id="rNextBar"></i></div></div>
     <div class="advNote" id="rAdv"></div>
     <div class="vbtns">
       <button class="pill green big" id="btnAgain" type="button">REMATCH?</button>
+      <button class="pill blue big" id="btnShareResult" type="button">SHARE</button>
       <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">DARE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
-      <div class="shareRow"><button class="pill blue" id="btnShareResult" type="button">SHARE THE BATTLE</button><button class="pill blue" id="btnShareTree" type="button">SHARE MY TREE</button></div>
-      <button class="pill ghost" id="btnCopyResult" type="button">COPY RESULT TEXT</button>
       <button class="linkBtn" id="btnResultLobby" type="button">Back to lobby</button>
     </div>
     <div class="fire" id="vicFire"></div>
@@ -1934,13 +1963,30 @@ html.st-lock,html.st-lock body{overflow:hidden}
 <div class="overlay" id="rcWelcome" role="dialog" aria-labelledby="rcHead">
   <div class="ivWrap">
     <div class="ivHead" id="rcHead">A Tree Battle was shared with you</div>
-    <img class="rcPic" id="rcPic" alt="Both trees after the battle, every hit" width="1200" height="630">
+    <img class="rcPic" id="rcPic" alt="The shared Tree Battle result" width="1200" height="630">
     <div class="ivSub">Think you can do better? Decorate your own tree and dare anyone. Free.</div>
     <div class="ivBtns">
       <button class="pill green big" id="rcDare" type="button">DECORATE &amp; DARE</button>
       <button class="pill blue" id="rcFrasty" type="button">BATTLE FRASTY</button>
       <button class="linkBtn" id="rcClose" type="button">Look around first</button>
     </div>
+  </div>
+</div>
+<div class="overlay" id="shareChoice" role="dialog" aria-modal="true" aria-labelledby="scHead">
+  <div class="ivWrap">
+    <div class="ivHead" id="scHead">What do you want to share?</div>
+    <button class="scOpt main" id="scResult" type="button"><b>JUST THE SCORE</b><small>Who won and the score. Your tree stays secret.</small></button>
+    <button class="scOpt" id="scBattle" type="button"><b>THE WHOLE BATTLEGROUND</b><small>Both trees after the battle, with every hit.</small></button>
+    <div class="ivBtns"><button class="linkBtn" id="scCopy" type="button">Copy the result as text</button><button class="linkBtn" id="scClose" type="button">Cancel</button></div>
+  </div>
+</div>
+<div class="overlay" id="kitOv" role="dialog" aria-modal="true" aria-labelledby="kitHead">
+  <div class="ivWrap">
+    <div class="ivHead" id="kitHead">YOUR WEAPONS</div>
+    <div class="ivSub" id="kitSub"></div>
+    <ul class="kitList" id="kitList"></ul>
+    <div class="kitTip">Tap a weapon, then tap a spot on their tree.</div>
+    <div class="ivBtns"><button class="pill green big" id="kitGo" type="button">LET'S BATTLE!</button></div>
   </div>
 </div>
 <div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
@@ -1984,7 +2030,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="iabTip" hidden>Tip: open this in Safari or Chrome so your match stays saved. Tap ••• then Open in browser.</div>
     <div id="ivOpenBody"></div>
     <div id="ivAccept" class="ivHide">
-      <div class="ivGift"><span id="ivGiftIco"></span><span><b>Welcome gift: a free Snowball Blaster</b>Accept the challenge and it's yours this match. It fires 3 snowballs across a row.</span></div>
+      <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b>Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></div>
       <div class="ivLab">Your name</div>
       <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
       <div class="ivBtns">
@@ -2052,7 +2098,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #rcWelcome.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -3011,7 +3057,7 @@ if (typeof module !== 'undefined') module.exports = Paint;
   /* ------------------------------------------------------------------ */
   /* Sheet                                                               */
   /* ------------------------------------------------------------------ */
-  const HEADINGS = { nudge: 'TEXT YOUR NUDGE', invite: 'SEND YOUR CHALLENGE', battle: 'SHARE THE BATTLE', tree: 'SHARE MY TREE', brag: 'SHARE YOUR TREE' };
+  const HEADINGS = { nudge: 'TEXT YOUR NUDGE', invite: 'SEND YOUR CHALLENGE', battle: 'SHARE THE BATTLE', result: 'SHARE THE SCORE', tree: 'SHARE MY TREE', brag: 'SHARE YOUR TREE' };
   let wrap = null, sheet = null, cur = null, lastFocus = null, objUrl = '', closeTimer = 0, bodyOverflow = '';
 
   function emit(ch) {
@@ -5112,11 +5158,11 @@ if (typeof module !== 'undefined') module.exports = Iv2;
       const grid = ov.querySelector('.lk-grid'), note = ov.querySelector('.lk-note');
       if (tab === 'power') {
         const n = Loadout.count();
-        note.textContent = n ? `${n} power-up${n > 1 ? 's' : ''} ready. They join your next battle against Frasty, solo or timed.` : 'Power-ups come from advent doors. They join your next battle against Frasty.';
+        note.textContent = (n ? `${n} saved power-up${n > 1 ? 's' : ''}. They join your next battle against Frasty, solo or timed.` : 'Earn power-ups from advent doors (finish one battle a day) and trail chapter prizes. They join your next battle against Frasty.') + ' Friend battles give both players the same weapons.';
         grid.innerHTML = powerHtml();
       } else {
         const items = ITEMS.filter(i => i.kind === tab), have = items.filter(i => Cosmetics.owned(i.id)).length;
-        note.textContent = `${have} of ${items.length} ${KINDS[tab].tab.toLowerCase()} collected. Tap a locked one to see how to get it.`;
+        note.textContent = `${have} of ${items.length} ${KINDS[tab].tab.toLowerCase()} collected. Tap a locked one to see how to get it. A gift holds something you don't have yet, every one equally likely (advent and legendary items aren't in gifts).`;
         // owned first, then the closest to unlocking
         const order = it => (Cosmetics.owned(it.id) ? 0 : 1) * 10 - (Cosmetics.owned(it.id) ? 0 : (Cosmetics.progress(it.id).have / Cosmetics.progress(it.id).need));
         grid.innerHTML = items.slice().sort((a, b) => order(a) - order(b)).map(cardHtml).join('');
@@ -5231,7 +5277,7 @@ if (typeof module !== 'undefined') module.exports = Iv2;
 
     /* ---------- gifts, battles, World Tree */
     function unwrapGift() {
-      const p = prefs(); if (!(p.gifts > 0)) { if (typeof toast === 'function') toast('Win matches to earn gifts to unwrap.'); return Promise.resolve(null); }
+      const p = prefs(); if (!(p.gifts > 0)) { if (typeof toast === 'function') toast('Every battle earns a gift, and a win earns 2.'); return Promise.resolve(null); }
       setPrefs({ gifts: (p.gifts | 0) - 1 });
       const pool = Cosmetics.giftPool();
       let item;
@@ -7676,8 +7722,30 @@ const Art = (() => {
     s += `<path d="M50 50 L30 30 M50 50 L72 36 M50 50 L64 74 M50 50 L32 70" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>`;
     return s + `</svg>`;
   }
+  // The score-only card: who knocked how many decorations, with no tree shown. The faded tree behind the
+  // numbers is a bare, undecorated one, so nothing about anyone's real tree is on the picture.
+  function scoreBlock(sc, o) {
+    const { W, font, esc, nest } = o, cx = W / 2;
+    const tx = cx - o.treeS / 2;
+    // the tree fades out toward its edges, so no square shows around it
+    let s = `<defs><radialGradient id="tb-scFadeG" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <mask id="tb-scFade" maskUnits="userSpaceOnUse" x="${f(tx)}" y="${o.treeY}" width="${o.treeS}" height="${o.treeS}"><rect x="${f(tx)}" y="${o.treeY}" width="${o.treeS}" height="${o.treeS}" fill="url(#tb-scFadeG)"/></mask></defs>`;
+    s += `<g opacity=".4" mask="url(#tb-scFade)">${nest(richTree(7, { bare: true }), tx, o.treeY, o.treeS, o.treeS)}</g>`;
+    if (sc.stars) for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * o.starS * 1.2 - o.starS / 2;
+      s += `<g opacity="${i < sc.stars ? 1 : .25}">${nest(`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${star(50, 52, 40, false)}</svg>`, x, o.starY, o.starS, o.starS)}</g>`;
+    }
+    const side = (x, p) => {
+      s += `<text x="${x}" y="${o.numY}" text-anchor="middle" ${font} font-size="${o.numS}" fill="${p.won ? 'url(#tb-cardTitle)' : '#ffffff'}" stroke="${p.won ? '#5a2a00' : '#0b1a3a'}" stroke-width="8" paint-order="stroke">${p.n | 0}</text>`;
+      const lf = Math.min(o.labS, Math.floor(o.labS * 9 / Math.max(9, String(p.label).length)));
+      s += `<text x="${x}" y="${o.labY}" text-anchor="middle" ${font} font-size="${lf}" fill="${p.won ? '#ffe08a' : '#ffffff'}" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(p.label)}</text>`;
+    };
+    side(cx - o.gap, sc.me); side(cx + o.gap, sc.op);
+    s += `<circle cx="${cx}" cy="${o.vsY}" r="44" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="${cx}" y="${o.vsY + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    return s;
+  }
   // One tree (portrait) or the whole battle: both trees side by side with every hit and miss.
-  function shareCard({ title, sub, boards, footer, foot2 }) {
+  function shareCard({ title, sub, boards, footer, foot2, score }) {
     const W = 1080, H = 1350, two = boards.length > 1;
     const G = two ? 490 : 820, gy = two ? 450 : 360, cs = G / 8;
     const nest = (svg, x, y, w, h) => svg.replace('<svg ', `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" `);
@@ -7707,13 +7775,14 @@ const Art = (() => {
       if (b.caption) s += `<text x="${f(gx + G / 2)}" y="${gy + G + 64}" text-anchor="middle" ${font} font-size="${two ? 36 : 40}" fill="#ffffff" stroke="#0b1a3a" stroke-width="4" paint-order="stroke">${esc(b.caption)}</text>`;
     });
     if (two) s += `<circle cx="540" cy="${gy + G / 2}" r="44" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="540" y="${gy + G / 2 + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    if (score) s += scoreBlock(score, { W, font, esc, nest, starY: 330, starS: 120, treeY: 470, treeS: 640, numY: 900, numS: 260, gap: 260, labY: 1000, labS: 48, vsY: 815 });
     if (foot2) s += `<text x="540" y="${two ? 1130 : 1250}" text-anchor="middle" ${font} font-size="48" fill="#ffffff" stroke="#0b1a3a" stroke-width="5" paint-order="stroke">${esc(foot2)}</text>`;
     s += `<text x="540" y="1300" text-anchor="middle" ${font} font-size="44" fill="#ffe08a" stroke="#3a1800" stroke-width="4" paint-order="stroke">${esc(footer)}</text>`;
     return s + `</svg>`;
   }
   // The link-preview picture for a shared result (1200x630, the size Facebook, Messages, WhatsApp and X show):
   // both trees side by side, or one tree with the score beside it. Same boards as shareCard.
-  function linkCard({ title, sub, boards, footer, foot2 }) {
+  function linkCard({ title, sub, boards, footer, foot2, score }) {
     const W = 1200, H = 630, two = boards.length > 1;
     const G = two ? 330 : 400, gy = two ? 190 : 170, cs = G / 8;
     const nest = (svg, x, y, w, h) => svg.replace('<svg ', `<svg x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" `);
@@ -7743,6 +7812,8 @@ const Art = (() => {
     if (two) {
       boards.forEach((b, bi) => drawBoard(b, bi, bi ? W - 150 - G : 150));
       s += `<circle cx="600" cy="${gy + G / 2}" r="46" fill="#d7263d" stroke="#ffe08a" stroke-width="6"/><text x="600" y="${gy + G / 2 + 16}" text-anchor="middle" ${font} font-size="44" fill="#fff">VS</text>`;
+    } else if (score) {
+      s += scoreBlock(score, { W, font, esc, nest, starY: 136, starS: 70, treeY: 150, treeS: 420, numY: 430, numS: 190, gap: 260, labY: 500, labS: 38, vsY: 370 });
     } else {
       drawBoard(boards[0], 0, 110);
       const cx = 860;
@@ -8684,8 +8755,8 @@ var World = (() => {
 $('btnWorld').onclick = () => { if (handOff('world', null, () => World.open())) return; World.open(); };
 /* ---------- Timed Battle: a shot clock on every throw. Time runs out and the turn passes. ---------- */
 const SHOT_SECONDS = 10;
-var clock = { key: null, end: 0, iv: null, lastSec: null };
-function clockStop() { clearInterval(clock.iv); clock.iv = null; clock.key = null; $('shotClock').hidden = true; $('turnPill').hidden = false; }
+var clock = { key: null, end: 0, iv: null, lastSec: null, pausedAt: 0 };
+function clockStop() { clearInterval(clock.iv); clock.iv = null; clock.key = null; clock.pausedAt = 0; $('shotClock').hidden = true; $('turnPill').hidden = false; }
 function clockSync() {
   const m = game && game.match;
   const on = game && game.timed && screen === 'battle' && m && !m.over && m.turn === game.seat && m.a_ready && m.b_ready;
@@ -8695,7 +8766,16 @@ function clockSync() {
   // the first throw of a turn gets a moment extra while the "YOUR MOVE!" banner shows
   clock.key = k; clock.end = Date.now() + SHOT_SECONDS * 1000 + (m.ammo === TURN_AMMO ? 1500 : 0); clock.lastSec = null;
   $('shotClock').hidden = false; $('turnPill').hidden = true;
-  clearInterval(clock.iv); clock.iv = setInterval(clockTick, 100); clockTick();
+  clearInterval(clock.iv); clock.iv = null; clock.pausedAt = 0;
+  if ($('kitOv').classList.contains('show')) { clock.pausedAt = Date.now(); clockTick(); return; }   // the weapons card is open: wait for it
+  clock.iv = setInterval(clockTick, 100); clockTick();
+}
+// The weapons card stops the shot clock while it is open, so reading it never costs a turn.
+function clockPause() { if (!clock.iv) return; clearInterval(clock.iv); clock.iv = null; clock.pausedAt = Date.now(); }
+function clockResume() {
+  if (!clock.pausedAt) return;
+  clock.end += Date.now() - clock.pausedAt; clock.pausedAt = 0;
+  if (clock.key) { clock.iv = setInterval(clockTick, 100); clockTick(); }
 }
 async function clockTick() {
   const left = Math.max(0, clock.end - Date.now()), sec = Math.min(SHOT_SECONDS, Math.ceil(left / 1000)), el = $('shotClock');
@@ -8901,8 +8981,50 @@ function buildBattleBoards() {
   (pieces || []).forEach(p => { const el = pieceEl(p); el.dataset.cells = p.cells.join(' '); el.dataset.type = p.type; mb.appendChild(el); });
   $('batAva').innerHTML = oppAvatar();
 }
+// What each weapon does, in plain words, with what this player has right now. Shown before a player's first
+// 3 battles start and any time from "What do my weapons do?". In a friend battle both sides start the same.
+const KIT_WORDS = {
+  snowball: 'Throw at one spot. You get a few every turn.',
+  tinsel: 'If it hits, it also knocks the decorations touching that spot.',
+  wreath: 'Hits a plus shape: the spot and the four around it.',
+  firework: 'Blasts a 3 by 3 square.',
+  blaster: 'Fires 3 snowballs across a row: the spot and one each side.',
+  santa: 'Land 3 hits in a row to call Santa. A hit knocks off the whole decoration.',
+};
+function showKit() {
+  if (!game || !game.match) return;
+  const m = game.match, online = game.kind === 'online';
+  $('kitSub').textContent = online ? `You and ${oppName()} have the same weapons. Nobody brings extras to a friend battle.`
+    : game.kind === 'cpu' && !(window.Saga && Saga.isTrail(game)) ? 'Any power-ups you saved are added for this battle.' : 'These are your weapons for this battle.';
+  const list = ['snowball', 'tinsel', 'wreath', 'firework', 'blaster', 'santa'].filter(w => w === 'snowball' || w === 'santa' || charges(m, w) > 0);
+  $('kitList').innerHTML = list.map(w => {
+    const n = w === 'snowball' ? '' : w === 'santa' ? (charges(m, w) ? ` ×${charges(m, w)}` : '') : ` ×${charges(m, w)}`;
+    return `<li>${Art.weaponIcon(w)}<div><b>${WEAPONS[w].name}${n}</b><span>${KIT_WORDS[w]}</span></div></li>`;
+  }).join('');
+  $('kitOv').classList.add('show'); clockPause(); $('kitGo').focus();
+}
+function closeKit() { $('kitOv').classList.remove('show'); clockResume(); const t = $('weapons').querySelector('.slot[tabindex="0"]'); if (t && document.activeElement === document.body) t.focus(); }
+$('kitGo').onclick = closeKit;
+// Tab and Shift+Tab stay inside an open card, so keyboard players can't reach the screen behind it.
+function trapTab(e, box) {
+  if (e.key !== 'Tab') return;
+  const f = [...box.querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !box.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+}
+$('kitOv').addEventListener('keydown', e => { if (e.key === 'Escape') closeKit(); else trapTab(e, $('kitOv')); });
+$('kitHelp').onclick = showKit;
 function goBattle() {
   setScreen('battle'); buildBattleBoards();
+  if (!game.kitShown && !game.match.over) {
+    game.kitShown = true;
+    // the card opens by itself for a player's first 3 battles; finished battles count, not visits, so reopening one doesn't use them up
+    const p = prefsGet(), rec = p.rec || {};
+    const played = typeof p.played === 'number' ? p.played : (rec.w | 0) + (rec.l | 0);
+    if (played < 3) setTimeout(showKit, 400);
+  }
   const a = shotsOf(game.match, 'A');
   if (game.kind === 'online' && a.length === 1 && a[0].open && !game.openShown && !game.match.over) {
     game.openShown = true; seen.A = 0; seen.B = shotsOf(game.match, 'B').length;
@@ -8911,18 +9033,30 @@ function goBattle() {
   } else renderBattle(false);
 }
 function charges(m, w) { return w === 'snowball' ? m.ammo : (m[game.seat.toLowerCase() + '_' + w] || 0); }
+// Special weapons a player has thrown at least once, on any battle. Until they've tried one, it glows.
+function usedWeapons() { const u = prefsGet().usedW; return Array.isArray(u) ? u : []; }
+function markWeaponUsed(w) { if (w && w !== 'snowball' && !usedWeapons().includes(w)) prefsSet({ usedW: [...usedWeapons(), w] }); }
+// The one special to point at right now: usable, never tried, and nothing else picked. Null when there's none.
+function weaponToTry(m, myTurn) {
+  if (!myTurn || nextAction !== 'snowball') return null;
+  const used = usedWeapons();
+  return WEAPON_ORDER.find(w => w !== 'snowball' && charges(m, w) > 0 && !used.includes(w)) || null;
+}
 function renderWeapons(m, myTurn) {
   const had = document.activeElement, keep = had && had.closest && had.closest('#weapons .slot') ? had.dataset.w : null;
+  const tryW = weaponToTry(m, myTurn);
   $('weapons').innerHTML = WEAPON_ORDER.filter(w => w !== 'blaster' || charges(m, w) > 0).map(w => {
     const n = charges(m, w), usable = myTurn && n > 0;
-    return `<div class="slot ${nextAction === w && usable ? 'on' : ''} ${usable ? '' : 'off'} ${w === 'santa' && usable && nextAction !== 'santa' ? 'ready' : ''}" data-w="${w}" role="button" tabindex="${usable ? 0 : -1}" aria-pressed="${nextAction === w && usable}" aria-label="${WEAPONS[w].name}, ${n} left">${Art.weaponIcon(w)}<span class="n">${n}</span><span class="lab">${WEAPONS[w].name}</span></div>`;
+    return `<div class="slot ${nextAction === w && usable ? 'on' : ''} ${usable ? '' : 'off'} ${w === 'santa' && usable && nextAction !== 'santa' ? 'ready' : ''} ${w === tryW ? 'try' : ''}" data-w="${w}" role="button" tabindex="${usable ? 0 : -1}" aria-pressed="${nextAction === w && usable}" aria-label="${WEAPONS[w].name}, ${n} left${w === tryW ? '. Try it: ' + WEAPONS[w].tip : ''}">${w === tryW ? '<span class="tryTag">TRY ME!</span>' : ''}${Art.weaponIcon(w)}<span class="n">${n}</span><span class="lab">${WEAPONS[w].name}</span></div>`;
   }).join('');
   if (keep) {   // the slots were redrawn; keep a keyboard player's place, or hand it to the board if that weapon is spent
     const n = $('weapons').querySelector(`.slot[data-w="${keep}"]`);
     if (n && n.tabIndex === 0) n.focus(); else { const t = $('batBoard').querySelector('.cell[tabindex="0"]'); if (t) t.focus(); }
   }
   const W = WEAPONS[nextAction];
-  $('tip').textContent = !myTurn ? '' : nextAction === 'snowball' ? `Tap ${oppName()}'s tree to throw.` : `${W.name}: ${W.tip}`;
+  $('tip').textContent = !myTurn ? '' : nextAction === 'snowball'
+    ? (tryW ? `Tap ${oppName()}'s tree to throw a snowball, or tap ${WEAPONS[tryW].name} to try it.` : `Tap ${oppName()}'s tree to throw.`)
+    : `${W.name}: ${W.tip} Now tap ${oppName()}'s tree.`;
   const left = Math.max(0, Math.min(TURN_AMMO, m.ammo | 0)), am = $('ammo');
   am.innerHTML = myTurn ? Array.from({ length: TURN_AMMO }, (_, i) => `<i class="${i < left ? '' : 'used'}"></i>`).join('') : '';
   if (myTurn) am.setAttribute('aria-label', `${left} ${left === 1 ? 'throw' : 'throws'} left this turn`); else am.removeAttribute('aria-label');
@@ -8933,6 +9067,7 @@ $('weapons').addEventListener('click', e => {
   if (!myTurn) return;
   if (charges(m, w) < 1) { toast(w === 'santa' ? 'Land 3 hits in a row to call Santa.' : `No ${WEAPONS[w].name} left.`); return; }
   nextAction = nextAction === w ? 'snowball' : w; Sound.place(); renderBattle(false);
+  if (nextAction !== 'snowball' && !usedWeapons().includes(w)) toast(`${WEAPONS[w].name}: ${WEAPONS[w].tip} Now tap ${oppName()}'s tree.`, 3200);
 });
 function renderBattle(animate = true) {
   if (!game || screen !== 'battle') return;
@@ -9102,7 +9237,7 @@ $('batBoard').addEventListener('click', async e => {
   const k = cell.dataset.k;
   if (!AREA_WEAPONS.includes(nextAction) && !cell.classList.contains('open')) return;
   busy = true;
-  try { await game.takeTurn(k, nextAction); nextAction = 'snowball'; renderBattle(); }
+  try { const used = nextAction; await game.takeTurn(k, used); markWeaponUsed(used); nextAction = 'snowball'; renderBattle(); }
   catch (err) { console.warn('TB action failed', err); toast(plainErr(err, 'That throw did not go through. Try again.'), 2000); }
   busy = false;
 });
@@ -9132,7 +9267,8 @@ function showResult(m) {
   const starsN = win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : 0;
   const rew = (typeof Defense !== 'undefined' && Defense.reward(game)) || (win ? { xp: 250, coins: 100, gifts: 2 } : { xp: 100, coins: 40, gifts: 1 });
   const p = profile(), pl = played(); if (game.kind === 'cpu') { if (win) p.rec.w++; else p.rec.l++; }
-  prefsSet({ played: pl + 1, xp: p.xp + rew.xp, coins: p.coins + rew.coins, gifts: p.gifts + rew.gifts, rec: p.rec });
+  const streak = win ? (prefsGet().streak | 0) + 1 : 0;
+  prefsSet({ played: pl + 1, xp: p.xp + rew.xp, coins: p.coins + rew.coins, gifts: p.gifts + rew.gifts, rec: p.rec, streak });
   $('vic').classList.toggle('lose', !win);
   $('resultTitle').textContent = win ? 'VICTORY!' : 'SNOWED UNDER!';
   $('stars').innerHTML = win ? [0, 1, 2].map(i => `<span class="${i < starsN ? '' : 'dim'}"><svg viewBox="0 0 100 100">${Art.star(50, 52, 40, false)}</svg></span>`).join('') : '';
@@ -9141,7 +9277,14 @@ function showResult(m) {
   $('rCoins').textContent = `×${rew.coins}`; $('rGifts').textContent = `×${rew.gifts}`;
   $('rStats').textContent = `${shots} ${shots === 1 ? 'throw' : 'throws'} · ${acc}% accuracy` + (game.kind === 'cpu' ? ` · ${p.rec.w}-${p.rec.l} vs Frasty` : '');
   $('rH2H').textContent = game.kind === 'online' ? h2hLine(m) : '';
-  $('btnAgain').textContent = game.kind === 'cpu' ? 'REMATCH?' : 'REMATCH!';
+  $('btnAgain').textContent = game.kind === 'online' ? (win ? 'REMATCH!' : 'DARE THEM BACK!') : (win ? 'PLAY AGAIN' : 'TRY AGAIN');
+  $('rStreak').hidden = streak < 2; $('rStreak').textContent = `${streak} WINS IN A ROW!`;
+  { // how close the next level is, after this battle's XP
+    const xpNow = p.xp + rew.xp, into = xpNow % LEVEL_XP, pct = Math.round(into / LEVEL_XP * 100);
+    $('rNextLab').textContent = `${LEVEL_XP - into} XP to Level ${Math.floor(xpNow / LEVEL_XP) + 2}`;
+    $('rNextBar').style.width = '0%'; $('rNextBarWrap').setAttribute('aria-valuenow', pct);
+    requestAnimationFrame(() => requestAnimationFrame(() => { $('rNextBar').style.width = pct + '%'; }));
+  }
   $('btnAgain').classList.remove('resumeTurn');
   if (typeof Defense !== 'undefined') Defense.onResult(m);
   if (typeof Raids !== 'undefined') Raids.onResult(m);
@@ -9173,6 +9316,15 @@ function resultCardSVG(kind = 'battle') {
   const footer = CFG.SHARE_URL && !CFG.PORTAL ? `Can you beat my tree? ${CFG.SHARE_URL.replace(/^https?:\/\//, '')}` : 'Can you beat my tree? Play Tree Battle';
   const myShots = shotsOf(m, me), acc = myShots.length ? Math.round(m[me.toLowerCase() + '_hits'] / myShots.length * 100) : 0;
   const h2h = game && game.kind === 'online' ? h2hLine(m) : `${myN}: ${myShots.length} ${myShots.length === 1 ? 'throw' : 'throws'}, ${acc}% on target`;
+  if (kind === 'result') {  // the score only: no tree, no decoration, no throw is drawn
+    const mine = board(me), theirs = board(op), stars = win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : null;
+    return card({
+      title: win ? `${I} crushed ${opN}!` : `${opN} crushed ${named ? raw : 'me'}!`,
+      sub: 'Decorations knocked off. Trees stay secret.', boards: [],
+      score: { me: { label: named ? raw : 'ME', n: theirs.knocked, won: win }, op: { label: opN, n: mine.knocked, won: !win }, stars },
+      foot2: h2h, footer,
+    });
+  }
   if (kind === 'tree') {
     const b = board(me), left = BOARD_CELLS - b.knocked;
     return card({
@@ -9248,15 +9400,20 @@ async function shareResult(kind) {
   const [link] = await Promise.all([
     resultCardLink(kind, result),
     svgToPng(svg, 1080, 1350)
-      .then(blob => { file = new File([blob], kind === 'tree' ? 'my-tree.png' : 'tree-battle.png', { type: 'image/png' }); })
+      .then(blob => { file = new File([blob], kind === 'tree' ? 'my-tree.png' : kind === 'result' ? 'tree-battle-score.png' : 'tree-battle.png', { type: 'image/png' }); })
       .catch(e => console.warn('TB share picture failed', e)),
   ]);
   clearTimeout(slow);
   if (seq !== shareSeq || result !== lastResult || !$('overlay').classList.contains('show')) return;
   ShareSheet.open({ title: 'Tree Battle', text, url: link || url, subject: 'Tree Battle', kind, file });
 }
-$('btnShareResult').onclick = () => shareResult('battle');
-$('btnShareTree').onclick = () => shareResult('tree');
+// One SHARE button, two choices. Just the score keeps the trees secret, so it comes first.
+const closeShareChoice = () => { $('shareChoice').classList.remove('show'); $('btnShareResult').focus(); };
+$('btnShareResult').onclick = () => { if (!lastResult) return; $('shareChoice').classList.add('show'); $('scResult').focus(); };
+$('scResult').onclick = () => { $('shareChoice').classList.remove('show'); shareResult('result'); };
+$('scBattle').onclick = () => { $('shareChoice').classList.remove('show'); shareResult('battle'); };
+$('scClose').onclick = closeShareChoice;
+$('shareChoice').addEventListener('keydown', e => { if (e.key === 'Escape') closeShareChoice(); else trapTab(e, $('shareChoice')); });
 $('btnAgain').onclick = async () => {
   if (typeof Defense !== 'undefined' && Defense.again()) return;
   if (game && game.kind === 'online') {
@@ -9524,7 +9681,7 @@ $('ivGo').onclick = async () => {
     const g = new RemoteGame(); attach(g); await g.join(ivInfo.code, myName());
     pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces(); selected = 'top'; vert = false;
     $('ivOpen').classList.remove('show'); ivInfo = null;
-    goDecorate(); banner('CHALLENGE ACCEPTED!', 'green', 'Free Snowball Blaster added');
+    goDecorate(); banner('CHALLENGE ACCEPTED!', 'green', 'Same weapons for both of you');
   } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not join that match. Check the code and try again.'), 2400); game = null; }
   busy = false;
 };
@@ -9583,7 +9740,7 @@ function resultText() {
   const link = shareLink('battle'); if (link) t += `\n${link}`;
   return t;
 }
-$('btnCopyResult').onclick = () => { const t = resultText(); if (t) ShareSheet.open({ title: 'Tree Battle', text: t, url: shareLink('battle'), kind: 'battle' }); };
+$('scCopy').onclick = () => { $('shareChoice').classList.remove('show'); const t = resultText(); if (t) ShareSheet.open({ title: 'Tree Battle', text: t, url: shareLink('battle'), kind: 'battle' }); };
 
 /* ---------- lobby: show whose turn it is in a saved friend match ---------- */
 // Saves from before the sent flag: a ready tree with the maker opened is the best sign the dare went out.
@@ -9827,7 +9984,7 @@ function sharedCardTitle(c) {
   const raw = (c && c.info) || {}, ok = v => (typeof v === 'string' && v ? Kind.name(v, '') : '');
   const i = { by: ok(raw.by), vs: ok(raw.vs), w: ok(raw.w), l: ok(raw.l), r: raw.r };
   if (c && c.kind === 'tree' && i.by) return i.vs ? (i.r === 'w' ? `${i.by}'s tree beat ${i.vs}!` : `${i.by}'s tree after a battle with ${i.vs}`) : `${i.by}'s Christmas tree`;
-  if (c && c.kind === 'battle' && i.w && i.l) return `${i.w} crushed ${i.l}!`;
+  if (c && (c.kind === 'battle' || c.kind === 'result') && i.w && i.l) return `${i.w} crushed ${i.l}!`;
   return null;
 }
 function sharedCard(id) {
@@ -11011,7 +11168,7 @@ var Profile = (() => {
   };
 })();
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
-Profile.rules.union.push('wDays', 'seenUnl');
+Profile.rules.union.push('wDays', 'seenUnl', 'usedW');
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
 Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');
