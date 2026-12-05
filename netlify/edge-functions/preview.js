@@ -7,9 +7,9 @@
 //   /t?by=NAME&vs=NAME&r=w|l   a shared "my tree"
 //   /c                   the dare link from videos and bios: opens straight into decorating a tree to send
 import { unkind } from './lib/kind-words.js';
-const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
-const SB_KEY = 'sb_publishable_ss16Tam8QkSd-jxFuHUNeA_JUZreoNI';
-const DESC_PLAY = 'Free Christmas battle game. Plays right in your browser on iPhone or Android, no app to install.';
+export const SB_URL = 'https://waapstehyslrjuqnthyj.supabase.co';
+export const SB_KEY = 'sb_publishable_ss16Tam8QkSd-jxFuHUNeA_JUZreoNI';
+export const DESC_PLAY = 'Free Christmas battle game. Plays right in your browser on iPhone or Android, no app to install.';
 
 const INVITE = {
   card: { img: 'card', title: n => `${n} sent you a Christmas card`, lead: 'It’s a Tree Battle challenge: decorate your tree, then find their hidden ornaments.' },
@@ -32,7 +32,7 @@ export function cleanName(s, fallback = 'A friend') {
   // A name the game won't show to other players doesn't go into a link preview either.
   return n && n !== 'PLAYER' && !unkind(n) ? n : fallback;
 }
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 async function peekInvite(code) {
   try {
@@ -75,7 +75,7 @@ export async function buildMeta(url) {
     return { title, desc: `A Tree Battle result was shared with you. Think you can do better? ${DESC_PLAY}`, img: 'victory' };
   }
   if (p === '/c' || p === '/c/') {
-    return { title: 'Tree Battle: decorate your tree, dare someone to knock it down', desc: 'A free Christmas game for two. Plays in your browser, nothing to download.', img: 'dare' };
+    return { title: 'Tree Battle: decorate your tree, dare someone to knock it down', desc: 'A free Christmas game for two. Plays in your browser, nothing to download.', img: 'dare', ext: 'jpg' };  // under 100 KB: WhatsApp skips big pictures
   }
   if (p === '/t' || p === '/t/') {
     const by = cleanName(q.get('by'), ''), vs = cleanName(q.get('vs'), ''), won = q.get('r') === 'w';
@@ -86,7 +86,8 @@ export async function buildMeta(url) {
 }
 
 export function metaTags(meta, url) {
-  const ext = meta.ext === 'jpg' ? 'jpg' : 'png', img = `${url.origin}/og/${meta.img}.${ext}`;
+  // A result card brings its own picture (imgUrl, a JPEG); everything else uses a stock one in /og/.
+  const ext = meta.imgUrl || meta.ext === 'jpg' ? 'jpg' : 'png', img = meta.imgUrl || `${url.origin}/og/${meta.img}.${ext}`;
   return [
     `<title>${esc(meta.title)}</title>`,
     `<meta name="description" content="${esc(meta.desc)}">`,
@@ -108,19 +109,24 @@ export function metaTags(meta, url) {
   ].join('\n');
 }
 
-export default async (request, context) => {
-  const url = new URL(request.url);
-  const [meta, res] = await Promise.all([buildMeta(url), context.next()]);
+// Puts the preview tags between the game's <!--og--> markers.
+export async function withMeta(meta, res) {
   if (!meta || !res.ok) return res;
   const html = await res.text();
   const start = html.indexOf('<!--og-->'), end = html.indexOf('<!--/og-->');
   if (start < 0 || end < 0) { console.warn('preview: og markers missing'); return new Response(html, res); }
-  const out = html.slice(0, start) + '<!--og-->\n' + metaTags(meta, url) + '\n' + html.slice(end);
+  const out = html.slice(0, start) + '<!--og-->\n' + metaTags(meta, meta.url) + '\n' + html.slice(end);
   const headers = new Headers(res.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.delete('content-length');
   headers.set('cache-control', 'public, max-age=0, must-revalidate');
   return new Response(out, { status: 200, headers });
+}
+
+export default async (request, context) => {
+  const url = new URL(request.url);
+  const [meta, res] = await Promise.all([buildMeta(url), context.next()]);
+  return withMeta(meta && { ...meta, url }, res);
 };
 
 export const config = { path: ['/i/*', '/v', '/t', '/c'], onError: 'bypass' };
