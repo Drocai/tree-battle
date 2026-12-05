@@ -394,6 +394,9 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .mbOpen:focus-visible,.mbAct:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .mbMine .mbOpen{border-color:var(--gold);background:linear-gradient(180deg,rgba(52,168,74,.6),rgba(15,74,28,.75))}
 .mbMine .mbOpen span{color:#fff}
+.mbNudged .mbOpen{animation:ivPulse 1.2s ease-in-out infinite}
+.mbNudged .mbOpen span{color:var(--gold);font-weight:800}
+@media (prefers-reduced-motion:reduce){.mbNudged .mbOpen{animation:none}}
 .mbOver .mbOpen{opacity:.8}
 .mbAct{flex:none;align-self:center;font-size:15px;padding:9px 13px}
 .mbEmpty{color:var(--muted);font-size:14px;font-weight:800;text-align:center;padding:14px 6px}
@@ -7538,7 +7541,8 @@ class RemoteGame {
   }
   accept(m, strict) { kindScrub(m); if (m && m.code && (!this.match || (strict ? (m.rev || 0) > (this.match.rev || 0) : (m.rev || 0) >= (this.match.rev || 0)))) { this.match = m; return true; } return false; }
   async rematch() { return this.rpc('tree_rematch', { p_code: this.match.code, p_token: this.token }); }
-  async nudge() { this.accept(await this.rpc('tree_nudge', { p_code: this.match.code, p_token: this.token })); this.emit(); }
+  // Answers true when the friend gets a push notification for it (the server says pinged).
+  async nudge() { const r = await this.rpc('tree_nudge', { p_code: this.match.code, p_token: this.token }); this.accept(r); this.emit(); return !!(r && r.pinged); }
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
   async setInvite(style, note, opening) { return this.rpc('tree_set_invite', { p_code: this.match.code, p_token: this.token, p_style: style, p_note: note, p_opening: opening || null }); }
   async refresh() {
@@ -9758,19 +9762,57 @@ $('ivGo').onclick = async () => {
 /* ---------- nudges: free pokes, like a text that says "your move!" ---------- */
 function checkNudges(m) {
   if (!game || game.kind !== 'online') return;
-  const op = oppOf(game.seat).toLowerCase(), n = m[op + '_nudges'] || 0;
-  if (game.seenNudges === undefined) { game.seenNudges = n; return; }
+  const op = oppOf(game.seat).toLowerCase(), n = m[op + '_nudges'] || 0, code = m.code || (game.match && game.match.code);
+  if (game.seenNudges === undefined) {
+    // Opening a battle shows a nudge this phone hasn't shown yet (sent while the game was closed), once.
+    const was = NudgeSeen.get(code, game.seat);
+    // A nudge the home screen already rang for isn't rung again here, and a finished battle never rings.
+    game.seenNudges = m.over ? n : Math.max(was == null ? (m.turn === game.seat && n > 0 ? n - 1 : n) : was, Math.min(NudgeSeen.told(code, game.seat), n));
+  }
   if (n > game.seenNudges) {
-    game.seenNudges = n; Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+    Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
     banner('NUDGE!', 'green', m.turn === game.seat ? `${oppName()} says it's your move` : `${oppName()} says hi`);
   }
+  game.seenNudges = n; NudgeSeen.set(code, game.seat, n);
+}
+// How many of each friend's nudges this phone has already shown, per battle and seat (two players can
+// share a browser), so a nudge shows once: on the home screen, in My Battles, and when the battle is opened.
+const NudgeSeen = (() => {
+  const K = 'tb_nudges_seen', TOLD = 'tb_nudges_told';
+  const all = k => { const v = store.get(k); return v && typeof v === 'object' ? v : {}; };
+  const id = (code, seat) => battleKey(code) + ':' + (seat === 'B' ? 'B' : 'A');
+  const put = (k, code, seat, n) => { const o = all(k); o[id(code, seat)] = n; const keys = Object.keys(o); if (keys.length > 60) delete o[keys[0]]; store.set(k, o); };
+  return {
+    get: (code, seat) => { const v = all(K)[id(code, seat)]; return typeof v === 'number' ? v : null; },
+    set: (code, seat, n) => { if (code) put(K, code, seat, n); },
+    told: (code, seat) => all(TOLD)[id(code, seat)] || 0,
+    tell: (code, seat, n) => { if (code) put(TOLD, code, seat, n); },
+  };
+})();
+// A friend nudged in a battle that is this player's turn and this phone hasn't shown it yet.
+function freshNudge(r) {
+  if (!r || r.k !== 'mine' || !r.m) return 0;
+  const n = r.m[(r.s.seat === 'A' ? 'b' : 'a') + '_nudges'] || 0, seen = NudgeSeen.get(r.s.code, r.s.seat);
+  return n > (seen == null ? 0 : seen) ? n : 0;
+}
+// Ring the player once for nudges in battles they don't have open (home screen, or another battle).
+function announceNudges(rows) {
+  const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
+  const fresh = rows.filter(r => battleKey(r.s.code) !== here && freshNudge(r) > NudgeSeen.told(r.s.code, r.s.seat));
+  if (!fresh.length) return;
+  fresh.forEach(r => NudgeSeen.tell(r.s.code, r.s.seat, freshNudge(r)));
+  Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+  const who = fresh[0].opp || 'Your friend';
+  banner('NUDGE!', 'green', fresh.length > 1 ? `${fresh.length} friends say it's your move` : screen === 'lobby' ? `${who} says it's your move` : `${who} says it's your move in your other battle`);
 }
 $('btnNudge').onclick = async () => {
   if (!game || game.kind !== 'online' || busy) return; busy = true;
   const g = game;
-  try { await g.nudge(); Sound.nudge(); toast(`Nudged ${oppName()}!`); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
+  let pinged = false, ok = false;
+  try { pinged = await g.nudge(); ok = true; Sound.nudge(); toast(pinged ? `Nudged ${oppName()}! They'll get a notification.` : `Nudged ${oppName()}!`, 2200); } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not nudge right now. Try again soon.'), 2000); }
   busy = false;
-  if (game === g) nudgeText();   // they left that match while the nudge was on its way: don't text about it
+  // A text only when no notification is on its way (and not when they left that match meanwhile).
+  if (ok && !pinged && game === g) nudgeText();
 };
 // The in-game nudge only reaches a friend whose game is open. Like a text that says "your move!",
 // hand the player a ready message too, with the match link (it reopens the match on their friend's phone).
@@ -9993,19 +10035,44 @@ async function battleList(force) {
 }
 // The home button: how many battles, and how many wait on this player.
 let battlesSeq = 0;
-async function battlesHome() {
+async function battlesHome(force) {
   const btn = $('btnBattles'), n = ++battlesSeq;
   let rows = [];
-  try { rows = await battleList(false); } catch (e) { console.warn('TB battles check failed', e); }
+  try { rows = await battleList(!!force); } catch (e) { console.warn('TB battles check failed', e); }
   if (n !== battlesSeq || screen !== 'lobby') return;
   const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
+  const nudged = live.filter(r => freshNudge(r));
   // Shown whenever there is any battle, so "your other battles stay in MY BATTLES" always has somewhere to go.
   btn.hidden = !rows.length;
   btn.classList.toggle('resumeTurn', mine > 0);
-  btn.textContent = mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
+  btn.textContent = nudged.length === 1 && nudged[0].opp ? `MY BATTLES: ${nudged[0].opp} NUDGED YOU`
+    : nudged.length ? `MY BATTLES: ${nudged.length} NUDGES` : mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
+  // My Battles open: a new nudge shows on its row (redrawn only when something changed, so a tapped
+  // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
+  if ($('myBattles').classList.contains('show')) {
+    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}`).join('|');
+    if (sig(rows) !== sig(mbRows)) { mbRows = rows; renderBattles(); }
+    live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
+    return;
+  }
+  announceNudges(live);
 }
+// While the game is open, look for nudges every 30 seconds: on the home screen it updates My Battles,
+// anywhere else (a friend battle, Frasty, decorating) it rings for nudges in the player's friend battles.
+let nudgeWatchBusy = false;
+setInterval(async () => {
+  if (nudgeWatchBusy || !ONLINE || document.visibilityState !== 'visible') return;
+  if (typeof Profile === 'undefined' || !Profile.me()) return;
+  nudgeWatchBusy = true;
+  try {
+    if (screen === 'lobby') await battlesHome(true);
+    else announceNudges((await battleList(true)).filter(r => r.k !== 'over'));   // in a battle, solo or online
+  } catch (e) { console.warn('TB nudge check failed', e); }
+  nudgeWatchBusy = false;
+}, 30000);
 function battleLine(r) {
   const o = r.opp || 'your friend';
+  if (r.k === 'mine' && freshNudge(r)) return `${o} nudged you. Your move!`;
   if (r.k === 'mine') return r.decorate ? 'Your turn: decorate your tree' : 'Your turn!';
   if (r.k === 'theirs') return `${o}'s turn`;
   if (r.k === 'waiting') return 'Sent. Waiting for your friend to join';
@@ -10021,7 +10088,7 @@ function renderBattles() {
     const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
     const act = r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
-    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}</div>`;
+    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${freshNudge(r) ? ' mbNudged' : ''}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}</div>`;
   }).join('');
 }
 async function openBattles() {
@@ -10043,6 +10110,8 @@ async function openBattle(code) {
   const r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r || busy) return;
   $('myBattles').classList.remove('show');
+  // Opened from its row: the nudge it showed counts as seen (also when the battle opens on decorating).
+  const fn = freshNudge(r); if (fn) NudgeSeen.set(r.s.code, r.s.seat, fn);
   const cur = store.get(LS_ONLINE);
   if (!(cur && battleKey(cur.code) === battleKey(code) && cur.token === r.s.token)) store.set(LS_ONLINE, r.s);
   const ok = await resumeGame(true, true);
@@ -10099,11 +10168,12 @@ $('mbList').addEventListener('click', async e => {
     ShareSheet.open({ title: 'Tree Battle challenge', text: `${named ? typed : 'A friend'} challenged you to Tree Battle! Tap to play free (code ${r.s.code}):`, url: inviteLink(r.s.code), subject: 'Tree Battle challenge', kind: 'invite' });
     return;
   }
-  // A nudge rings their game if it is open, and hands this player a text with the match link for when it is not.
+  // A nudge shows in their game and sends them a notification; with no notification on its way, it hands this player a text too.
   if (b.disabled) return; b.disabled = true;
   try {
     const m = await new RemoteGame().rpc('tree_nudge', { p_code: r.s.code, p_token: r.s.token });
     Sound.nudge(); b.textContent = 'NUDGED';
+    if (m && m.pinged) { toast(`Nudged ${r.opp || 'your friend'}! They'll get a notification.`, 2200); return; }
     if (m && m.mm) return;   // a random opponent can't be texted
     ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! 🎄`, url: nudgeLink(r.s.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
   } catch (err) { console.warn('TB nudge failed', err); b.disabled = false; toast(plainErr(err, 'Could not nudge right now. Try again soon.'), 2200); }
