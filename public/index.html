@@ -7802,6 +7802,7 @@ class RemoteGame {
     if (!m || !m.code || !this.token || !this.seat || this.draftName != null || m.over || this._themeOff || this.stopped) return;
     const saved = m[this.seat.toLowerCase() + '_theme'];
     if (saved == null ? t === 'tree' : saved === t) return;
+    if (m.a_ready && m.b_ready) return;   // a battle under way keeps the look it started with
     if (this._themeBusy || (this._themeFailAt && Date.now() - this._themeFailAt < 60000)) return;
     this._themeBusy = true;
     try { const r = await this.rpc('tree_set_theme', { p_code: m.code, p_token: this.token, p_theme: t }); if (r && r.code && this.accept(r)) this.emit(); }
@@ -7812,7 +7813,7 @@ class RemoteGame {
     this._themeBusy = false;
     // The player switched again while that save was on its way: save the newest pick too.
     const now = this.match && this.match[this.seat.toLowerCase() + '_theme'];
-    if (!this._themeOff && !this._themeFailAt && (now == null ? themeNow() !== 'tree' : now !== themeNow())) this.pushTheme();
+    if (!this._themeOff && !this._themeFailAt && !(this.match && this.match.a_ready && this.match.b_ready) && (now == null ? themeNow() !== 'tree' : now !== themeNow())) this.pushTheme();
   }
   async takeTurn(target, action) {
     this.accept(await this.rpc('tree_take_turn', { p_code: this.match.code, p_token: this.token, p_target: target, p_action: action }));
@@ -8872,9 +8873,17 @@ const seen = { A: 0, B: 0 };
 let lastTurn = null, resultShown = false;
 
 /* ---------- holiday modes: how each player battles (tree, Hanukkah, Kwanzaa) ---------- */
-// My own boards follow my pick on this device. A friend's board follows the pick saved on the match
-// (a_theme / b_theme). Frasty, and any match from before this change, is a tree.
-function myTheme() { return themeNow(); }
+// My own boards follow my pick on this device while a battle is being set up. Once both players are
+// ready the battle keeps the pick saved on the match (a_theme / b_theme), and a battle that started with
+// none saved (from before this change, or a tree) stays a tree, so switching later never redraws a battle
+// already under way. A friend's board follows the pick saved on the match. Frasty is always a tree.
+function myTheme() {
+  const m = game && game.kind === 'online' && game.seat && game.match;
+  if (!m) return themeNow();
+  const saved = m[game.seat.toLowerCase() + '_theme'];
+  if (saved) return Holiday.themeOf(saved);
+  return m.a_ready && m.b_ready ? 'tree' : themeNow();
+}
 function oppTheme(m) {
   if (!game || !m || game.kind !== 'online' || !game.seat) return 'tree';
   return Holiday.themeOf(m[oppOf(game.seat).toLowerCase() + '_theme']);
@@ -8910,7 +8919,7 @@ function miniTree() {
   return s + `<polygon points="50,2 53.5,11 63,11 55.5,16.5 58.5,26 50,20 41.5,26 44.5,16.5 37,11 46.5,11" fill="url(#tb-star)" stroke="#8a5a08" stroke-width="1"/></svg>`;
 }
 function paintPickers() {
-  const me = myTheme(), d = new Date();
+  const me = themeNow(), d = new Date();   // the player's pick, which a battle under way may not show until the next one
   for (const box of document.querySelectorAll('.holiPick')) {
     for (const b of box.querySelectorAll('.hpOpt')) {
       const t = b.dataset.theme, ico = b.querySelector('.hpIco');
@@ -8934,20 +8943,21 @@ function applyThemes() {
 function holiH(id) { const el = document.getElementById(id); if (!el || el.hidden) return 0; return ({ holiDec: 58, holiOpp: 44, holiMine: 38 }[id] || 44) + (id === 'holiOpp' ? 8 : 20); }
 function setMyTheme(t) {
   t = Holiday.themeOf(t);
-  if (t === myTheme()) return;
+  if (t === themeNow()) return;
   prefsSet({ theme: t }); Sound.place();
   applyThemes();
   if (screen === 'decorate') renderDecorate();
   else if (screen === 'battle' && game) { buildBattleBoards(); renderBattle(false); }
   if (game && game.pushTheme) game.pushTheme();
-  toast(t === 'tree' ? 'You battle with a Christmas tree' : `You battle with ${Holiday.THEMES[t].name}`, 1800);
+  const later = screen === 'battle' && myTheme() !== t;   // this battle keeps the look it started with
+  toast((t === 'tree' ? 'You battle with a Christmas tree' : `You battle with ${Holiday.THEMES[t].name}`) + (later ? ' from your next battle' : ''), 2000);
 }
 for (const box of document.querySelectorAll('.holiPick')) {
   box.addEventListener('click', e => { const b = e.target.closest('.hpOpt'); if (b) setMyTheme(b.dataset.theme); });
   box.addEventListener('keydown', e => {   // a radio group: arrow keys move the pick
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
     e.preventDefault();
-    const i = (Holiday.LIST.indexOf(myTheme()) + step + 3) % 3; setMyTheme(Holiday.LIST[i]);
+    const i = (Holiday.LIST.indexOf(themeNow()) + step + 3) % 3; setMyTheme(Holiday.LIST[i]);
     const b = box.querySelector(`.hpOpt[data-theme="${Holiday.LIST[i]}"]`); if (b) b.focus();
   });
 }
@@ -9007,6 +9017,7 @@ const Lights = (() => {
     try { if (typeof Loadout !== 'undefined') { Loadout.add(x.reward, 1); got = WEAPONS[x.reward].name; } } catch (e) { console.warn('Lights: could not save the power-up', e); }
     Sound.place(); render(); card();
     const el = $('lightsDays').querySelector(`.lDay[data-n="${n}"]`); if (el && Juice.unlock) Juice.unlock(el, { text: false });
+    $('lightsDone').focus();   // the lit candle's button was redrawn: keep the keyboard inside the dialog
     toast(got ? `${got} saved for your next battle against Frasty!` : 'Candle lit!', 2400);
     return true;
   }

@@ -151,3 +151,16 @@ test('candles lit sync as a union, the candle card counts as an open dialog, and
   assert.match(g, /#myBattles\.show, #lightsOv\.show,/);
   assert.match(g, /save the newest pick too\.\n    const now = this\.match && this\.match\[this\.seat\.toLowerCase\(\) \+ '_theme'\];/);
 });
+
+test('a battle under way keeps the look it started with; a new pick applies from the next battle', () => {
+  const g = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const src = g.slice(g.indexOf('function myTheme() {'), g.indexOf('\n}\n', g.indexOf('function myTheme() {')) + 3);
+  const Holiday = { themeOf: t => (['tree', 'hanukkah', 'kwanzaa'].includes(t) ? t : 'tree') };
+  const run = (game, pick) => new Function('game', 'themeNow', 'Holiday', src + 'return myTheme();')(game, () => pick, Holiday);
+  assert.equal(run(null, 'hanukkah'), 'hanukkah', 'Frasty and the lobby follow the pick');
+  assert.equal(run({ kind: 'online', seat: 'A', match: { a_ready: false, b_ready: false } }, 'kwanzaa'), 'kwanzaa', 'setting up a battle follows the pick');
+  assert.equal(run({ kind: 'online', seat: 'A', match: { a_ready: true, b_ready: true } }, 'hanukkah'), 'tree', 'a battle that started with no pick saved stays a tree');
+  assert.equal(run({ kind: 'online', seat: 'B', match: { a_ready: true, b_ready: true, b_theme: 'hanukkah' } }, 'tree'), 'hanukkah', 'a started battle keeps its saved pick');
+  assert.match(g, /if \(m\.a_ready && m\.b_ready\) return;   \/\/ a battle under way keeps the look it started with/);
+  assert.match(g, /\$\('lightsDone'\)\.focus\(\);   \/\/ the lit candle's button was redrawn/);
+});
