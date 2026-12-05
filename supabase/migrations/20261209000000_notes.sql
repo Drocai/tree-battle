@@ -205,7 +205,7 @@ create or replace function public.tree_note_claim(p_limit int default 300, p_now
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   s record; loc timestamp; items jsonb; it jsonb; out jsonb := '[]'::jsonb; n int := 0; badge int;
-  done uuid[] := '{}'; adv_day int; adv_opened int; adv_keys int; one jsonb; seen_any timestamptz;
+  sent jsonb := '[]'::jsonb; adv_day int; adv_opened int; adv_keys int; one jsonb; seen_any timestamptz; adv_sent boolean;
 begin
   -- One claim at a time: an overlapping run gets nothing, so a note is never sent twice
   -- and the spacing and daily count always see the latest values.
@@ -232,6 +232,7 @@ begin
     if s.day is distinct from loc::date then s.day := loc::date; s.day_count := 0; end if;
     select max(x.seen_at) into seen_any from tree_note_subs x where x.profile_id = s.profile_id;
     -- Match notes due for this player that they haven't seen since, and this phone wants.
+    adv_sent := false;
     select coalesce(jsonb_agg(jsonb_build_object('k', q.kind, 'w', q.who, 'won', q.won, 'm', q.mkey) order by q.created_at desc), '[]'::jsonb)
       into items
       from tree_note_queue q
@@ -246,6 +247,7 @@ begin
       -- Ready only as the game counts it: a shut door for today and a key to open it.
       if adv_opened < adv_day and adv_keys > 0 then
         items := items || jsonb_build_array(jsonb_build_object('k', 'advent', 'd', adv_day));
+        adv_sent := true;
       end if;
       update tree_note_subs set advent_day = loc::date where id = s.id;
     end if;
@@ -258,14 +260,40 @@ begin
     else
       one := jsonb_build_object('k', 'many', 'c', jsonb_array_length(items), 'n', badge, 't', 'many');
     end if;
-    out := out || jsonb_build_array(jsonb_build_object('id', s.id, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'payload', one));
+    -- 'back' is what the sender returns if delivery fails for a while (tree_note_back), so nothing is lost.
+    out := out || jsonb_build_array(jsonb_build_object('id', s.id, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'payload', one,
+      'back', jsonb_build_object('profile', s.profile_id, 'prev', s.last_push_at, 'advent', adv_sent,
+        'items', (select coalesce(jsonb_agg(x - 'd'), '[]'::jsonb) from jsonb_array_elements(items) x where x->>'k' <> 'advent'))));
     update tree_note_subs set last_push_at = p_now, day = s.day, day_count = s.day_count + 1 where id = s.id;
-    done := done || s.profile_id;
+    sent := sent || (select coalesce(jsonb_agg(jsonb_build_object('p', s.profile_id, 'm', x->>'m')), '[]'::jsonb) from jsonb_array_elements(items) x where x ? 'm');
     n := n + 1;
   end loop;
-  -- What was sent (or switched off on every phone) leaves the queue.
-  delete from tree_note_queue where profile_id = any(done) and due_at <= p_now;
+  -- Only the notes that went into a message leave the queue; a kind no phone took stays for one that wants it.
+  delete from tree_note_queue q using jsonb_array_elements(sent) e
+   where q.profile_id = (e->>'p')::uuid and q.mkey = e->>'m' and q.due_at <= p_now;
   return out;
+end $$;
+
+-- For the sender only: a message the push service could not take just now (network error, 429, 5xx).
+-- Its notes go back in the queue and the phone gets back its spacing and daily count, so the next run tries again.
+create or replace function public.tree_note_back(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r jsonb; it jsonb; n int := 0;
+begin
+  for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    update tree_note_subs set last_push_at = nullif(r->'back'->>'prev', '')::timestamptz, day_count = greatest(0, day_count - 1),
+           advent_day = case when coalesce((r->'back'->>'advent')::boolean, false) then null else advent_day end
+     where id = (r->>'id')::uuid;
+    for it in select value from jsonb_array_elements(coalesce(r->'back'->'items', '[]'::jsonb)) loop
+      insert into tree_note_queue (profile_id, mkey, kind, who, won, due_at)
+      values ((r->'back'->>'profile')::uuid, it->>'m', it->>'k', it->>'w', (it->>'won')::boolean, now())
+      on conflict (profile_id, mkey) do nothing;   -- a newer event on that match already replaced it
+    end loop;
+    n := n + 1;
+  end loop;
+  return jsonb_build_object('back', n);
+exception when foreign_key_violation then
+  return jsonb_build_object('back', n, 'note', 'a player was removed');
 end $$;
 
 create or replace function public.tree_note_gone(p_ids uuid[]) returns jsonb
@@ -276,7 +304,7 @@ $$;
 revoke all on function public.tree_note_group(text), public.tree_note_endpoint_ok(text), public.tree_note_clean_tz(text),
   public.tree_note_local(timestamptz, text, int), public.tree_note_clean_kinds(jsonb),
   public.tree_note_put(text, text, text, text, int, boolean), public.tree_note_drop(text, text), public.tree_note_on_match(),
-  public.tree_note_badge(uuid), public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]) from public;
+  public.tree_note_badge(uuid), public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb) from public;
 revoke all on function public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb),
   public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid) from public;
 do $$
@@ -290,6 +318,6 @@ begin
       public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid) to authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant execute on function public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]) to service_role;
+    grant execute on function public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb) to service_role;
   end if;
 end $$;

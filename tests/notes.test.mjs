@@ -80,7 +80,7 @@ test('one run sends what is due, and forgets phones the push service says are go
   const rpc = async (fn, args) => { calls.push([fn, args]); return fn === 'tree_note_claim' ? due : { removed: 1 }; };
   const fetchImpl = async (url, o) => { posts.push({ url, o }); return { status: url.endsWith('three') ? 410 : 201 }; };
   const r = await run({ rpc, cfg: { ...v, subject: 'https://tree-battle.netlify.app', ttl: 21600 }, fetchImpl });
-  assert.deepEqual(r, { due: 4, sent: 2, gone: 2, failed: 0 });
+  assert.deepEqual(r, { due: 4, sent: 2, gone: 2, failed: 0, retry: 0 });
   assert.equal(posts.length, 3, 'nothing is ever posted to a strange address');
   assert.ok(!posts.some(p => p.url.includes('evil')));
   const first = posts.find(p => p.url.endsWith('one'));
@@ -178,4 +178,23 @@ test('the game asks only after a moment that earns it, and keeps the badge in st
   assert.match(game, /if \(Notes\) \{ Notes\.recheck\(\); Notes\.seen\(true\); \}/);
   // The Frasty raid notes stay off until the raids feature is live.
   assert.match(game, /C\.VAPID_PUBLIC_KEY && C\.RAID_PUSH && me\(\) && online\(\)/);
+});
+
+test('a rude name never reaches a lock screen, and a short outage puts notes back for the next run', async () => {
+  const v = vapidPair(), p1 = phone();
+  const due = [
+    { id: 'a', endpoint: 'https://fcm.googleapis.com/fcm/send/a', ...p1.sub, payload: { k: 'turn', w: 'SH1T', n: 1, t: 'm1' }, back: { profile: 'P', prev: null, advent: false, items: [{ k: 'turn', w: 'SH1T', m: 'm:X' }] } },
+    { id: 'b', endpoint: 'https://fcm.googleapis.com/fcm/send/b', ...p1.sub, payload: { k: 'nudge', w: 'BEA', n: 1, t: 'm2' }, back: { profile: 'Q', prev: null, advent: false, items: [] } },
+    { id: 'c', endpoint: 'https://fcm.googleapis.com/fcm/send/c', ...p1.sub, payload: { k: 'dare', w: 'CAL', n: 0, t: 'm3' }, back: { profile: 'R', prev: null, advent: false, items: [] } },
+  ];
+  const calls = [], bodies = {};
+  const rpc = async (fn, args) => { calls.push([fn, args]); return fn === 'tree_note_claim' ? due : {}; };
+  const fetchImpl = async (url, o) => { bodies[url.slice(-1)] = o.body; if (url.endsWith('/b')) return { status: 503 }; if (url.endsWith('/c')) throw new Error('reset'); return { status: 201 }; };
+  const r = await run({ rpc, cfg: { ...v, subject: 'https://tree-battle.netlify.app' }, fetchImpl });
+  assert.equal(JSON.parse(decrypt(Buffer.from(bodies.a), p1.ua, p1.auth)).w, 'A FRIEND', 'the kind-words filter replaced the name');
+  assert.equal(r.retry, 2);
+  const back = calls.find(c => c[0] === 'tree_note_back')[1].p_rows;
+  assert.deepEqual(back.map(x => x.id), ['b', 'c'], 'the 503 and the dropped connection go back; the delivered one does not');
+  assert.equal(readFileSync(new URL('../supabase/functions/tree-notes-push/kind-words.js', import.meta.url), 'utf8'),
+    readFileSync(new URL('../netlify/edge-functions/lib/kind-words.js', import.meta.url), 'utf8'), 'the sender has an up-to-date copy of the filter');
 });

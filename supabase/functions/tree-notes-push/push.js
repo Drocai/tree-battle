@@ -2,6 +2,8 @@
 // and VAPID sign-in (RFC 8292), with nothing but the standard Web Crypto API, so the same
 // file runs in the Supabase edge function (Deno) and in the Node tests.
 
+import { name as kindName } from './kind-words.js';
+
 const enc = new TextEncoder();
 const subtle = globalThis.crypto.subtle;
 
@@ -83,9 +85,18 @@ export async function vapidAuth({ endpoint, subject, publicKey, privateKey, now 
 export function topicFor(tag) { return String(tag || 'tb').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'tb'; }
 
 // Sends one note. Returns the push service's status (0 when the request itself failed).
+// What travels: the kind, the counts, and the other player's name through the game's own
+// kind-words filter (the same one the game and the link previews use), so a rude name never
+// reaches a lock screen.
+export function cleanPayload(p) {
+  const o = { ...(p || {}) };
+  if (o.w != null) o.w = kindName(String(o.w).slice(0, 16), 'A FRIEND');
+  return o;
+}
+
 export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
   if (!pushHostOk(row.endpoint)) return 410;   // treat a strange endpoint as gone, so it is dropped
-  const payload = JSON.stringify(row.payload || {});
+  const payload = JSON.stringify(cleanPayload(row.payload));
   const body = await encrypt(row, payload);
   try {
     const r = await fetchImpl(row.endpoint, {
@@ -109,16 +120,21 @@ export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
 export async function run({ rpc, cfg, fetchImpl = globalThis.fetch, batch = 10 }) {
   let due = await rpc('tree_note_claim', { p_limit: 300 });
   if (!Array.isArray(due)) due = [];
-  const gone = []; let sent = 0, failed = 0;
+  const gone = [], back = []; let sent = 0, failed = 0;
   for (let i = 0; i < due.length; i += batch) {
     const part = due.slice(i, i + batch);
     const codes = await Promise.all(part.map(r => sendNote(r, cfg, fetchImpl).catch(e => { console.warn('tree-notes: could not send', e && e.message); return 0; })));
     codes.forEach((c, k) => {
       if (c >= 200 && c < 300) sent++;
       else if (c === 404 || c === 410) gone.push(part[k].id);
-      else { failed++; console.warn('tree-notes: push service answered', c); }
+      else {
+        failed++; console.warn('tree-notes: push service answered', c);
+        // Not delivered for now (no connection, too many requests, a server hiccup): try again next run.
+        if (c === 0 || c === 429 || c >= 500) back.push({ id: part[k].id, back: part[k].back });
+      }
     });
   }
   if (gone.length) await rpc('tree_note_gone', { p_ids: gone });
-  return { due: due.length, sent, gone: gone.length, failed };
+  if (back.length) await rpc('tree_note_back', { p_rows: back });
+  return { due: due.length, sent, gone: gone.length, failed, retry: back.length };
 }

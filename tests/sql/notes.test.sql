@@ -61,7 +61,7 @@ begin
   assert x->0->'payload'->>'k' = 'turn' and x->0->'payload'->>'w' = 'BEA' and (x->0->'payload'->>'n')::int = 1, format('turn note for Alex: %s', x);
   assert x->0->>'endpoint' = 'https://fcm.googleapis.com/fcm/send/alex';
   assert x->0->'payload'->>'t' ~ '^m[0-9a-f]{12}$', 'the tag names the match without its code';
-  assert position(c in x::text) = 0 and position(replace(c, '-', '') in x::text) = 0, 'the match code never leaves the database';
+  assert position(c in (x->0->'payload')::text) = 0 and position(replace(c, '-', '') in (x->0->'payload')::text) = 0, 'the match code never goes to the phone';
   assert not exists (select 1 from tree_note_queue where profile_id = aid), 'sent notes leave the queue';
 
   -- Alex throws: turn passes to Bea; any note left for Alex on this match is dropped.
@@ -230,4 +230,43 @@ do $$
 begin
   perform pg_advisory_xact_lock(hashtext('tree_note_claim'));
   assert tree_note_claim(300, now()) = '[]'::jsonb, 'a second claim in the same moment returns nothing';
+end $$;
+
+-- Two phones, different switches: a note sent to one never clears a kind the other still needs.
+do $$
+declare
+  a jsonb := tree_profile_create('LEE'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+  m jsonb := tree_create_match('LEE'); c text := m->'match'->>'code'; x jsonb; t timestamptz := '2026-12-10 17:00:00+00';
+begin
+  delete from tree_note_subs; delete from tree_note_queue;
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/lee1', repeat('Q', 87), repeat('R', 22), 'America/New_York', null, '{"turn":false,"dare":false}');
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/lee2', repeat('S', 87), repeat('T', 22), 'Asia/Tokyo', null, '{"advent":false}');   -- 02:00 there: quiet
+  update tree_note_subs set seen_at = t - interval '1 hour';
+  update tree_profiles set data = '{"advent":{"opened":9,"keys":1}}' where id = aid;
+  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (aid, 'm:' || c, 'turn', 'MO', t - interval '1 minute', t - interval '30 minutes');
+  x := tree_note_claim(300, t);
+  assert jsonb_array_length(x) = 1 and x->0->'payload'->>'k' = 'advent', format('phone 1 gets the Advent door only: %s', x);
+  assert exists (select 1 from tree_note_queue where profile_id = aid and kind = 'turn'), 'the turn note waits for phone 2';
+  -- Morning in Tokyo: phone 2 gets it.
+  x := tree_note_claim(300, '2026-12-11 01:00:00+00');
+  assert jsonb_array_length(x) = 1 and x->0->>'endpoint' like '%lee2' and x->0->'payload'->>'k' = 'turn', format('phone 2 gets the turn note: %s', x);
+end $$;
+
+-- A message the push service couldn't take goes back: the note is queued again and the phone's count is refunded.
+do $$
+declare
+  a jsonb := tree_profile_create('MAE'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+  m jsonb := tree_create_match('MAE'); c text := m->'match'->>'code'; x jsonb; t timestamptz := '2026-12-10 17:00:00+00';
+begin
+  delete from tree_note_subs; delete from tree_note_queue;
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/mae', repeat('U', 87), repeat('V', 22), 'America/New_York', null, '{"advent":false}');
+  update tree_note_subs set seen_at = t - interval '1 hour';
+  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (aid, 'm:' || c, 'nudge', 'NED', t - interval '1 minute', t - interval '30 minutes');
+  x := tree_note_claim(300, t);
+  assert jsonb_array_length(x) = 1 and not exists (select 1 from tree_note_queue where profile_id = aid), 'claimed';
+  assert (select day_count from tree_note_subs where profile_id = aid) = 1;
+  perform tree_note_back(jsonb_build_array(jsonb_build_object('id', x->0->>'id', 'back', x->0->'back')));
+  assert exists (select 1 from tree_note_queue where profile_id = aid and kind = 'nudge' and who = 'NED'), 'the note is back in the queue';
+  assert (select day_count from tree_note_subs where profile_id = aid) = 0 and (select last_push_at from tree_note_subs where profile_id = aid) is null, 'count and spacing refunded';
+  assert not has_function_privilege('anon', 'public.tree_note_back(jsonb)', 'execute'), 'only the sender can put notes back';
 end $$;
