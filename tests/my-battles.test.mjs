@@ -88,3 +88,15 @@ test('My Battles takes focus, keeps Tab inside, and gives focus back', () => {
   assert.match(game, /Tab stays inside the list while it is open/);
   assert.match(game, /if \(screen === 'lobby'\) battlesHome\(\);   \/\/ and so does the battle list/);
 });
+
+test('a new dare reads as a new battle, never as the last dare still waiting', () => {
+  const src = pick('const isNewDare = ', 'Art.snowmanAvatar(); }');
+  const make = (match, kind = 'online', seat = 'A') => new Function('Art', `let game = ${JSON.stringify({ kind, seat, match })}; ${src}; return { name: oppName(), ava: oppAvatar() };`)({ playerAvatar: l => 'ava:' + l, snowmanAvatar: () => 'snow' });
+  assert.deepEqual(make({ code: '', b_name: null }), { name: 'New battle', ava: 'ava:+' }, 'not sent: a new battle');
+  assert.deepEqual(make({ code: 'ABCD-1234', b_name: null }), { name: 'Waiting…', ava: 'ava:W' }, 'sent: waiting for the friend');
+  assert.deepEqual(make({ code: 'ABCD-1234', b_name: 'GMONEY' }), { name: 'GMONEY', ava: 'ava:G' });
+  assert.equal(make({ code: '' }, 'cpu').name, 'Frasty');
+  // Starting a dare with another battle saved says where that one went.
+  assert.match(game, /goDecorate\(\);\s*if \(store\.get\(LS_ONLINE\)\) toast\('New battle! Your other battles stay in MY BATTLES\.'/);
+  assert.match(game, /m\.code \? 'Match code ' \+ m\.code : \(store\.get\(LS_ONLINE\) \? 'Your other battles stay in MY BATTLES' : 'Not sent yet'\)/);
+});
