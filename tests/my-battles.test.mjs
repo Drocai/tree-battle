@@ -125,7 +125,7 @@ test('a nudge shows inside the game once: home screen, My Battles and the battle
   announceNudges([row]);
   assert.equal(rang.length, 1, 'and not again on the next check');
   assert.equal(freshNudge(row), 2, 'My Battles still marks it until he opens the battle');
-  NudgeSeen.set('AB-CD', 2);
+  NudgeSeen.set('AB-CD', 'A', 2);
   assert.equal(freshNudge(row), 0, 'opening the battle clears it');
   row.m.b_nudges = 3; announceNudges([row]);
   assert.equal(rang.length, 2, 'a new nudge rings again');
@@ -142,4 +142,21 @@ test('with My Battles open, a new nudge redraws the list instead of ringing behi
   assert.match(src, /if \(\$\('myBattles'\)\.classList\.contains\('show'\)\) \{/);
   assert.match(src, /if \(sig\(rows\) !== sig\(mbRows\)\) \{ mbRows = rows; renderBattles\(\); \}/);
   assert.ok(src.indexOf("classList.contains('show')") < src.indexOf('announceNudges(live)'), 'the banner is skipped while the list is open');
+});
+
+test('nudge memory is kept per seat, so two players on one browser never hide each other\'s nudges', () => {
+  const mem = {};
+  const store = { get: k => mem[k], set: (k, v) => { mem[k] = v; } };
+  const battleKey = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const NudgeSeen = new Function('store', 'battleKey', pick('const NudgeSeen = (() => {', '\n})();\n') + 'return NudgeSeen;')(store, battleKey);
+  NudgeSeen.set('AB-CD', 'A', 5);
+  assert.equal(NudgeSeen.get('AB-CD', 'A'), 5);
+  assert.equal(NudgeSeen.get('AB-CD', 'B'), null, 'seat B has its own count');
+});
+
+test('a finished battle never rings, nudges pulse only without reduced motion, and the watch runs on every screen', () => {
+  assert.match(game, /game\.seenNudges = m\.over \? n : /);
+  assert.match(game, /@media \(prefers-reduced-motion:reduce\)\{\.mbNudged \.mbOpen\{animation:none\}\}/);
+  assert.match(game, /else announceNudges\(\(await battleList\(true\)\)\.filter\(r => r\.k !== 'over'\)\);/);
+  assert.match(pick('async function openBattle(code) {', '\n}\n'), /const fn = freshNudge\(r\); if \(fn\) NudgeSeen\.set\(r\.s\.code, r\.s\.seat, fn\);/);
 });
