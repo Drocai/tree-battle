@@ -263,6 +263,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .instShare{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px}
 .instMove{background:rgba(10,30,70,.6);border:1px solid rgba(191,227,255,.3);border-radius:12px;padding:10px;font-size:13px;font-weight:700;color:#bfe3ff;line-height:1.4;text-align:center;margin-bottom:12px}
 .instCode{font-family:var(--disp);font-size:28px;letter-spacing:2px;color:#fff;margin:6px 0 2px}
+.instCodeInline{font-family:var(--disp);letter-spacing:1px;color:#fff}
 .instCard .instDone{display:block;width:100%}
 .noteKick{font-family:var(--disp);color:#7dffa0;text-align:center;font-size:14px;letter-spacing:1px;margin-bottom:2px}
 .noteLine{font-size:16px;font-weight:800;text-align:center;margin:0 0 8px;line-height:1.35}
@@ -1859,7 +1860,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="keepTip appTip" id="installTip" hidden><span>Put Tree Battle on your home screen. It opens like an app and Frasty plays even with no signal.</span><br><button class="pill green" id="installGo" type="button">ADD TO HOME SCREEN</button><button class="appNo" id="installNo" type="button">Not now</button></div>
-    <div class="keepTip appTip" id="bringTip" hidden><span>Played in Safari first? Bring your player and every battle into the app.</span><br><button class="pill green" id="bringGo" type="button">BRING MY PLAYER</button><button class="appNo" id="bringNo" type="button">Not now</button></div>
+    <div class="keepTip appTip" id="bringTip" hidden><span>Played in your browser first? Bring your player and every battle into the app.</span><br><button class="pill green" id="bringGo" type="button">PASTE MY PLAYER</button><button class="appNo" id="bringNo" type="button">Not now</button></div>
     <div class="modes" id="modes">
       <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
@@ -11303,10 +11304,31 @@ Santa.init();
    carries the Frasty raid notes. It registers on every load on the game's own site, never inside
    itch.io, a portal build or another site's frame. Updates never reload the page: the new game
    shows the next time it opens. */
+// Which browser this is, so the home-screen steps name only buttons the player can see.
+// iPhone browsers all use Apple's engine, but each puts Share in its own place.
+function browserKind(ua, ios, iab) {
+  ua = String(ua || '');
+  if (iab) return 'inapp';
+  if (ios) {
+    if (/CriOS\//.test(ua)) return 'ios-chrome';
+    if (/FxiOS\//.test(ua)) return 'ios-firefox';
+    if (/EdgiOS\//.test(ua)) return 'ios-edge';
+    if (/GSA\/|DuckDuckGo\/|OPiOS\/|YaBrowser\//.test(ua)) return 'ios-other';
+    return 'ios-safari';
+  }
+  if (/Android/i.test(ua)) {
+    if (/SamsungBrowser\//.test(ua)) return 'android-samsung';
+    if (/Firefox\//.test(ua)) return 'android-firefox';
+    return 'android-chrome';
+  }
+  return 'desktop';
+}
 var Install = (() => {
   const host = (() => { try { const h = location.hostname, own = new URL(CFG.SHARE_URL || 'https://tree-battle.netlify.app').hostname; return h === own || h === 'localhost' || h === '127.0.0.1' || /--tree-battle\.netlify\.app$/.test(h); } catch (e) { console.warn('TB host check failed', e); return false; } })();
   const ok = host && !FRAMED && !CFG.PORTAL && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   const standalone = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; } catch (e) { console.warn('TB display check failed', e); return false; } })();
+  const kind = browserKind(navigator.userAgent, IS_IOS, IN_APP_BROWSER);
+  const android = kind.startsWith('android');
   const K_NO = 'TB_INSTALL_V1', K_BRING = 'TB_BRING_V1';
   let ask = null;   // the browser's own install prompt (Android and desktop Chrome), kept for the button
   if (ok) {
@@ -11314,20 +11336,77 @@ var Install = (() => {
     if (document.readyState === 'complete') reg(); else addEventListener('load', reg, { once: true });
   }
   const off = k => { const v = store.get(k); return !!(v && v.no); };
-  // Offer it after a first battle, never inside an app's own browser (it can't install from there).
-  const showInstall = () => ok && !standalone && !IN_APP_BROWSER && !off(K_NO) && played() > 0 && (!!ask || IS_IOS);
-  // The home-screen app on iPhone keeps its own storage, so offer to bring the Safari player over once.
+  // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
+  // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
+  const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
+    (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android)));
+  // The home-screen app on iPhone keeps its own storage, so the player comes over once, by itself if it can.
   const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
+
+  /* ---------- the player moves into the iPhone app ----------
+     A move code (8 letters, 24 hours, works once) is fetched while the tip is on screen, so the tap
+     can copy it straight away. It is also kept in a cookie: iPhones copy a site's cookies into a new
+     home-screen app, so the app can often pick the player up with no tap at all. If not, the app's
+     first screen offers PASTE MY PLAYER, which reads the copied code. Typing it is the last resort. */
+  const MOVE_COOKIE = 'tb_move';
+  let move = null;
+  const moveFresh = () => move && Date.now() - move.at < 20 * 3600000;
+  function prepMove() {
+    if (!IS_IOS || IN_APP_BROWSER || standalone || moveFresh() || !ONLINE || !Profile.me() || prepMove.busy) return;
+    prepMove.busy = true;
+    Profile.getCode()
+      .then(r => { if (r && r.code) { move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code); } })
+      .catch(e => console.warn('TB move code not ready', e))
+      .finally(() => { prepMove.busy = false; });
+  }
+  function setCookie(code) { try { document.cookie = `${MOVE_COOKIE}=${code}; Max-Age=86400; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch (e) { console.warn('TB move cookie not set', e); } }
+  function readCookie() { try { const m = document.cookie.match(new RegExp('(?:^|; )' + MOVE_COOKIE + '=([A-Z0-9]{8})')); return m ? m[1] : ''; } catch (e) { console.warn('TB move cookie unreadable', e); return ''; } }
+  function dropCookie() { try { document.cookie = `${MOVE_COOKIE}=; Max-Age=0; Path=/`; } catch (e) { console.warn('TB move cookie not cleared', e); } }
+  const moveText = code => `Tree Battle player code: ${code}`;
+  // The code from what was copied: our own "player code: ABCD2345" line, or just the code itself (ABCD-2345).
+  const codeIn = t => { const u = String(t || '').toUpperCase(), m = u.match(/PLAYER CODE:\s*([A-Z0-9]{8})\b/) || u.trim().match(/^([A-Z0-9]{4})-?([A-Z0-9]{4})$/); return m ? (m[2] ? m[1] + m[2] : m[1]) : ''; };
+  // Copies the code during the tap (a ready code copies at once; otherwise the browser waits for it).
+  async function copyMove() {
+    try {
+      if (moveFresh()) { await navigator.clipboard.writeText(moveText(move.code)); return move.code; }
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const got = Profile.getCode().then(r => { move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code); return move.code; });
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': got.then(c => new Blob([moveText(c)], { type: 'text/plain' })) })]);
+        return got;
+      }
+      const r = await Profile.getCode(); move = { code: String(r.code).toUpperCase(), at: Date.now() }; setCookie(move.code);
+      await navigator.clipboard.writeText(moveText(move.code)); return move.code;
+    } catch (e) { console.warn('TB could not copy the move code', e); return ''; }
+  }
+  // In the home-screen app: take the player from the cookie, quietly, once.
+  let autoTried = false;
+  async function autoBring() {
+    if (autoTried || !showBring()) return; autoTried = true;
+    const code = readCookie(); if (!code) return;
+    dropCookie();
+    try { await Profile.useCode(code); store.set(K_BRING, { no: Date.now(), used: true, auto: true }); toast('Your player is here. Welcome back!', 2600); paint(); }
+    catch (e) { console.warn('TB could not bring the player by itself', e); }
+  }
+  async function pasteBring() {
+    let code = '';
+    try { code = codeIn(await navigator.clipboard.readText()); } catch (e) { console.warn('TB could not read the copied code', e); }
+    if (!code) { store.set(K_BRING, { no: Date.now(), used: true }); paint(); Profile.openPanel({ use: true }); return; }
+    try { await Profile.useCode(code); store.set(K_BRING, { no: Date.now(), used: true }); toast('Your player is here. Welcome back!', 2600); paint(); }
+    catch (e) { console.warn('TB the pasted code did not work', e); toast('That code ran out. Type a new one from the browser.', 2800); Profile.openPanel({ use: true }); }
+  }
+
   function paint() {
-    const home = screen === 'lobby';
-    $('installTip').hidden = !(home && showInstall());
+    const home = screen === 'lobby', inst = home && showInstall();
+    $('installTip').hidden = !inst;
     $('bringTip').hidden = !(home && showBring());
+    if (inst) prepMove();
+    if (home && showBring()) autoBring();
   }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; paint(); });
   addEventListener('appinstalled', () => { ask = null; store.set(K_NO, { no: Date.now(), installed: true }); paint(); });
   $('installNo').onclick = () => { store.set(K_NO, { no: Date.now() }); paint(); };
   $('bringNo').onclick = () => { store.set(K_BRING, { no: Date.now() }); paint(); };
-  $('bringGo').onclick = () => { store.set(K_BRING, { no: Date.now(), used: true }); paint(); Profile.openPanel({ use: true }); };
+  $('bringGo').onclick = pasteBring;
   $('installGo').onclick = async () => {
     if (ask) {
       const a = ask; ask = null;
@@ -11335,11 +11414,27 @@ var Install = (() => {
       catch (e) { console.warn('TB install prompt failed', e); }
       paint(); return;
     }
-    sheet();
+    // iPhone: the code is copied in this same tap, before the steps show.
+    const copied = IS_IOS && !IN_APP_BROWSER && Profile.me() && ONLINE ? copyMove() : Promise.resolve('');
+    sheet(copied);
   };
-  // iPhone and iPad: Safari has no install button a page can press, so show the steps.
+
+  // Each browser's own steps: only buttons this player can see. Icons are drawn, not emoji.
   const SHARE_ICON = '<svg class="instShare" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 11H5v10h14V11h-1" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linejoin="round"/></svg>';
-  function sheet() {
+  const DOTS = '<b>•••</b>', ADD = '<b>Add to Home Screen</b>';
+  const STEPS = {
+    'ios-safari': [`Tap <b>Share</b> ${SHARE_ICON} at the bottom of Safari. If you only see ${DOTS}, tap that first.`, `Tap ${ADD} (scroll down if it's hidden), then <b>Add</b>.`],
+    'ios-chrome': [`Tap <b>Share</b> ${SHARE_ICON} in Chrome's address bar.`, `Tap ${ADD} (scroll down if it's hidden), then <b>Add</b>.`],
+    'ios-edge': [`Tap ${DOTS} at the bottom of Edge, then <b>Share</b> ${SHARE_ICON}.`, `Tap ${ADD}, then <b>Add</b>.`],
+    'ios-firefox': [`Tap the menu <b>☰</b> in Firefox, then <b>Share</b> ${SHARE_ICON}.`, `Tap ${ADD}, then <b>Add</b>.`],
+    'ios-other': [`Open this browser's <b>Share</b> ${SHARE_ICON} menu.`, `Tap ${ADD}, then <b>Add</b>. Not there? Open this page in Safari or Chrome.`],
+    'android-chrome': [`Tap <b>⋮</b> at the top right of Chrome.`, `Tap <b>Add to home screen</b> or <b>Install app</b>, then <b>Install</b>.`],
+    'android-samsung': [`Tap the menu <b>☰</b> at the bottom right.`, `Tap <b>Add page to</b>, then <b>Home screen</b>.`],
+    'android-firefox': [`Tap <b>⋮</b> in Firefox.`, `Tap <b>Add to Home screen</b>, then <b>Add</b>.`],
+    'desktop': [`Use the install button in your browser's address bar.`],
+    'inapp': [],
+  };
+  function sheet(copied) {
     let el = document.getElementById('instSheet');
     if (!el) {
       el = document.createElement('div');
@@ -11347,40 +11442,49 @@ var Install = (() => {
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'instTitle');
       el.innerHTML = `<div class="instCard">
         <h3 id="instTitle">ADD TO HOME SCREEN</h3>
-        <ol>
-          <li>Tap the <b>Share</b> button ${SHARE_ICON}. In Safari it's at the bottom (top on iPad).</li>
-          <li>Scroll down and tap <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if you see it.</li>
-          <li>Tap <b>Add</b>, then open Tree Battle from your home screen.</li>
-        </ol>
-        <div class="instMove" id="instMove">
-          <div>Your player stays here in Safari. To bring it into the app, get a code now. In the app, tap <b>BRING MY PLAYER</b> and type it.</div>
-          <div class="instCode" id="instCode" hidden></div>
-          <div id="instCodeNote" hidden>Works once, for 24 hours.</div>
-          <button class="pill blue" id="instGet" type="button">GET MY CODE</button>
-        </div>
-        <button class="pill green instDone" id="instDone" type="button">DONE</button>
+        <ol id="instSteps"></ol>
+        <div class="instMove" id="instMove" hidden></div>
+        <button class="pill green instDone" id="instDone" type="button">GOT IT</button>
       </div>`;
       document.body.appendChild(el);
       el.addEventListener('click', ev => { if (ev.target === el) close(); });
       el.addEventListener('keydown', ev => { if (ev.key !== 'Escape') trapTab(ev, el); });   // keep the keyboard inside the sheet
-      el.querySelector('#instDone').onclick = close;
-      el.querySelector('#instGet').onclick = async () => {
-        const b = el.querySelector('#instGet'); b.disabled = true;
-        try {
-          const r = await Profile.getCode();
-          el.querySelector('#instCode').textContent = r.code.slice(0, 4) + '-' + r.code.slice(4);
-          el.querySelector('#instCode').hidden = false; el.querySelector('#instCodeNote').hidden = false; b.hidden = true;
-        } catch (e) { console.warn('TB move code failed', e); toast('No code right now. Check your connection and try again.', 2600); b.disabled = false; }
+      el.querySelector('#instDone').onclick = () => {
+        if (kind === 'inapp') { copyLink(); return; }
+        close();
       };
     }
-    el.querySelector('#instMove').hidden = !(ONLINE && Profile.me());
+    const steps = el.querySelector('#instSteps'), mv = el.querySelector('#instMove'), done = el.querySelector('#instDone');
+    if (kind === 'inapp') {
+      el.querySelector('#instTitle').textContent = 'OPEN IN YOUR BROWSER';
+      steps.innerHTML = `<li>Tap ${DOTS} at the top or bottom of this screen, then <b>Open in browser</b>.</li><li>Then add Tree Battle to your home screen from there.</li>`;
+      mv.hidden = true; done.textContent = 'COPY THE LINK';
+    } else {
+      el.querySelector('#instTitle').textContent = 'ADD TO HOME SCREEN';
+      steps.innerHTML = (STEPS[kind] || STEPS['ios-other']).map(t => `<li>${t}</li>`).join('') +
+        (IS_IOS ? '<li>Open Tree Battle from your home screen.</li>' : '');
+      done.textContent = 'GOT IT';
+      mv.hidden = true;
+      if (copied && IS_IOS) {
+        mv.hidden = false; mv.textContent = 'Getting your player ready…';
+        Promise.resolve(copied).then(code => {
+          if (code) mv.innerHTML = 'Your player is copied. In the app, tap <b>PASTE MY PLAYER</b>.';
+          else if (move && move.code) mv.innerHTML = `In the app, tap <b>PASTE MY PLAYER</b>, or type <b class="instCodeInline">${move.code.slice(0, 4)}-${move.code.slice(4)}</b>.`;
+          else mv.innerHTML = 'In the app, tap <b>BRING MY PLAYER</b> to move your player over.';
+        });
+      }
+    }
     el.classList.add('show');
-    el.querySelector('#instDone').focus();
+    done.focus();
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(location.origin + '/'); toast('Link copied. Paste it in your browser.', 2400); }
+    catch (e) { console.warn('TB could not copy the link', e); toast(location.origin.replace(/^https?:\/\//, ''), 3200); }
   }
   function close() { const el = document.getElementById('instSheet'); if (el) el.classList.remove('show'); const b = $('installGo'); if (b && !b.closest('[hidden]')) b.focus(); }
   addEventListener('keydown', e => { const el = document.getElementById('instSheet'); if (e.key === 'Escape' && el && el.classList.contains('show')) close(); });
   paint();
-  return { paint, ok, standalone, sheet };
+  return { paint, ok, standalone, sheet: () => sheet(IS_IOS && !IN_APP_BROWSER && Profile.me() && ONLINE ? copyMove() : null), kind, _codeIn: codeIn };
 })();
 
 /* ---------------------------------------------------------------- notes (web push)

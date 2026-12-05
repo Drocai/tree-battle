@@ -181,14 +181,14 @@ test('the manifest keeps the app identity of earlier installs and is served as a
 });
 
 test('the page registers the worker on every load on its own site, never inside itch.io or a portal', () => {
-  const block = game.slice(game.indexOf('var Install = (() => {'), game.indexOf('return { paint, ok, standalone };'));
+  const block = game.slice(game.indexOf('var Install = (() => {'), game.indexOf('return { paint, ok, standalone, sheet:'));
   assert.ok(block.length > 200, 'the install block is there');
   assert.match(block, /!FRAMED && !CFG\.PORTAL && 'serviceWorker' in navigator/);
   assert.match(block, /navigator\.serviceWorker\.register\('\/sw\.js'\)/);
   assert.match(block, /addEventListener\('load', reg, \{ once: true \}\)/, 'registers once the page has loaded, not on the notes switch');
   assert.match(block, /beforeinstallprompt/, 'Android and desktop Chrome get their install prompt');
   assert.match(block, /Add to Home Screen/, 'iPhone gets the steps');
-  assert.match(block, /!IN_APP_BROWSER/, 'not offered inside an app\'s own browser');
+  assert.match(block, /IN_APP_BROWSER \|\|/, 'inside an app\'s own browser the tip says to open the page in the phone\'s browser');
   assert.match(block, /Profile\.getCode\(\)/, 'the iPhone steps hand the Safari player over with a move code');
   assert.match(game, /if \(Install\) Install\.paint\(\)/, 'the home screen repaints the offer');
   // The host check only lets the game's own site and its previews register.
@@ -213,4 +213,37 @@ test('cache saves are held open with waitUntil, so the browser can\'t stop the w
   assert.match(swSrc, /keep\(caches\.open\(CACHE\)\.then\(c => c\.put\(SHELL, copy\)\)/);
   assert.match(swSrc, /keep\(c\.put\(path, res\.clone\(\)\)/);
   assert.match(game, /el\.addEventListener\('keydown', ev => \{ if \(ev\.key !== 'Escape'\) trapTab\(ev, el\); \}\)/, 'the iPhone steps keep keyboard focus inside');
+});
+
+test('home-screen steps match the browser in hand, and the player moves into the iPhone app with a tap or none', () => {
+  const src = game.slice(game.indexOf('function browserKind('), game.indexOf('var Install = (() => {'));
+  const kindOf = new Function(`${src}; return browserKind;`)();
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  assert.equal(kindOf(`${ios} Version/18.1 Mobile/15E148 Safari/604.1`, true, false), 'ios-safari');
+  assert.equal(kindOf(`${ios} CriOS/131.0 Mobile/15E148 Safari/604.1`, true, false), 'ios-chrome');
+  assert.equal(kindOf(`${ios} FxiOS/133.0 Mobile/15E148`, true, false), 'ios-firefox');
+  assert.equal(kindOf(`${ios} EdgiOS/131.0 Mobile/15E148`, true, false), 'ios-edge');
+  assert.equal(kindOf(`${ios} GSA/340.0 Mobile/15E148`, true, false), 'ios-other');
+  assert.equal(kindOf(`${ios} [FBAN/FBIOS;FBAV/490.0]`, true, true), 'inapp');
+  assert.equal(kindOf('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile Safari/537.36', false, false), 'android-chrome');
+  assert.equal(kindOf('Mozilla/5.0 (Linux; Android 14) SamsungBrowser/26.0 Chrome/122.0 Mobile Safari/537.36', false, false), 'android-samsung');
+  assert.equal(kindOf('Mozilla/5.0 (Windows NT 10.0) Chrome/131.0', false, false), 'desktop');
+  const block = game.slice(game.indexOf('var Install = (() => {'), game.indexOf('return { paint, ok, standalone, sheet:'));
+  // Only Safari's steps say Safari, and Chrome's steps point at Chrome's own address bar.
+  const steps = block.slice(block.indexOf('const STEPS = {'), block.indexOf('function sheet('));
+  const line = k => (steps.match(new RegExp(`'${k}': \\[([^\\n]*)\\],`)) || [])[1] || '';
+  assert.match(line('ios-chrome'), /Chrome's address bar/);
+  for (const k of ['ios-chrome', 'ios-edge', 'ios-firefox', 'android-chrome', 'android-samsung', 'android-firefox']) assert.doesNotMatch(line(k), /Safari/, `${k} never names Safari`);
+  assert.doesNotMatch(block, /stays here in Safari/, 'the old Safari-only line is gone');
+  // The move code is copied in the same tap, kept in a cookie for the app to pick up by itself, and pasted otherwise.
+  assert.match(block, /navigator\.clipboard\.writeText\(moveText\(move\.code\)\)/);
+  assert.match(block, /new ClipboardItem\(\{ 'text\/plain': got\.then/, 'a code still on its way is copied in the same tap');
+  assert.match(block, /tb_move/); assert.match(block, /Max-Age=86400/); assert.match(block, /dropCookie\(\);\s*try \{ await Profile\.useCode\(code\)/, 'the cookie is used once');
+  assert.match(block, /navigator\.clipboard\.readText\(\)/, 'PASTE MY PLAYER reads the copied code');
+  assert.match(game, /id="bringGo" type="button">PASTE MY PLAYER</);
+  const codeIn = new Function(`${block.match(/const codeIn = (t => \{[^\n]*\});/)[0]}; return codeIn;`)();
+  assert.equal(codeIn('Tree Battle player code: AB12CD34'), 'AB12CD34');
+  assert.equal(codeIn(' ab12-cd34 '), 'AB12CD34');
+  assert.equal(codeIn('Merry Christmas everyone'), '', 'other copied text is never sent as a code');
+  assert.equal(codeIn('SNOWBALLS and more'), '');
 });
