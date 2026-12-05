@@ -66,10 +66,12 @@ function boot({ store, src = swSrc } = {}) {
   // Sends one request through the worker. Returns the response, or 'passthrough' when the worker left it alone.
   const go = async (path, { mode = 'navigate', method = 'GET', origin = ORIGIN } = {}) => {
     const req = { url: origin + path, mode, method };
-    let p = null;
-    handlers.fetch({ request: req, respondWith: x => { p = x; } });
+    let p = null; const held = [];
+    handlers.fetch({ request: req, respondWith: x => { p = x; }, waitUntil: x => { held.push(x); } });
     if (!p) return 'passthrough';
-    return p;
+    const res = await p;
+    await Promise.all(held);   // saves made after the response are held with waitUntil, so they always finish
+    return res;
   };
   return { state, caches, life, go, handlers };
 }
@@ -95,7 +97,6 @@ test('online, the page always comes fresh from the network, and the newest copy 
   w.state.build = 2;
   const r = await w.go('/');
   assert.match(await r.text(), /game v-2/, 'online play gets the newest game');
-  await new Promise(res => setTimeout(res, 0));
   w.state.online = false;
   assert.match(await (await w.go('/')).text(), /game v-2/, 'and the offline copy follows it');
 });
@@ -111,7 +112,6 @@ test('invite, dare and result links opened offline open the game and keep their 
   // An invite page fetched online is never kept: it carries that link's own preview.
   w.state.online = true;
   await w.go('/i/WXYZ9876');
-  await new Promise(res => setTimeout(res, 0));
   const kept = [...w.caches.store.values()][0];
   assert.ok(![...kept.keys()].some(k => k.startsWith('/i/')), 'no invite page is stored');
 });
@@ -203,4 +203,11 @@ test('links opened with no connection wait for it, never interrupt a battle, and
   assert.match(game, /if \(linkedLater && navigator\.onLine !== false\)/, 'and opens on the home screen');
   assert.match(game, /function openPanel\(o\) \{/);
   assert.match(game, /const useNow = !!\(o && o\.use === true\)/);
+});
+
+test('cache saves are held open with waitUntil, so the browser can\'t stop the worker before they finish', () => {
+  assert.match(swSrc, /e\.waitUntil\(p\)/);
+  assert.match(swSrc, /keep\(caches\.open\(CACHE\)\.then\(c => c\.put\(SHELL, copy\)\)/);
+  assert.match(swSrc, /keep\(c\.put\(path, res\.clone\(\)\)/);
+  assert.match(game, /el\.addEventListener\('keydown', ev => \{ if \(ev\.key !== 'Escape'\) trapTab\(ev, el\); \}\)/, 'the iPhone steps keep keyboard focus inside');
 });

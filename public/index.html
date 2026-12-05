@@ -11353,6 +11353,7 @@ var Install = (() => {
       </div>`;
       document.body.appendChild(el);
       el.addEventListener('click', ev => { if (ev.target === el) close(); });
+      el.addEventListener('keydown', ev => { if (ev.key !== 'Escape') trapTab(ev, el); });   // keep the keyboard inside the sheet
       el.querySelector('#instDone').onclick = close;
       el.querySelector('#instGet').onclick = async () => {
         const b = el.querySelector('#instGet'); b.disabled = true;

@@ -58,13 +58,14 @@ function keepable(res) {
     && /text\/html/.test(res.headers.get('content-type') || '');
 }
 
-async function page(req, path) {
+// keep(e, p): the worker stays alive until the copy is saved (e.waitUntil), after the response is already on its way.
+async function page(req, path, keep) {
   try {
     const res = await fetch(req);
     // Only the plain home page is kept: invite and result pages carry that link's own preview tags.
     if (path === '/' && keepable(res)) {
       const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(SHELL, copy)).catch(err => console.warn('Tree Battle: could not update the offline copy', err));
+      keep(caches.open(CACHE).then(c => c.put(SHELL, copy)).catch(err => console.warn('Tree Battle: could not update the offline copy', err)));
     }
     return res;
   } catch (err) {
@@ -77,11 +78,11 @@ async function page(req, path) {
   }
 }
 
-async function file(req, path) {
+async function file(req, path, keep) {
   const c = await caches.open(CACHE);
   try {
     const res = await fetch(req);
-    if (res && res.ok && res.status === 200 && res.type === 'basic') c.put(path, res.clone()).catch(err => console.warn('Tree Battle: could not keep a file', err));
+    if (res && res.ok && res.status === 200 && res.type === 'basic') keep(c.put(path, res.clone()).catch(err => console.warn('Tree Battle: could not keep a file', err)));
     return res;
   } catch (err) {
     const hit = await c.match(path);
@@ -97,8 +98,9 @@ self.addEventListener('fetch', e => {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;   // the database and every other site: never touched
   const path = url.pathname;
-  if (req.mode === 'navigate') { e.respondWith(page(req, path)); return; }
-  if (KEEP_PATHS.has(path)) { e.respondWith(file(req, path)); return; }
+  const keep = p => { try { e.waitUntil(p); } catch (err) { console.warn('Tree Battle: could not hold the worker open for a save', err); } };
+  if (req.mode === 'navigate') { e.respondWith(page(req, path, keep)); return; }
+  if (KEEP_PATHS.has(path)) { e.respondWith(file(req, path, keep)); return; }
   // Everything else (result pictures, previews, the worker itself) goes to the network untouched.
 });
 
