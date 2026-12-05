@@ -136,3 +136,10 @@ test('a nudge with a notification on its way sends no text; without one, the tex
   assert.match(game, /if \(ok && !pinged && game === g\) nudgeText\(\);/);
   assert.match(game, /if \(m && m\.pinged\) \{ toast\(`Nudged \$\{r\.opp \|\| 'your friend'\}! They'll get a notification\.`, 2200\); return; \}/);
 });
+
+test('with My Battles open, a new nudge redraws the list instead of ringing behind it', () => {
+  const src = pick('async function battlesHome(force) {', '\n}\n');
+  assert.match(src, /if \(\$\('myBattles'\)\.classList\.contains\('show'\)\) \{/);
+  assert.match(src, /if \(sig\(rows\) !== sig\(mbRows\)\) \{ mbRows = rows; renderBattles\(\); \}/);
+  assert.ok(src.indexOf("classList.contains('show')") < src.indexOf('announceNudges(live)'), 'the banner is skipped while the list is open');
+});

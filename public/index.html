@@ -10045,6 +10045,14 @@ async function battlesHome(force) {
   btn.classList.toggle('resumeTurn', mine > 0);
   btn.textContent = nudged.length === 1 && nudged[0].opp ? `MY BATTLES: ${nudged[0].opp} NUDGED YOU`
     : nudged.length ? `MY BATTLES: ${nudged.length} NUDGES` : mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
+  // My Battles open: a new nudge shows on its row (redrawn only when something changed, so a tapped
+  // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
+  if ($('myBattles').classList.contains('show')) {
+    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}`).join('|');
+    if (sig(rows) !== sig(mbRows)) { mbRows = rows; renderBattles(); }
+    live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, f); });
+    return;
+  }
   announceNudges(live);
 }
 // While the game is open, look for nudges every 30 seconds: on the home screen it updates My Battles,
