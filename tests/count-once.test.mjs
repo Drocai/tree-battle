@@ -64,9 +64,20 @@ test('the server correction takes back the double rewards once, even though XP o
   assert.equal(later.xp, 2045, 'new XP after the correction is kept');
 });
 
-test('coins spent after the correction was written are not given back', () => {
-  const out = Profile.merge(snap({ ...PHONE, coins: 300 }), snap({ ...PHONE, xp: 1795, coins: 725, fix: FIX }), false).prefs;
+test('coins spent after the correction was written are not given back, whichever copy is newer', () => {
+  for (const newer of [true, false]) {
+    const out = Profile.merge(snap({ ...PHONE, coins: 300 }), snap({ ...PHONE, xp: 1795, coins: 725, fix: FIX }), newer).prefs;
+    assert.equal(out.coins, newer ? 725 : 300, newer ? 'server copy is newer: its balance' : 'this phone is newer: the lower balance stays');
+  }
+  // The server copy was corrected and then spent down; this stale phone still has the old balance.
+  const out = Profile.merge(snap(PHONE), snap({ ...PHONE, xp: 1795, coins: 300, fix: FIX, fixDone: 'g1' }), true).prefs;
   assert.equal(out.coins, 300);
+});
+
+test('a second, stale phone cannot bring the old totals back after the first took the correction', () => {
+  const server = snap({ ...PHONE, xp: 1795 + 250, coins: 825, gifts: 16, played: 18, wins: 7, streak: 2, fix: FIX, fixDone: 'g1' });
+  const out = Profile.merge(snap(PHONE), server, true).prefs;
+  assert.deepEqual([out.xp, out.played, out.wins], [2045, 18, 7], 'the stale copy is capped; the new battle on the other phone is kept');
 });
 
 test('the correction still lands when an old copy of the game pushed the high numbers back first', () => {

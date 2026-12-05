@@ -9433,9 +9433,10 @@ $('shareChoice').addEventListener('keydown', e => { if (e.key === 'Escape') clos
 // This player already sent a rematch from this result: the button opens it.
 function myRematch(m) { return !!(game && game.kind === 'online' && m && m.next_code && m.next_by === game.seat); }
 async function openMyRematch(m) {
-  const code = m.next_code, opp = oppName();
+  const code = m.next_code, opp = oppName(), g = game;
   let rows = [];
   try { rows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); }
+  if (game !== g || lastResult !== m || !$('overlay').classList.contains('show')) return;   // they moved on meanwhile
   const r = rows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r) { toast(`Your rematch is sent. Waiting for ${opp} to join.`, 2600); return; }
   $('overlay').classList.remove('show');
@@ -10346,24 +10347,29 @@ var Profile = (() => {
      Newer wins for everything spendable (coins, gifts, power-ups, what is equipped).
      Owned lists are unioned, counters take the max, the advent calendar never loses an opened door. */
   /* A one-time correction written on the server with the corrected numbers, e.g. "g1;xp<1795;coins<725;streak<1".
-     The first part names it. key<N: at most N (a lower number, from coins spent since, stays). key=N adds N.
-     It applies once per player: prefs.fixDone remembers its name, so later merges never take it twice.
+     The first part names it. key<N: at most N. key=N adds N. A copy that has taken it carries prefs.fixDone,
+     so it is never taken twice and progress made after it is kept.
      Without it, counters that only grow (xp, played, wins) would come straight back from this device's copy. */
   const FIX_KEYS = ['xp', 'coins', 'gifts', 'played', 'wins', 'streak'];
-  function applyFix(p, np, op) {
-    const fix = typeof p.fix === 'string' ? p.fix : '';
-    const id = fix.split(';')[0];
-    if (!id || np.fixDone === id || op.fixDone === id) { if (id) p.fixDone = id; return p; }
+  // One copy (this device's or the server's) brought in line with the correction, if it hasn't been yet.
+  // Each copy is corrected on its own before the merge, so a stale copy can't bring its old totals back
+  // through the "only grows" counters, and a lower balance (coins spent since) is kept.
+  function fixSide(snap, fix) {
+    const id = fix.split(';')[0], pr = isObj(snap && snap.prefs) ? snap.prefs : null;
+    if (!id || !pr || pr.fixDone === id) return snap;
+    const p = { ...pr };
     for (const part of fix.split(';').slice(1)) {
       const m = /^([A-Za-z]+)([=<])(-?\d{1,9})$/.exec(part); if (!m || !FIX_KEYS.includes(m[1])) continue;
       const n = +m[3], cur = num(p[m[1]]);
       p[m[1]] = Math.max(0, m[2] === '<' ? Math.min(cur, n) : cur + n);
     }
     p.fixDone = id;
-    return p;
+    return { ...snap, prefs: p };
   }
   function merge(local, remote, remoteNewer) {
     local = local || {}; remote = remote || {};
+    const fix = [remote, local].map(x => isObj(x.prefs) && typeof x.prefs.fix === 'string' ? x.prefs.fix : '').find(Boolean);
+    if (fix) { local = fixSide(local, fix); remote = fixSide(remote, fix); }
     const newer = remoteNewer ? remote : local, older = remoteNewer ? local : remote;
     const np = isObj(newer.prefs) ? newer.prefs : {}, op = isObj(older.prefs) ? older.prefs : {};
     const p = { ...op, ...np };
@@ -10379,7 +10385,6 @@ var Profile = (() => {
       if (a || b) p[k] = { ...(isObj(p[k]) ? p[k] : {}), [f]: uniq([...(b || []), ...(a || [])]) };
     }
     if (typeof np.trail === 'string' || typeof op.trail === 'string') p.trail = window.Saga ? Saga.merge(op.trail, np.trail) : (np.trail || op.trail);
-    applyFix(p, np, op);
     const lp = isObj(local.prefs) ? local.prefs : {};
     for (const k of rules.localOnly) { if (k in lp) p[k] = lp[k]; else delete p[k]; }
     const out = { v: 1, prefs: p };
