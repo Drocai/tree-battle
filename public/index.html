@@ -11346,7 +11346,7 @@ var Install = (() => {
   // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
   // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
   const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
-    (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android)));
+    (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android || typeof navigator.install === 'function')));
   // The home-screen app on iPhone keeps its own storage, so the player comes over once, by itself if it can.
   const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
 
@@ -11424,7 +11424,8 @@ var Install = (() => {
     if (inst) prepMove();
     if (home && showBring()) autoBring();
   }
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; paint(); });
+  // Chrome's own install arrives late sometimes: put the one-tap button back if the steps were already showing.
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; resetTip(); paint(); });
   addEventListener('appinstalled', () => { ask = null; store.set(K_NO, { no: Date.now(), installed: true }); paint(); });
   $('installNo').onclick = () => { store.set(K_NO, { no: Date.now() }); paint(); };
   $('bringNo').onclick = () => { store.set(K_BRING, { no: Date.now() }); paint(); };
@@ -11446,12 +11447,22 @@ var Install = (() => {
     inline(copied);
   };
   // No website can open Add to Home Screen on an iPhone, so the tip shows only the taps Apple asks for, in place.
-  function inline(copied) {
+  let tipText = '';
+  function resetTip() {
+    const tip = $('installTip'); if (!tip.classList.contains('instOpen')) return;
+    tip.classList.remove('instOpen'); tip.querySelector('span').innerHTML = tipText;
+    const mv = tip.querySelector('.instMove'); if (mv) mv.remove();
+    const go = $('installGo'); go.textContent = 'ADD TO HOME SCREEN'; go.hidden = false;
+  }
+  async function inline(copied) {
     const tip = $('installTip'), tx = tip.querySelector('span'), go = $('installGo');
+    if (!tip.classList.contains('instOpen')) tipText = tx.innerHTML;
     tip.classList.add('instOpen'); go.hidden = true;
     if (kind === 'inapp') {
-      copyLink();
-      tx.innerHTML = `Link copied. Tap ${DOTS} on this screen, then <b>Open in browser</b>, and add Tree Battle from there.`;
+      const how = `Tap ${DOTS} on this screen, then <b>Open in browser</b>, and add Tree Battle from there.`;
+      if (await copyLink(true)) { tx.innerHTML = `Link copied. ${how}`; return; }
+      tx.innerHTML = `${how} Or copy <b>${location.host}</b> into your browser.`;
+      go.textContent = 'COPY THE LINK'; go.hidden = false;
       return;
     }
     tx.innerHTML = `<ol class="instInline">${(STEPS[kind] || STEPS['ios-other']).map(t => `<li>${t}</li>`).join('')}</ol>`;
@@ -11524,9 +11535,10 @@ var Install = (() => {
     el.classList.add('show');
     done.focus();
   }
-  async function copyLink() {
-    try { await navigator.clipboard.writeText(location.origin + '/'); toast('Link copied. Paste it in your browser.', 2400); }
-    catch (e) { console.warn('TB could not copy the link', e); toast(location.origin.replace(/^https?:\/\//, ''), 3200); }
+  // quiet: the caller says what happened, so no toast. Returns whether the link really copied.
+  async function copyLink(quiet) {
+    try { await navigator.clipboard.writeText(location.origin + '/'); if (!quiet) toast('Link copied. Paste it in your browser.', 2400); return true; }
+    catch (e) { console.warn('TB could not copy the link', e); if (!quiet) toast(location.origin.replace(/^https?:\/\//, ''), 3200); return false; }
   }
   function close() { const el = document.getElementById('instSheet'); if (el) el.classList.remove('show'); const b = $('installGo'); if (b && !b.closest('[hidden]')) b.focus(); }
   addEventListener('keydown', e => { const el = document.getElementById('instSheet'); if (e.key === 'Escape' && el && el.classList.contains('show')) close(); });
