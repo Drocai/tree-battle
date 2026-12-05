@@ -251,6 +251,19 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .iabTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
 .keepTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:8px 10px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
 .keepTip a.pill{display:inline-block;margin-top:7px;font-size:15px;padding:7px 16px;text-decoration:none}
+.appTip .pill{display:inline-block;margin-top:7px;font-size:15px;padding:7px 16px}
+.appNo{background:none;border:0;color:#bfe3ff;font:inherit;font-size:13px;font-weight:700;margin:7px 0 0 10px;padding:8px 6px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.instSheet{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(3,10,26,.72);padding:12px}
+.instSheet.show{display:flex}
+.instCard{width:min(440px,100%);max-height:92vh;overflow:auto;background:linear-gradient(#123064,#0b1a3a);border:3px solid #ffd66b;border-radius:18px;padding:18px 18px max(16px,env(safe-area-inset-bottom));color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.instCard h3{font-family:var(--disp);font-size:22px;margin:0 0 10px;color:#ffd66b;text-align:center;text-shadow:0 2px 0 #000}
+.instCard ol{margin:0 0 12px;padding-left:22px;font-size:15px;font-weight:700;line-height:1.45}
+.instCard li{margin:0 0 6px}
+.instCard li b{color:#ffd66b}
+.instShare{display:inline-block;width:18px;height:18px;vertical-align:-3px;margin:0 2px}
+.instMove{background:rgba(10,30,70,.6);border:1px solid rgba(191,227,255,.3);border-radius:12px;padding:10px;font-size:13px;font-weight:700;color:#bfe3ff;line-height:1.4;text-align:center;margin-bottom:12px}
+.instCode{font-family:var(--disp);font-size:28px;letter-spacing:2px;color:#fff;margin:6px 0 2px}
+.instCard .instDone{display:block;width:100%}
 #lobbyKeep{max-width:420px;margin:8px auto 0}
 .ivStage{position:relative;width:min(80vw,320px);aspect-ratio:10/11;margin:0 auto;perspective:1200px;cursor:pointer;border-radius:18px}
 .ivStage>*{position:absolute;inset:0}
@@ -1840,6 +1853,8 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <button class="pill blue" id="btnBattles" type="button" hidden>MY BATTLES</button>
     <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
+    <div class="keepTip appTip" id="installTip" hidden><span>Put Tree Battle on your home screen. It opens like an app and Frasty plays even with no signal.</span><br><button class="pill green" id="installGo" type="button">ADD TO HOME SCREEN</button><button class="appNo" id="installNo" type="button">Not now</button></div>
+    <div class="keepTip appTip" id="bringTip" hidden><span>Played in Safari first? Bring your player and every battle into the app.</span><br><button class="pill green" id="bringGo" type="button">BRING MY PLAYER</button><button class="appNo" id="bringNo" type="button">Not now</button></div>
     <div class="modes" id="modes">
       <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
@@ -10187,7 +10202,7 @@ async function worldBanner() {
 Locker.boot({ gate: () => true, autoOpen: false });
 seedFirsts();
 const _goLobby1 = goLobby;
-goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); };
+goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint(); };
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
 addEventListener('resize', () => { clearTimeout(paintModeArt.t); paintModeArt.t = setTimeout(() => { for (const cv of document.querySelectorAll('canvas[data-art]')) cv.dataset.done = ''; paintModeArt(); worldBanner(); }, 250); });
 
@@ -10196,7 +10211,15 @@ const seatLinked = ONLINE && !handLinked ? takeSeatLink() : null;
 goLobby();
 if (seatLinked) openSeatLink(seatLinked);
 else if (handLinked) { /* runs once the player has arrived (after Profile.init below) */ }
-else (() => {
+else (function openLinked() {
+  // An invite, dare or shared result opened with no connection (the installed app, offline):
+  // keep the link and open it the moment the connection is back.
+  const linked = /^\/(i\/[A-Za-z0-9-]{8,9}|c|r\/[A-Za-z0-9]{10})\/?$/.test(location.pathname) || /[?&]join=/.test(location.search);
+  if (linked && ONLINE && navigator.onLine === false) {
+    if (!openLinked.waiting) { openLinked.waiting = true; toast('No connection. Your link opens as soon as you are back online.', 3200); }
+    addEventListener('online', () => { openLinked.waiting = false; openLinked(); }, { once: true });
+    return;
+  }
   let j = null;
   try { j = new URLSearchParams(location.search).get('join') || ((/^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname) || [])[1]); } catch (e) { console.warn('TB join link unreadable', e); }
   const c = (j || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -11192,7 +11215,7 @@ var Profile = (() => {
   }
 
   let lastFocus = null;
-  function openPanel() {
+  function openPanel(o) {
     if (!env) configure();
     if (!env.doc) return;
     if (!ui || !ui.root.isConnected) build();
@@ -11203,7 +11226,9 @@ var Profile = (() => {
     if (me && online()) fetchExtras().then(() => { if (ui && ui.root.isConnected) renderKey(); }, e => console.warn('Profile: key check failed', e));
     if (ui.q('.pfGrown')) { ui.q('.pfGrown').open = false; gMode = 'backup'; showStep('email'); }
     ui.root.classList.add('pfShow');
-    const x = ui.q('.pfX'); if (x && x.focus) x.focus();
+    const useNow = !!(o && o.use === true);   // the home-screen app's BRING MY PLAYER opens straight on the code box
+    if (useNow) ui.q('.pfUseBox').hidden = false;
+    const x = useNow ? ui.q('#pfCodeIn') : ui.q('.pfX'); if (x && x.focus) x.focus();
     if (me && online() && st.s !== 'saving') load().catch(e => console.warn('Profile: refresh on open failed', e));
   }
   function closePanel() {
@@ -11255,6 +11280,90 @@ Profile.init({
 }).finally(() => { runHand(handLinked); if (screen === 'lobby') battlesHome(); });   // MY BATTLES shows on the first home screen too
 $('wPlayer').onclick = () => Profile.openPanel();
 Santa.init();
+
+/* ---------------------------------------------------------------- installable app
+   The worker (sw.js) keeps a copy of the game so the home-screen app opens with no signal, and
+   carries the Frasty raid notes. It registers on every load on the game's own site, never inside
+   itch.io, a portal build or another site's frame. Updates never reload the page: the new game
+   shows the next time it opens. */
+var Install = (() => {
+  const host = (() => { try { const h = location.hostname, own = new URL(CFG.SHARE_URL || 'https://tree-battle.netlify.app').hostname; return h === own || h === 'localhost' || h === '127.0.0.1' || /--tree-battle\.netlify\.app$/.test(h); } catch (e) { console.warn('TB host check failed', e); return false; } })();
+  const ok = host && !FRAMED && !CFG.PORTAL && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+  const standalone = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; } catch (e) { console.warn('TB display check failed', e); return false; } })();
+  const K_NO = 'TB_INSTALL_V1', K_BRING = 'TB_BRING_V1';
+  let ask = null;   // the browser's own install prompt (Android and desktop Chrome), kept for the button
+  if (ok) {
+    const reg = () => navigator.serviceWorker.register('/sw.js').catch(e => console.warn('TB offline copy not set up', e));
+    if (document.readyState === 'complete') reg(); else addEventListener('load', reg, { once: true });
+  }
+  const off = k => { const v = store.get(k); return !!(v && v.no); };
+  // Offer it after a first battle, never inside an app's own browser (it can't install from there).
+  const showInstall = () => ok && !standalone && !IN_APP_BROWSER && !off(K_NO) && played() > 0 && (!!ask || IS_IOS);
+  // The home-screen app on iPhone keeps its own storage, so offer to bring the Safari player over once.
+  const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
+  function paint() {
+    const home = screen === 'lobby';
+    $('installTip').hidden = !(home && showInstall());
+    $('bringTip').hidden = !(home && showBring());
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; paint(); });
+  addEventListener('appinstalled', () => { ask = null; store.set(K_NO, { no: Date.now(), installed: true }); paint(); });
+  $('installNo').onclick = () => { store.set(K_NO, { no: Date.now() }); paint(); };
+  $('bringNo').onclick = () => { store.set(K_BRING, { no: Date.now() }); paint(); };
+  $('bringGo').onclick = () => { store.set(K_BRING, { no: Date.now(), used: true }); paint(); Profile.openPanel({ use: true }); };
+  $('installGo').onclick = async () => {
+    if (ask) {
+      const a = ask; ask = null;
+      try { await a.prompt(); const c = await a.userChoice; if (c && c.outcome === 'accepted') store.set(K_NO, { no: Date.now(), installed: true }); }
+      catch (e) { console.warn('TB install prompt failed', e); }
+      paint(); return;
+    }
+    sheet();
+  };
+  // iPhone and iPad: Safari has no install button a page can press, so show the steps.
+  const SHARE_ICON = '<svg class="instShare" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 11H5v10h14V11h-1" fill="none" stroke="#ffd66b" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+  function sheet() {
+    let el = document.getElementById('instSheet');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'instSheet'; el.className = 'instSheet';
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'instTitle');
+      el.innerHTML = `<div class="instCard">
+        <h3 id="instTitle">ADD TO HOME SCREEN</h3>
+        <ol>
+          <li>Tap the <b>Share</b> button ${SHARE_ICON}. In Safari it's at the bottom (top on iPad).</li>
+          <li>Scroll down and tap <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if you see it.</li>
+          <li>Tap <b>Add</b>, then open Tree Battle from your home screen.</li>
+        </ol>
+        <div class="instMove" id="instMove">
+          <div>Your player stays here in Safari. To bring it into the app, get a code now. In the app, tap <b>BRING MY PLAYER</b> and type it.</div>
+          <div class="instCode" id="instCode" hidden></div>
+          <div id="instCodeNote" hidden>Works once, for 24 hours.</div>
+          <button class="pill blue" id="instGet" type="button">GET MY CODE</button>
+        </div>
+        <button class="pill green instDone" id="instDone" type="button">DONE</button>
+      </div>`;
+      document.body.appendChild(el);
+      el.addEventListener('click', ev => { if (ev.target === el) close(); });
+      el.querySelector('#instDone').onclick = close;
+      el.querySelector('#instGet').onclick = async () => {
+        const b = el.querySelector('#instGet'); b.disabled = true;
+        try {
+          const r = await Profile.getCode();
+          el.querySelector('#instCode').textContent = r.code.slice(0, 4) + '-' + r.code.slice(4);
+          el.querySelector('#instCode').hidden = false; el.querySelector('#instCodeNote').hidden = false; b.hidden = true;
+        } catch (e) { console.warn('TB move code failed', e); toast('No code right now. Check your connection and try again.', 2600); b.disabled = false; }
+      };
+    }
+    el.querySelector('#instMove').hidden = !(ONLINE && Profile.me());
+    el.classList.add('show');
+    el.querySelector('#instDone').focus();
+  }
+  function close() { const el = document.getElementById('instSheet'); if (el) el.classList.remove('show'); const b = $('installGo'); if (b && !b.closest('[hidden]')) b.focus(); }
+  addEventListener('keydown', e => { const el = document.getElementById('instSheet'); if (e.key === 'Escape' && el && el.classList.contains('show')) close(); });
+  paint();
+  return { paint, ok, standalone };
+})();
 </script>
 <script>
 // Tree Battle: "Challenge anyone". Tap a button, get matched with a random player for a normal

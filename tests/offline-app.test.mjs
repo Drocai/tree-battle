@@ -1,0 +1,198 @@
+// The installable app (Dec 5): sw.js keeps a copy of the public game for offline play and
+// never stores player data or server replies. Runs the real worker in Node with a fake
+// network and cache, plus checks on the manifest, the headers and the page.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const ORIGIN = 'https://tree-battle.netlify.app';
+const swSrc = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+const game = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
+const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+
+// A tiny stand-in for the browser's Cache Storage: one Map per cache, keyed by path.
+function makeCaches(store = new Map()) {
+  const key = r => new URL(typeof r === 'string' ? r : r.url, ORIGIN).pathname;
+  const open = async name => {
+    if (!store.has(name)) store.set(name, new Map());
+    const m = store.get(name);
+    return {
+      put: async (r, res) => { m.set(key(r), res); },
+      match: async r => { const h = m.get(key(r)); return h ? h.clone() : undefined; },
+      addAll: async reqs => { for (const r of reqs) { const res = await globalThis.__net(r); if (!res.ok) throw new Error('addAll failed'); m.set(key(r), res); } },
+    };
+  };
+  return { store, open, keys: async () => [...store.keys()], delete: async n => store.delete(n) };
+}
+
+function htmlRes(body, extra = {}) {
+  const r = new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  Object.defineProperty(r, 'type', { value: 'basic' });
+  return Object.assign(r, extra);
+}
+function fileRes(body, type = 'image/png') {
+  const r = new Response(body, { status: 200, headers: { 'content-type': type } });
+  Object.defineProperty(r, 'type', { value: 'basic' });
+  return r;
+}
+
+// Loads sw.js into a fresh worker scope. net(req) answers network requests; online=false makes them fail.
+function boot({ store, src = swSrc } = {}) {
+  const handlers = {};
+  const state = { online: true, served: [], shown: [] };
+  globalThis.__net = async r => {
+    const u = new URL(typeof r === 'string' ? r : r.url, ORIGIN);
+    if (!state.online) throw new TypeError('Failed to fetch');
+    state.served.push(u.pathname + u.search);
+    if (u.pathname === '/' || u.pathname === '/index.html' || /^\/(i|r)\//.test(u.pathname) || u.pathname === '/c') return htmlRes(`<html>game v-${state.build || 1} ${u.pathname}</html>`);
+    if (/\.html$/.test(u.pathname)) return htmlRes(`<html>${u.pathname}</html>`);
+    return fileRes('bytes ' + u.pathname, u.pathname.endsWith('.js') ? 'text/javascript' : 'image/png');
+  };
+  const caches = makeCaches(store);
+  const self = {
+    location: new URL(ORIGIN + '/sw.js'),
+    addEventListener: (t, f) => { handlers[t] = f; },
+    skipWaiting: async () => {},
+    clients: { claim: async () => {}, matchAll: async () => [], openWindow: async () => {} },
+    registration: { showNotification: async (title, o) => { state.shown.push([title, o.body]); } },
+  };
+  // In a worker, new Request('/x') resolves against the worker's own address; Node needs it spelled out.
+  class WorkerRequest extends Request { constructor(u, o) { super(new URL(u, ORIGIN), o); } }
+  const ctx = vm.createContext({ self, caches, fetch: r => globalThis.__net(r), Request: WorkerRequest, Response, URL, console, Promise, Set, Map, Math });
+  vm.runInContext(src, ctx);
+  const life = async (type, extra = {}) => { let p; handlers[type]({ waitUntil: x => { p = x; }, ...extra }); await p; };
+  // Sends one request through the worker. Returns the response, or 'passthrough' when the worker left it alone.
+  const go = async (path, { mode = 'navigate', method = 'GET', origin = ORIGIN } = {}) => {
+    const req = { url: origin + path, mode, method };
+    let p = null;
+    handlers.fetch({ request: req, respondWith: x => { p = x; } });
+    if (!p) return 'passthrough';
+    return p;
+  };
+  return { state, caches, life, go, handlers };
+}
+
+test('install keeps the public game, and an offline cold launch opens it', async () => {
+  const w = boot();
+  await w.life('install');
+  await w.life('activate');
+  const kept = [...w.caches.store.values()][0];
+  for (const p of ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/vendor/supabase-js-2.120.0.js', '/privacy.html']) assert.ok(kept.has(p), `${p} is kept`);
+  w.state.online = false;
+  for (const p of ['/?source=home-screen', '/', '/index.html']) {
+    const r = await w.go(p);
+    assert.match(await r.text(), /game v-1 \//, `${p} opens the kept game offline`);
+  }
+  assert.match(await (await w.go('/privacy.html')).text(), /privacy/, 'the privacy page opens offline too');
+  assert.match(await (await w.go('/icons/icon-192.png', { mode: 'no-cors' })).text(), /icon-192/, 'icons come from the copy offline');
+});
+
+test('online, the page always comes fresh from the network, and the newest copy is kept', async () => {
+  const w = boot();
+  await w.life('install'); await w.life('activate');
+  w.state.build = 2;
+  const r = await w.go('/');
+  assert.match(await r.text(), /game v-2/, 'online play gets the newest game');
+  await new Promise(res => setTimeout(res, 0));
+  w.state.online = false;
+  assert.match(await (await w.go('/')).text(), /game v-2/, 'and the offline copy follows it');
+});
+
+test('invite, dare and result links opened offline open the game and keep their address', async () => {
+  const w = boot();
+  await w.life('install'); await w.life('activate');
+  w.state.online = false;
+  for (const p of ['/i/ABCD1234', '/c', '/r/AB12CD34EF', '/v', '/t']) {
+    const r = await w.go(p);
+    assert.match(await r.text(), /game v-1 \/<\/html>/, `${p} opens the kept game`);
+  }
+  // An invite page fetched online is never kept: it carries that link's own preview.
+  w.state.online = true;
+  await w.go('/i/WXYZ9876');
+  await new Promise(res => setTimeout(res, 0));
+  const kept = [...w.caches.store.values()][0];
+  assert.ok(![...kept.keys()].some(k => k.startsWith('/i/')), 'no invite page is stored');
+});
+
+test('player data, server replies and anything not public pass straight through', async () => {
+  const w = boot();
+  await w.life('install'); await w.life('activate');
+  assert.equal(await w.go('/rest/v1/rpc/tree_profile_load', { mode: 'cors', origin: 'https://waapstehyslrjuqnthyj.supabase.co' }), 'passthrough', 'database calls are never touched');
+  assert.equal(await w.go('/rest/v1/rpc/tree_take_turn', { mode: 'cors', method: 'POST', origin: 'https://waapstehyslrjuqnthyj.supabase.co' }), 'passthrough');
+  assert.equal(await w.go('/', { method: 'POST' }), 'passthrough', 'no POST is touched');
+  assert.equal(await w.go('/r/AB12CD34EF.jpg', { mode: 'no-cors' }), 'passthrough', 'result pictures are not kept');
+  assert.equal(await w.go('/og/brag.jpg', { mode: 'no-cors' }), 'passthrough', 'preview pictures are not kept');
+  assert.equal(await w.go('/sw.js', { mode: 'no-cors' }), 'passthrough', 'the worker itself is not kept');
+  const kept = [...w.caches.store.values()][0];
+  for (const k of kept.keys()) assert.ok(/^\/(|manifest\.webmanifest|favicon\.ico|apple-touch-icon\.png|icons\/[\w-]+\.png|vendor\/supabase-js-[\d.]+\.js|privacy\.html|terms\.html)$/.test(k), `${k} is a public game file`);
+  // The worker never touches storage that holds a player.
+  const code = swSrc.replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /localStorage|indexedDB|TB_PROFILE|token/i);
+});
+
+test('an update swaps the copy without reloading any open game, and keeps other caches', async () => {
+  const store = new Map([['tb-shell-old', new Map([['/', htmlRes('old')]])], ['something-else', new Map()]]);
+  const w = boot({ store });
+  await w.life('install'); await w.life('activate');
+  assert.ok(!store.has('tb-shell-old'), 'the old copy is tidied away');
+  assert.ok(store.has('something-else'), 'caches that are not the game copy are left alone');
+  // Nothing in the worker or the page reloads or steers an open game when a new worker arrives.
+  assert.doesNotMatch(swSrc, /\.navigate\(|location\.reload|postMessage/);
+  assert.doesNotMatch(game, /controllerchange/);
+  assert.match(swSrc, /const VERSION = '[^']+'/, 'the copy has a version');
+});
+
+test('the Frasty raid notes still work', async () => {
+  const w = boot();
+  await w.life('push');
+  assert.equal(w.state.shown.length, 1);
+  assert.equal(w.state.shown[0][0], 'Tree Battle');
+  assert.ok(w.handlers.notificationclick && w.handlers.pushsubscriptionchange);
+});
+
+test('a failed install never breaks the worker: it still answers online', async () => {
+  const w = boot();
+  w.state.online = false;
+  await w.life('install');   // can't keep a copy yet: logs and carries on
+  w.state.online = true;
+  assert.match(await (await w.go('/')).text(), /game v-1/);
+});
+
+test('the manifest keeps the app identity of earlier installs and is served as a manifest', () => {
+  // Without an id, browsers used the start_url as the app's identity: keeping it means
+  // a phone that already added the game sees an update, not a second app.
+  assert.equal(manifest.id, '/?source=home-screen');
+  assert.equal(manifest.start_url, '/?source=home-screen');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons.some(i => i.purpose === 'maskable'));
+  assert.match(toml, /for = "\/manifest\.webmanifest"\s+\[headers\.values\]\s+Content-Type = "application\/manifest\+json"/);
+});
+
+test('the page registers the worker on every load on its own site, never inside itch.io or a portal', () => {
+  const block = game.slice(game.indexOf('var Install = (() => {'), game.indexOf('return { paint, ok, standalone };'));
+  assert.ok(block.length > 200, 'the install block is there');
+  assert.match(block, /!FRAMED && !CFG\.PORTAL && 'serviceWorker' in navigator/);
+  assert.match(block, /navigator\.serviceWorker\.register\('\/sw\.js'\)/);
+  assert.match(block, /addEventListener\('load', reg, \{ once: true \}\)/, 'registers once the page has loaded, not on the notes switch');
+  assert.match(block, /beforeinstallprompt/, 'Android and desktop Chrome get their install prompt');
+  assert.match(block, /Add to Home Screen/, 'iPhone gets the steps');
+  assert.match(block, /!IN_APP_BROWSER/, 'not offered inside an app\'s own browser');
+  assert.match(block, /Profile\.getCode\(\)/, 'the iPhone steps hand the Safari player over with a move code');
+  assert.match(game, /if \(Install\) Install\.paint\(\)/, 'the home screen repaints the offer');
+  // The host check only lets the game's own site and its previews register.
+  const hostFn = new Function('location', 'CFG', 'URL', `return (${block.match(/const host = (\(\(\) => \{[\s\S]*?\}\)\(\));/)[1].replace(/\)\(\)$/, ')')})();`);
+  const at = h => hostFn({ hostname: h }, { SHARE_URL: ORIGIN }, URL);
+  assert.equal(at('tree-battle.netlify.app'), true);
+  assert.equal(at('deploy-preview-37--tree-battle.netlify.app'), true);
+  assert.equal(at('localhost'), true);
+  for (const h of ['html-classic.itch.zone', 'v6p9d9t4.ssl.hwcdn.net', 'evil-tree-battle.netlify.app', 'tree-battle.netlify.app.evil.com']) assert.equal(at(h), false, `${h} never registers`);
+});
+
+test('links opened with no connection wait for it, and the panel can open on USE A CODE', () => {
+  assert.match(game, /navigator\.onLine === false/);
+  assert.match(game, /addEventListener\('online', \(\) => \{ openLinked\.waiting = false; openLinked\(\); \}, \{ once: true \}\)/);
+  assert.match(game, /function openPanel\(o\) \{/);
+  assert.match(game, /const useNow = !!\(o && o\.use === true\)/);
+});

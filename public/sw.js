@@ -1,8 +1,104 @@
-// Tree Battle service worker. Copy to public/sw.js.
-// It does one job: show a friendly note when Frasty raids a tree, and open the game when the
-// note is tapped. It caches nothing and never touches network requests.
-// Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
+// Tree Battle service worker.
+// Two jobs:
+// 1. Keep a copy of the game itself (the public page, icons and the database library) so the
+//    installed app opens with no connection and Frasty, Tinsel Trail and decorating still play.
+//    The page always comes from the network first, so an online player always gets the newest
+//    game; the copy is only used when the network fails. Nothing here ever reloads a page,
+//    so an update never interrupts a battle: the new game shows the next time it is opened.
+//    Only same-origin public files are kept. Player saves, matches and every server reply
+//    (Supabase, other sites, /r/ result pictures, anything that isn't a plain GET) pass straight
+//    through and are never stored.
+// 2. Show a friendly note when Frasty raids a tree, and open the game when the note is tapped.
+//    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
+
+const VERSION = '2026-12-05.1';
+const CACHE = 'tb-shell-' + VERSION;
+const SHELL = '/';   // the game page, kept under one key
+const FILES = [
+  '/',
+  '/manifest.webmanifest',
+  '/favicon.ico',
+  '/apple-touch-icon.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  '/vendor/supabase-js-2.120.0.js',
+  '/privacy.html',
+  '/terms.html',
+];
+// Other public files that can be kept once they have been fetched once.
+const KEEP_PATHS = new Set(FILES.filter(p => p !== '/'));
+
+// Is this a page of the game (the home, a dare, an invite, a shared result), so the game page answers it?
+function gamePage(path) {
+  return path === '/' || path === '/index.html' || path === '/c' || path === '/v' || path === '/t'
+    || /^\/i\/[^/]+$/.test(path) || /^\/r\/[^/.]+$/.test(path);
+}
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(p => new Request(p, { cache: 'reload' }))))
+    .catch(err => console.warn('Tree Battle: could not keep a copy for offline play yet', err))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('tb-shell-') && k !== CACHE).map(k => caches.delete(k))))
+    .catch(err => console.warn('Tree Battle: could not tidy old offline copies', err))
+    .then(() => self.clients.claim()));
+});
+
+// A fresh, plain copy of the game page is worth keeping only when it is the real page.
+function keepable(res) {
+  return !!res && res.ok && res.status === 200 && res.type === 'basic'
+    && /text\/html/.test(res.headers.get('content-type') || '');
+}
+
+async function page(req, path) {
+  try {
+    const res = await fetch(req);
+    // Only the plain home page is kept: invite and result pages carry that link's own preview tags.
+    if (path === '/' && keepable(res)) {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put(SHELL, copy)).catch(err => console.warn('Tree Battle: could not update the offline copy', err));
+    }
+    return res;
+  } catch (err) {
+    // No connection: open the kept game. The address stays as it was (an invite, a dare),
+    // so the game can pick it up again once the connection is back.
+    const c = await caches.open(CACHE);
+    const hit = gamePage(path) ? await c.match(SHELL) : await c.match(path);
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+async function file(req, path) {
+  const c = await caches.open(CACHE);
+  try {
+    const res = await fetch(req);
+    if (res && res.ok && res.status === 200 && res.type === 'basic') c.put(path, res.clone()).catch(err => console.warn('Tree Battle: could not keep a file', err));
+    return res;
+  } catch (err) {
+    const hit = await c.match(path);
+    if (hit) return hit;
+    throw err;
+  }
+}
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  let url;
+  try { url = new URL(req.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;   // the database and every other site: never touched
+  const path = url.pathname;
+  if (req.mode === 'navigate') { e.respondWith(page(req, path)); return; }
+  if (KEEP_PATHS.has(path)) { e.respondWith(file(req, path)); return; }
+  // Everything else (result pictures, previews, the worker itself) goes to the network untouched.
+});
 
 const LINES = [
   'Frasty is lobbing snowballs at your tree. Come fight back!',
@@ -10,9 +106,6 @@ const LINES = [
   'Snowball alert! Frasty left a few splats on your tree.',
   'Frasty knocked some ornaments loose. A win puts them right.',
 ];
-
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', e => {
   const body = LINES[Math.floor(Math.random() * LINES.length)];
