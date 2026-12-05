@@ -33,3 +33,15 @@ test('fair-kit and score-card database change passes its checks', { skip: !url &
        '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql', '-f', 'supabase/migrations/20261207000000_fair_kit_score_cards.sql',
        '-f', 'tests/sql/result-cards.test.sql', '-f', 'tests/sql/fair-kit.test.sql');
 });
+
+// Notes (web push) build on keep-players (seats). Same file, so tests never share the database.
+test('notes database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The migration runs twice: applying it again must change nothing.
+  psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql');
+  // As on Supabase: new tables and functions are handed to the browser roles unless the migration takes them back.
+  psql('-c', 'alter default privileges in schema public grant execute on functions to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated;');
+  psql('-f', 'supabase/migrations/20261209000000_notes.sql', '-f', 'supabase/migrations/20261209000000_notes.sql',
+       '-f', 'tests/sql/notes.test.sql');
+});
