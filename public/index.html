@@ -11471,7 +11471,7 @@ Notes = (() => {
     seenAt = Date.now();
     const w = who(); if (!w) return;
     try {
-      const r = await rpc('tree_note_seen', w); badge(r.badge | 0);
+      const r = await rpc('tree_note_seen', { ...w, p_endpoint: st().ep || null, ...clockArgs() }); badge(r.badge | 0);   // brings this phone's clock along
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && reg.getNotifications) (await reg.getNotifications()).forEach(n => { if (/^tb-/.test(n.tag || '')) n.close(); });
     } catch (e) { console.warn('Notes: could not mark seen', e); }

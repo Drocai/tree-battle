@@ -162,7 +162,7 @@ end $$;
 do $$
 begin
   assert has_function_privilege('anon', 'public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb)', 'execute');
-  assert has_function_privilege('anon', 'public.tree_note_seen(uuid, uuid)', 'execute');
+  assert has_function_privilege('anon', 'public.tree_note_seen(uuid, uuid, text, text, int)', 'execute');
   assert not has_function_privilege('anon', 'public.tree_note_claim(int, timestamptz)', 'execute'), 'players cannot claim notes';
   assert not has_function_privilege('anon', 'public.tree_note_put(text, text, text, text, int, boolean)', 'execute'), 'players cannot queue notes';
   assert has_function_privilege('service_role', 'public.tree_note_claim(int, timestamptz)', 'execute');
@@ -252,21 +252,88 @@ begin
   assert jsonb_array_length(x) = 1 and x->0->>'endpoint' like '%lee2' and x->0->'payload'->>'k' = 'turn', format('phone 2 gets the turn note: %s', x);
 end $$;
 
--- A message the push service couldn't take goes back: the note is queued again and the phone's count is refunded.
+-- A message the push service couldn't take goes back: the note is queued again, keeps its first time, and the phone's count is refunded.
 do $$
 declare
   a jsonb := tree_profile_create('MAE'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
-  m jsonb := tree_create_match('MAE'); c text := m->'match'->>'code'; x jsonb; t timestamptz := '2026-12-10 17:00:00+00';
+  m jsonb := tree_create_match('MAE'); c text := m->'match'->>'code'; x jsonb; t timestamptz := now() - interval '1 minute';
+  first timestamptz := now() - interval '30 minutes';
 begin
   delete from tree_note_subs; delete from tree_note_queue;
-  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/mae', repeat('U', 87), repeat('V', 22), 'America/New_York', null, '{"advent":false}');
-  update tree_note_subs set seen_at = t - interval '1 hour';
-  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (aid, 'm:' || c, 'nudge', 'NED', t - interval '1 minute', t - interval '30 minutes');
-  x := tree_note_claim(300, t);
-  assert jsonb_array_length(x) = 1 and not exists (select 1 from tree_note_queue where profile_id = aid), 'claimed';
+  perform tree_profile_seat_put(aid, atok, c, (m->>'token')::uuid);
+  update tree_matches set a_ready = true, b_ready = true, turn = 'A' where code = c;
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/mae', repeat('U', 87), repeat('V', 22), null, null, '{"advent":false}');
+  -- A phone clock that reads about noon right now, whenever the test runs.
+  update tree_note_subs set seen_at = now() - interval '1 hour', tz = null,
+    utc_off = ((720 - (extract(hour from now() at time zone 'UTC') * 60 + extract(minute from now() at time zone 'UTC'))::int + 720) % 1440) - 720;
+  delete from tree_note_queue;
+  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (aid, 'm:' || c, 'turn', 'NED', t, first);
+  x := tree_note_claim(300, now());
+  assert jsonb_array_length(x) = 1 and not exists (select 1 from tree_note_queue where profile_id = aid), format('claimed: %s', x);
   assert (select day_count from tree_note_subs where profile_id = aid) = 1;
   perform tree_note_back(jsonb_build_array(jsonb_build_object('id', x->0->>'id', 'back', x->0->'back')));
-  assert exists (select 1 from tree_note_queue where profile_id = aid and kind = 'nudge' and who = 'NED'), 'the note is back in the queue';
+  assert exists (select 1 from tree_note_queue where profile_id = aid and kind = 'turn' and who = 'NED'), 'the note is back in the queue';
+  assert (select created_at from tree_note_queue where profile_id = aid) = first, 'it keeps its first time, so a later open still stops it';
   assert (select day_count from tree_note_subs where profile_id = aid) = 0 and (select last_push_at from tree_note_subs where profile_id = aid) is null, 'count and spacing refunded';
   assert not has_function_privilege('anon', 'public.tree_note_back(jsonb)', 'execute'), 'only the sender can put notes back';
+
+  -- Seen while the send was in flight: it is not put back.
+  delete from tree_note_queue;
+  perform tree_note_seen(aid, atok);
+  perform tree_note_back(jsonb_build_array(jsonb_build_object('id', x->0->>'id', 'back', x->0->'back')));
+  assert not exists (select 1 from tree_note_queue where profile_id = aid), 'a note the player has seen since never comes back';
+
+  -- Stale after a move: Mae took her turn (it is no longer hers), so "Your turn" never comes back.
+  update tree_note_subs set seen_at = now() - interval '2 hours';
+  update tree_matches set turn = 'B' where code = c;
+  perform tree_note_back(jsonb_build_array(jsonb_build_object('id', x->0->>'id', 'back', x->0->'back')));
+  assert not exists (select 1 from tree_note_queue where profile_id = aid), 'a turn note made stale by a move never comes back';
+end $$;
+
+-- Two phones, one send fails: only the failed phone gets it again; if both fail, both do.
+do $$
+declare
+  a jsonb := tree_profile_create('NOA'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+  m jsonb := tree_create_match('NOA'); c text := m->'match'->>'code'; x jsonb; y jsonb; ok jsonb; bad jsonb;
+  t timestamptz := '2027-01-15 17:00:00+00';   -- noon in New York, no Advent
+begin
+  delete from tree_note_subs; delete from tree_note_queue;
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/noa1', repeat('W', 87), repeat('X', 22), 'America/New_York', null, null);
+  perform tree_note_save(aid, atok, 'https://web.push.apple.com/noa2', repeat('Y', 87), repeat('Z', 22), 'America/New_York', null, null);
+  update tree_note_subs set seen_at = t - interval '1 hour';
+  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (aid, 'm:' || c, 'dare', 'OLA', t - interval '1 minute', t - interval '30 seconds');
+  x := tree_note_claim(300, t);
+  assert jsonb_array_length(x) = 2, format('both phones get it: %s', x);
+  select e into ok from jsonb_array_elements(x) e where e->>'endpoint' like '%noa1';
+  select e into bad from jsonb_array_elements(x) e where e->>'endpoint' like '%noa2';
+  perform tree_note_back(jsonb_build_array(jsonb_build_object('id', bad->>'id', 'back', bad->'back')));
+  assert (select for_sub from tree_note_queue where profile_id = aid)::text = bad->>'id', 'it is kept for the phone that failed';
+  y := tree_note_claim(300, t + interval '5 minutes');
+  assert jsonb_array_length(y) = 1 and y->0->>'endpoint' like '%noa2', format('only the failed phone gets it again: %s', y);
+  -- Both fail: the note goes back for both phones.
+  delete from tree_note_queue;
+  update tree_note_subs set last_push_at = null;
+  perform tree_note_back(jsonb_build_array(jsonb_build_object('id', bad->>'id', 'back', bad->'back'),
+                                           jsonb_build_object('id', ok->>'id', 'back', ok->'back')));
+  assert (select for_sub from tree_note_queue where profile_id = aid) is null, 'both failed: both phones try again';
+  -- A newer event on the match replaces a kept-back note and goes to every phone.
+  update tree_note_queue set for_sub = (bad->>'id')::uuid;
+  perform tree_profile_seat_put(aid, atok, c, (m->>'token')::uuid);
+  perform tree_join_match(c, 'OLA');
+  assert (select for_sub from tree_note_queue where profile_id = aid) is null, 'a newer event is for every phone';
+end $$;
+
+-- Opening the game brings this phone's clock: quiet hours follow a traveller (only this phone changes).
+do $$
+declare a jsonb := tree_profile_create('PIA'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid;
+begin
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/pia1', repeat('W', 87), repeat('X', 22), 'America/New_York', -300, null);
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/pia2', repeat('Y', 87), repeat('Z', 22), 'America/New_York', -300, null);
+  perform tree_note_seen(aid, atok, 'https://fcm.googleapis.com/fcm/send/pia1', 'Asia/Tokyo', 540);
+  assert (select tz from tree_note_subs where endpoint like '%pia1') = 'Asia/Tokyo' and (select utc_off from tree_note_subs where endpoint like '%pia1') = 540, 'this phone follows its clock';
+  assert (select tz from tree_note_subs where endpoint like '%pia2') = 'America/New_York', 'the other phone keeps its own';
+  perform tree_note_seen(aid, atok, 'https://fcm.googleapis.com/fcm/send/pia1', 'Not/AZone', 540);
+  assert (select tz from tree_note_subs where endpoint like '%pia1') is null, 'a bad zone name falls back to the offset';
+  perform tree_note_seen(aid, atok);
+  assert (select utc_off from tree_note_subs where endpoint like '%pia1') = 540, 'no clock sent: nothing changes';
 end $$;

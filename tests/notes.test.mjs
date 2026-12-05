@@ -170,7 +170,7 @@ test('the game asks only after a moment that earns it, and keeps the badge in st
   // Badge: set on open and while open; cleared when nothing waits.
   assert.match(block, /navigator\.setAppBadge\(total\)/);
   assert.match(block, /navigator\.clearAppBadge\(\)/);
-  assert.match(block, /rpc\('tree_note_seen', w\)/);
+  assert.match(block, /rpc\('tree_note_seen', \{ \.\.\.w, p_endpoint: st\(\)\.ep \|\| null, \.\.\.clockArgs\(\) \}\)/, 'opening the game keeps the phone\'s clock current');
   // Each kind has a switch.
   for (const k of ['turn', 'dare', 'nudge', 'advent']) assert.match(block, new RegExp(`\\['${k}', '`));
   // A ready Advent door counts on the icon (through the locker's own API), and notes follow a player switch.

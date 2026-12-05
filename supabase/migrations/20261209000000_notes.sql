@@ -39,6 +39,9 @@ create table if not exists public.tree_note_queue (
   primary key (profile_id, mkey)
 );
 create index if not exists tree_note_queue_due_idx on public.tree_note_queue (due_at);
+-- Set only on a note put back after one phone's push service failed: then it goes to that phone alone,
+-- so a player's other phone, which already got it, never gets it twice.
+alter table public.tree_note_queue add column if not exists for_sub uuid references public.tree_note_subs(id) on delete cascade;
 
 alter table public.tree_note_subs enable row level security;
 alter table public.tree_note_queue enable row level security;
@@ -91,7 +94,7 @@ begin
      and exists (select 1 from tree_note_subs n where n.profile_id = s.profile_id
                   and coalesce((n.kinds->>tree_note_group(p_kind))::boolean, true))
   on conflict (profile_id, mkey) do update
-    set kind = excluded.kind, who = excluded.who, won = excluded.won, due_at = excluded.due_at, created_at = now();
+    set kind = excluded.kind, who = excluded.who, won = excluded.won, due_at = excluded.due_at, created_at = now(), for_sub = null;
 end $$;
 
 -- The player who just acted has seen this match: drop anything queued for them on it.
@@ -189,13 +192,20 @@ begin
 end $$;
 
 -- The game is open: everything waiting has been seen, so nothing queued before now is sent.
+-- This phone also brings its clock, so quiet hours follow the player when they travel.
 -- Returns the number for the app icon.
-create or replace function public.tree_note_seen(p_id uuid, p_token uuid)
+drop function if exists public.tree_note_seen(uuid, uuid);
+create or replace function public.tree_note_seen(p_id uuid, p_token uuid, p_endpoint text default null,
+                                                 p_tz text default null, p_off int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare p tree_profiles;
 begin
   p := tree_pf_auth(p_id, p_token);
   update tree_note_subs set seen_at = now() where profile_id = p.id;
+  if p_endpoint is not null and (p_tz is not null or p_off is not null) then
+    update tree_note_subs set tz = tree_note_clean_tz(p_tz), utc_off = case when p_off between -840 and 840 then p_off end
+     where profile_id = p.id and endpoint = p_endpoint;
+  end if;
   delete from tree_note_queue where profile_id = p.id;
   return jsonb_build_object('badge', tree_note_badge(p.id));
 end $$;
@@ -219,7 +229,8 @@ begin
      where extract(hour from tree_note_local(p_now, ns.tz, ns.utc_off)) between 9 and 20
        and (ns.last_push_at is null or ns.last_push_at <= p_now - interval '2 minutes')
        and (ns.day is distinct from tree_note_local(p_now, ns.tz, ns.utc_off)::date or ns.day_count < 6)
-       and (exists (select 1 from tree_note_queue q where q.profile_id = ns.profile_id and q.due_at <= p_now)
+       and (exists (select 1 from tree_note_queue q where q.profile_id = ns.profile_id and q.due_at <= p_now
+                      and (q.for_sub is null or q.for_sub = ns.id))
             or (coalesce((ns.kinds->>'advent')::boolean, true)
                 and ns.advent_day is distinct from tree_note_local(p_now, ns.tz, ns.utc_off)::date
                 and extract(month from tree_note_local(p_now, ns.tz, ns.utc_off)) = 12
@@ -233,10 +244,11 @@ begin
     select max(x.seen_at) into seen_any from tree_note_subs x where x.profile_id = s.profile_id;
     -- Match notes due for this player that they haven't seen since, and this phone wants.
     adv_sent := false;
-    select coalesce(jsonb_agg(jsonb_build_object('k', q.kind, 'w', q.who, 'won', q.won, 'm', q.mkey) order by q.created_at desc), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object('k', q.kind, 'w', q.who, 'won', q.won, 'm', q.mkey, 'c', q.created_at) order by q.created_at desc), '[]'::jsonb)
       into items
       from tree_note_queue q
      where q.profile_id = s.profile_id and q.due_at <= p_now and q.created_at > seen_any
+       and (q.for_sub is null or q.for_sub = s.id)
        and coalesce((s.kinds->>tree_note_group(q.kind))::boolean, true);
     -- The Advent door: Dec 1 to 24, from 10:00, once a day, only if today's door is still shut.
     if coalesce((s.kinds->>'advent')::boolean, true) and s.advent_day is distinct from loc::date
@@ -274,20 +286,39 @@ begin
   return out;
 end $$;
 
+-- Is a note still worth sending? A turn or nudge note only while it is still that player's turn in a live battle.
+create or replace function public.tree_note_still_due(p_profile uuid, p_mkey text, p_kind text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p_kind in ('turn', 'nudge') then exists (
+           select 1 from tree_profile_seats s join tree_matches m on m.code = s.code
+            where s.profile_id = p_profile and 'm:' || s.code = p_mkey and m.over is null and m.turn = s.seat)
+         else true end
+$$;
+
 -- For the sender only: a message the push service could not take just now (network error, 429, 5xx).
--- Its notes go back in the queue and the phone gets back its spacing and daily count, so the next run tries again.
+-- Its notes go back in the queue for that phone alone, keeping their first time, and the phone gets back
+-- its spacing and daily count, so the next run tries again. A note the player has seen since, or that a
+-- later move made stale, is not put back.
 create or replace function public.tree_note_back(p_rows jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r jsonb; it jsonb; n int := 0;
+declare r jsonb; it jsonb; n int := 0; prof uuid; seen_any timestamptz; made timestamptz;
 begin
   for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
     update tree_note_subs set last_push_at = nullif(r->'back'->>'prev', '')::timestamptz, day_count = greatest(0, day_count - 1),
            advent_day = case when coalesce((r->'back'->>'advent')::boolean, false) then null else advent_day end
      where id = (r->>'id')::uuid;
+    prof := (r->'back'->>'profile')::uuid;
+    select max(x.seen_at) into seen_any from tree_note_subs x where x.profile_id = prof;
     for it in select value from jsonb_array_elements(coalesce(r->'back'->'items', '[]'::jsonb)) loop
-      insert into tree_note_queue (profile_id, mkey, kind, who, won, due_at)
-      values ((r->'back'->>'profile')::uuid, it->>'m', it->>'k', it->>'w', (it->>'won')::boolean, now())
-      on conflict (profile_id, mkey) do nothing;   -- a newer event on that match already replaced it
+      made := nullif(it->>'c', '')::timestamptz;
+      continue when made is null or made <= coalesce(seen_any, '-infinity'::timestamptz);   -- seen since
+      continue when made < now() - interval '3 days';
+      continue when not tree_note_still_due(prof, it->>'m', it->>'k');                        -- a later move made it stale
+      insert into tree_note_queue (profile_id, mkey, kind, who, won, due_at, created_at, for_sub)
+      values (prof, it->>'m', it->>'k', it->>'w', (it->>'won')::boolean, now(), made, (r->>'id')::uuid)
+      on conflict (profile_id, mkey) do update set for_sub = null   -- both phones failed on the same note: both try again
+        where tree_note_queue.created_at = excluded.created_at and tree_note_queue.for_sub is distinct from excluded.for_sub;
+      -- (a newer event on that match already replaced it: nothing to do)
     end loop;
     n := n + 1;
   end loop;
@@ -304,18 +335,19 @@ $$;
 revoke all on function public.tree_note_group(text), public.tree_note_endpoint_ok(text), public.tree_note_clean_tz(text),
   public.tree_note_local(timestamptz, text, int), public.tree_note_clean_kinds(jsonb),
   public.tree_note_put(text, text, text, text, int, boolean), public.tree_note_drop(text, text), public.tree_note_on_match(),
-  public.tree_note_badge(uuid), public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb) from public;
+  public.tree_note_badge(uuid), public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb),
+  public.tree_note_still_due(uuid, text, text) from public;
 revoke all on function public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb),
-  public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid) from public;
+  public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid, text, text, int) from public;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     grant execute on function public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb),
-      public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid) to anon;
+      public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid, text, text, int) to anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     grant execute on function public.tree_note_save(uuid, uuid, text, text, text, text, int, jsonb),
-      public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid) to authenticated;
+      public.tree_note_delete(uuid, uuid, text), public.tree_note_seen(uuid, uuid, text, text, int) to authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.tree_note_claim(int, timestamptz), public.tree_note_gone(uuid[]), public.tree_note_back(jsonb) to service_role;
