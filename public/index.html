@@ -11456,7 +11456,14 @@ Notes = (() => {
     return true;
   }
   // A switch is kept only once the server has it, so a failed save never leaves a hidden OFF behind.
-  async function setKind(k, on) {
+  // Saves run one at a time, each starting from what the last one stored, so quick taps on two switches both count.
+  let kindChain = Promise.resolve();
+  function setKind(k, on) {
+    const run = kindChain.then(() => saveKind(k, on));
+    kindChain = run.catch(() => {});
+    return run;
+  }
+  async function saveKind(k, on) {
     const kinds = { ...st().kinds, [k]: !!on };
     if (!st().on) { put({ kinds }); return true; }
     try { const sub = await subscription(false); if (sub) await save(sub, kinds); else put({ kinds }); return true; }
@@ -11471,15 +11478,19 @@ Notes = (() => {
     catch (e) { console.warn('Notes: app badge failed', e); }
   }
   // The game is open: what's waiting has been seen. The server stops anything queued, the old
-  // notes leave the lock screen, and the icon number catches up.
+  // notes leave the lock screen, and the icon number catches up. This runs on every device the
+  // player opens, notes on or not, so playing on a computer still quiets the phone.
   let seenAt = 0;
   async function seen(force) {
-    if (!st().on || document.hidden || !ONLINE) return;
+    if (document.hidden || !ONLINE) return;
     if (!force && Date.now() - seenAt < 60000) return;
-    seenAt = Date.now();
     const w = who(); if (!w) return;
+    seenAt = Date.now();
+    const on = st().on;
     try {
-      const r = await rpc('tree_note_seen', { ...w, p_endpoint: st().ep || null, ...clockArgs() }); badge(r.badge | 0);   // brings this phone's clock along
+      const r = await rpc('tree_note_seen', on ? { ...w, p_endpoint: st().ep || null, ...clockArgs() } : w);   // a phone with notes brings its clock along
+      if (!on) return;
+      badge(r.badge | 0);
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && reg.getNotifications) (await reg.getNotifications()).forEach(n => { if (/^tb-/.test(n.tag || '')) n.close(); });
     } catch (e) { console.warn('Notes: could not mark seen', e); }
