@@ -87,7 +87,9 @@ begin
   select s.profile_id, 'm:' || p_code, p_kind, left(p_who, 16), p_won, now() + make_interval(secs => p_delay)
     from tree_profile_seats s
    where s.code = p_code and s.seat = p_seat
-     and exists (select 1 from tree_note_subs n where n.profile_id = s.profile_id)
+     -- only a kind one of the player's phones wants, so it never replaces a note they do want
+     and exists (select 1 from tree_note_subs n where n.profile_id = s.profile_id
+                  and coalesce((n.kinds->>tree_note_group(p_kind))::boolean, true))
   on conflict (profile_id, mkey) do update
     set kind = excluded.kind, who = excluded.who, won = excluded.won, due_at = excluded.due_at, created_at = now();
 end $$;
@@ -203,34 +205,46 @@ create or replace function public.tree_note_claim(p_limit int default 300, p_now
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   s record; loc timestamp; items jsonb; it jsonb; out jsonb := '[]'::jsonb; n int := 0; badge int;
-  done uuid[] := '{}'; adv_day int; adv_opened int; one jsonb;
+  done uuid[] := '{}'; adv_day int; adv_opened int; adv_keys int; one jsonb; seen_any timestamptz;
 begin
+  -- One claim at a time: an overlapping run gets nothing, so a note is never sent twice
+  -- and the spacing and daily count always see the latest values.
+  if not pg_try_advisory_xact_lock(hashtext('tree_note_claim')) then return '[]'::jsonb; end if;
   delete from tree_note_queue where created_at < p_now - interval '3 days';
+  -- Only phones that may get a note right now are picked, so the limit is never used up
+  -- by phones that are in quiet hours, at their cap, just notified, or have nothing due.
   for s in
-    select ns.*, (select max(x.seen_at) from tree_note_subs x where x.profile_id = ns.profile_id) as seen_any
+    select ns.*, tree_note_local(p_now, ns.tz, ns.utc_off) as loc
       from tree_note_subs ns
-     where exists (select 1 from tree_note_queue q where q.profile_id = ns.profile_id and q.due_at <= p_now)
-        or (coalesce((ns.kinds->>'advent')::boolean, true) and ns.advent_day is distinct from tree_note_local(p_now, ns.tz, ns.utc_off)::date)
+     where extract(hour from tree_note_local(p_now, ns.tz, ns.utc_off)) between 9 and 20
+       and (ns.last_push_at is null or ns.last_push_at <= p_now - interval '2 minutes')
+       and (ns.day is distinct from tree_note_local(p_now, ns.tz, ns.utc_off)::date or ns.day_count < 6)
+       and (exists (select 1 from tree_note_queue q where q.profile_id = ns.profile_id and q.due_at <= p_now)
+            or (coalesce((ns.kinds->>'advent')::boolean, true)
+                and ns.advent_day is distinct from tree_note_local(p_now, ns.tz, ns.utc_off)::date
+                and extract(month from tree_note_local(p_now, ns.tz, ns.utc_off)) = 12
+                and extract(day from tree_note_local(p_now, ns.tz, ns.utc_off)) between 1 and 24
+                and extract(hour from tree_note_local(p_now, ns.tz, ns.utc_off)) >= 10))
      order by ns.last_push_at nulls first
      limit greatest(1, least(p_limit, 1000))
   loop
-    loc := tree_note_local(p_now, s.tz, s.utc_off);
-    continue when extract(hour from loc) < 9 or extract(hour from loc) >= 21;          -- quiet hours: wait for the morning
+    loc := s.loc;
     if s.day is distinct from loc::date then s.day := loc::date; s.day_count := 0; end if;
-    continue when s.day_count >= 6;                                                       -- daily cap
-    continue when s.last_push_at is not null and s.last_push_at > p_now - interval '2 minutes';
+    select max(x.seen_at) into seen_any from tree_note_subs x where x.profile_id = s.profile_id;
     -- Match notes due for this player that they haven't seen since, and this phone wants.
     select coalesce(jsonb_agg(jsonb_build_object('k', q.kind, 'w', q.who, 'won', q.won, 'm', q.mkey) order by q.created_at desc), '[]'::jsonb)
       into items
       from tree_note_queue q
-     where q.profile_id = s.profile_id and q.due_at <= p_now and q.created_at > s.seen_any
+     where q.profile_id = s.profile_id and q.due_at <= p_now and q.created_at > seen_any
        and coalesce((s.kinds->>tree_note_group(q.kind))::boolean, true);
     -- The Advent door: Dec 1 to 24, from 10:00, once a day, only if today's door is still shut.
     if coalesce((s.kinds->>'advent')::boolean, true) and s.advent_day is distinct from loc::date
        and extract(month from loc) = 12 and extract(day from loc) between 1 and 24 and extract(hour from loc) >= 10 then
-      select coalesce((data->'advent'->>'opened')::int, 0) into adv_opened from tree_profiles where id = s.profile_id;
+      select coalesce((data->'advent'->>'opened')::int, 0), coalesce((data->'advent'->>'keys')::int, 0)
+        into adv_opened, adv_keys from tree_profiles where id = s.profile_id;
       adv_day := extract(day from loc)::int;
-      if adv_opened < adv_day then
+      -- Ready only as the game counts it: a shut door for today and a key to open it.
+      if adv_opened < adv_day and adv_keys > 0 then
         items := items || jsonb_build_array(jsonb_build_object('k', 'advent', 'd', adv_day));
       end if;
       update tree_note_subs set advent_day = loc::date where id = s.id;

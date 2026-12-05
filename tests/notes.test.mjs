@@ -155,7 +155,7 @@ test('tapping a note opens My Battles or the calendar in the open game', async (
 });
 
 test('the game asks only after a moment that earns it, and keeps the badge in step', () => {
-  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, _st: st, pushOk };"));
+  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, _st: st, pushOk };"));
   assert.ok(block.length > 1000);
   // Asked only from moments: a dare sent, a dare joined, a door opened. Never on load.
   assert.match(game, /if \(first && Notes\) Notes\.moment\('dare', true\)/);
@@ -173,6 +173,9 @@ test('the game asks only after a moment that earns it, and keeps the badge in st
   assert.match(block, /rpc\('tree_note_seen', w\)/);
   // Each kind has a switch.
   for (const k of ['turn', 'dare', 'nudge', 'advent']) assert.match(block, new RegExp(`\\['${k}', '`));
+  // A ready Advent door counts on the icon (through the locker's own API), and notes follow a player switch.
+  assert.match(block, /Locker\.advent\.ready\(\)/);
+  assert.match(game, /if \(Notes\) \{ Notes\.recheck\(\); Notes\.seen\(true\); \}/);
   // The Frasty raid notes stay off until the raids feature is live.
   assert.match(game, /C\.VAPID_PUBLIC_KEY && C\.RAID_PUSH && me\(\) && online\(\)/);
 });

@@ -11291,6 +11291,7 @@ Profile.init({
     if (document.activeElement !== $('nameInput')) $('nameInput').value = shownName(prefsGet().name);
     renderProfile(); renderModes(); Locker.refreshBadge(); lockerLook();
     if (window.Raids && Raids.syncPush) Raids.syncPush();   // raid notes follow whoever is playing now
+    if (Notes) { Notes.recheck(); Notes.seen(true); }       // and so do the game's notes and the icon number
     if (screen === 'lobby') battlesHome();   // and so does the battle list
   },
 }).finally(() => { runHand(handLinked); if (screen === 'lobby') battlesHome(); });   // MY BATTLES shows on the first home screen too
@@ -11456,7 +11457,8 @@ Notes = (() => {
 
   // The number on the app icon: battles waiting on this player, plus a ready Advent door.
   function badge(n) {
-    const total = Math.max(0, (n | 0) + (typeof Advent !== 'undefined' && Advent.ready && Advent.ready() > 0 ? 1 : 0));
+    const adv = typeof Locker !== 'undefined' && Locker.advent && Locker.advent.ready ? Locker.advent.ready() : 0;
+    const total = Math.max(0, (n | 0) + (adv > 0 ? 1 : 0));
     try { if (total > 0 && navigator.setAppBadge) navigator.setAppBadge(total).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
     catch (e) { console.warn('Notes: app badge failed', e); }
   }
@@ -11584,7 +11586,7 @@ Notes = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(true); });
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
-  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, _st: st, pushOk };
+  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, _st: st, pushOk };
 })();
 </script>
 <script>

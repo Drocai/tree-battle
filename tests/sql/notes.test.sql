@@ -130,13 +130,16 @@ do $$
 declare a jsonb := tree_profile_create('FAY'); aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid; x jsonb;
 begin
   perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/fay', repeat('F', 87), repeat('G', 22), 'America/New_York', null, null);
-  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 9)) where id = aid;
+  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 9, 'keys', 0)) where id = aid;
+  assert jsonb_array_length(tree_note_claim(300, '2026-12-10 15:30:00+00')) = 0, 'no key to open a door: no note';
+  update tree_note_subs set advent_day = null, last_push_at = null where profile_id = aid;
+  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 9, 'keys', 1)) where id = aid;
   assert jsonb_array_length(tree_note_claim(300, '2026-12-10 14:30:00+00')) = 0, 'not before 10:00 (09:30 here)';
   x := tree_note_claim(300, '2026-12-10 15:30:00+00');
   assert jsonb_array_length(x) = 1 and x->0->'payload'->>'k' = 'advent' and (x->0->'payload'->>'d')::int = 10, format('door 10: %s', x);
   update tree_note_subs set last_push_at = null where profile_id = aid;
   assert jsonb_array_length(tree_note_claim(300, '2026-12-10 18:00:00+00')) = 0, 'once a day';
-  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 11)) where id = aid;
+  update tree_profiles set data = jsonb_build_object('advent', jsonb_build_object('opened', 11, 'keys', 1)) where id = aid;
   assert jsonb_array_length(tree_note_claim(300, '2026-12-11 16:00:00+00')) = 0, 'door already opened: nothing';
   assert jsonb_array_length(tree_note_claim(300, '2026-12-26 16:00:00+00')) = 0, 'not after Christmas Eve';
   -- Switching Advent off.
@@ -185,4 +188,46 @@ begin
   assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', null, -300)) = 12, 'offset -300 is noon in New York';
   assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', 'Europe/Berlin', -300)) = 18, 'a time zone name wins';
   assert extract(hour from tree_note_local('2026-12-10 17:00:00+00', null, null)) = 12, 'no clock at all: New York';
+end $$;
+
+-- A switched-off kind never replaces a note the player wants (Bea-style: turns on, nudges off).
+do $$
+declare
+  a jsonb := tree_profile_create('JO'); b jsonb := tree_profile_create('KAI');
+  aid uuid := (a->>'id')::uuid; atok uuid := (a->>'token')::uuid; bid uuid := (b->>'id')::uuid; btok uuid := (b->>'token')::uuid;
+  m jsonb := tree_create_match('JO'); c text := m->'match'->>'code'; j jsonb;
+begin
+  perform tree_note_save(bid, btok, 'https://fcm.googleapis.com/fcm/send/kai', repeat('K', 87), repeat('L', 22), null, null, '{"nudge":false}');
+  perform tree_profile_seat_put(aid, atok, c, (m->>'token')::uuid);
+  j := tree_join_match(c, 'KAI'); perform tree_profile_seat_put(bid, btok, c, (j->>'token')::uuid);
+  update tree_matches set a_ready = true, b_ready = true, turn = 'B' where code = c;
+  assert (select kind from tree_note_queue where profile_id = bid) = 'turn';
+  update tree_matches set a_nudges = a_nudges + 1 where code = c;
+  assert (select kind from tree_note_queue where profile_id = bid) = 'turn', 'the wanted turn note survives the unwanted nudge';
+end $$;
+
+-- Phones that can't get a note never use up the batch: with a limit of 1, the one phone with a due note is reached.
+do $$
+declare
+  i int; p jsonb; z jsonb := tree_profile_create('ZED'); zid uuid := (z->>'id')::uuid; ztok uuid := (z->>'token')::uuid;
+  m jsonb := tree_create_match('ZED'); x jsonb; t timestamptz := '2027-01-15 17:00:00+00';   -- January: no Advent
+begin
+  delete from tree_note_subs; delete from tree_note_queue;
+  for i in 1..5 loop
+    p := tree_profile_create('IDLE' || i);
+    perform tree_note_save((p->>'id')::uuid, (p->>'token')::uuid, 'https://fcm.googleapis.com/fcm/send/idle' || i, repeat('M', 87), repeat('N', 22), null, null, null);
+  end loop;
+  perform tree_note_save(zid, ztok, 'https://fcm.googleapis.com/fcm/send/zed', repeat('O', 87), repeat('P', 22), null, null, null);
+  update tree_note_subs set seen_at = '2027-01-15 16:00:00+00', last_push_at = case when profile_id = zid then '2027-01-15 12:00:00+00'::timestamptz end;
+  perform tree_profile_seat_put(zid, ztok, m->'match'->>'code', (m->>'token')::uuid);
+  insert into tree_note_queue (profile_id, mkey, kind, who, due_at, created_at) values (zid, 'm:' || (m->'match'->>'code'), 'dare', 'YOU', t - interval '1 minute', t - interval '30 seconds');
+  x := tree_note_claim(1, t);
+  assert jsonb_array_length(x) = 1 and x->0->>'endpoint' like '%zed', format('the phone with a due note is reached: %s', x);
+end $$;
+
+-- An overlapping claim gets nothing (one at a time).
+do $$
+begin
+  perform pg_advisory_xact_lock(hashtext('tree_note_claim'));
+  assert tree_note_claim(300, now()) = '[]'::jsonb, 'a second claim in the same moment returns nothing';
 end $$;
