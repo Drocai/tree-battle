@@ -104,7 +104,7 @@ test('invite, dare and result links opened offline open the game and keep their 
   const w = boot();
   await w.life('install'); await w.life('activate');
   w.state.online = false;
-  for (const p of ['/i/ABCD1234', '/c', '/r/AB12CD34EF', '/v', '/t']) {
+  for (const p of ['/i/ABCD1234', '/i/ABCD1234/', '/c', '/c/', '/r/AB12CD34EF', '/r/AB12CD34EF/', '/v', '/t']) {
     const r = await w.go(p);
     assert.match(await r.text(), /game v-1 \/<\/html>/, `${p} opens the kept game`);
   }
@@ -152,12 +152,19 @@ test('the Frasty raid notes still work', async () => {
   assert.ok(w.handlers.notificationclick && w.handlers.pushsubscriptionchange);
 });
 
-test('a failed install never breaks the worker: it still answers online', async () => {
-  const w = boot();
-  w.state.online = false;
-  await w.life('install');   // can't keep a copy yet: logs and carries on
-  w.state.online = true;
-  assert.match(await (await w.go('/')).text(), /game v-1/);
+test('an update that can\'t download everything fails, so the old complete copy stays', async () => {
+  const store = new Map();
+  const old = boot({ store });
+  await old.life('install'); await old.life('activate');
+  const oldName = [...store.keys()][0];
+  // The next version's install hits a dropped connection.
+  const next = boot({ store, src: swSrc.replace(/const VERSION = '[^']+'/, "const VERSION = 'next'") });
+  next.state.online = false;
+  await assert.rejects(next.life('install'), 'the install fails, so the browser keeps the old worker');
+  assert.ok(store.has(oldName) && store.get(oldName).has('/'), 'the old complete copy is still there');
+  // Offline launches keep working from the old copy (the old worker is still in charge).
+  old.state.online = false;
+  assert.match(await (await old.go('/?source=home-screen')).text(), /game v-1/);
 });
 
 test('the manifest keeps the app identity of earlier installs and is served as a manifest', () => {
@@ -190,9 +197,10 @@ test('the page registers the worker on every load on its own site, never inside 
   for (const h of ['html-classic.itch.zone', 'v6p9d9t4.ssl.hwcdn.net', 'evil-tree-battle.netlify.app', 'tree-battle.netlify.app.evil.com']) assert.equal(at(h), false, `${h} never registers`);
 });
 
-test('links opened with no connection wait for it, and the panel can open on USE A CODE', () => {
+test('links opened with no connection wait for it, never interrupt a battle, and the panel can open on USE A CODE', () => {
   assert.match(game, /navigator\.onLine === false/);
-  assert.match(game, /addEventListener\('online', \(\) => \{ openLinked\.waiting = false; openLinked\(\); \}, \{ once: true \}\)/);
+  assert.match(game, /if \(screen === 'lobby'\) openLinked\(\); else linkedLater = openLinked;/, 'mid-battle, the link waits');
+  assert.match(game, /if \(linkedLater && navigator\.onLine !== false\)/, 'and opens on the home screen');
   assert.match(game, /function openPanel\(o\) \{/);
   assert.match(game, /const useNow = !!\(o && o\.use === true\)/);
 });

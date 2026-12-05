@@ -32,14 +32,16 @@ const KEEP_PATHS = new Set(FILES.filter(p => p !== '/'));
 
 // Is this a page of the game (the home, a dare, an invite, a shared result), so the game page answers it?
 function gamePage(path) {
-  return path === '/' || path === '/index.html' || path === '/c' || path === '/v' || path === '/t'
-    || /^\/i\/[^/]+$/.test(path) || /^\/r\/[^/.]+$/.test(path);
+  const p = path.length > 1 ? path.replace(/\/+$/, '') : path;   // /i/CODE/ is the same link as /i/CODE
+  return p === '/' || p === '/index.html' || p === '/c' || p === '/v' || p === '/t'
+    || /^\/i\/[^/]+$/.test(p) || /^\/r\/[^/.]+$/.test(p);
 }
 
+// If any file can't be fetched, this install fails and the browser keeps the previous worker
+// and its complete copy; it tries again on a later visit. Old copies go only once a new one is whole.
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(FILES.map(p => new Request(p, { cache: 'reload' }))))
-    .catch(err => console.warn('Tree Battle: could not keep a copy for offline play yet', err))
     .then(() => self.skipWaiting()));
 });
 

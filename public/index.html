@@ -10202,7 +10202,11 @@ async function worldBanner() {
 Locker.boot({ gate: () => true, autoOpen: false });
 seedFirsts();
 const _goLobby1 = goLobby;
-goLobby = () => { _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint(); };
+var linkedLater = null;   // a link opened offline whose connection came back mid-battle: opens on the home screen
+goLobby = () => {
+  _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint();
+  if (linkedLater && navigator.onLine !== false) { const f = linkedLater; linkedLater = null; setTimeout(() => { if (screen === 'lobby') f(); else linkedLater = f; }, 0); }
+};
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
 addEventListener('resize', () => { clearTimeout(paintModeArt.t); paintModeArt.t = setTimeout(() => { for (const cv of document.querySelectorAll('canvas[data-art]')) cv.dataset.done = ''; paintModeArt(); worldBanner(); }, 250); });
 
@@ -10213,11 +10217,15 @@ if (seatLinked) openSeatLink(seatLinked);
 else if (handLinked) { /* runs once the player has arrived (after Profile.init below) */ }
 else (function openLinked() {
   // An invite, dare or shared result opened with no connection (the installed app, offline):
-  // keep the link and open it the moment the connection is back.
+  // keep the link and open it once the connection is back. If a battle started meanwhile,
+  // it waits until the player is back on the home screen, so nothing interrupts a game.
   const linked = /^\/(i\/[A-Za-z0-9-]{8,9}|c|r\/[A-Za-z0-9]{10})\/?$/.test(location.pathname) || /[?&]join=/.test(location.search);
   if (linked && ONLINE && navigator.onLine === false) {
     if (!openLinked.waiting) { openLinked.waiting = true; toast('No connection. Your link opens as soon as you are back online.', 3200); }
-    addEventListener('online', () => { openLinked.waiting = false; openLinked(); }, { once: true });
+    addEventListener('online', () => {
+      openLinked.waiting = false;
+      if (screen === 'lobby') openLinked(); else linkedLater = openLinked;
+    }, { once: true });
     return;
   }
   let j = null;
