@@ -57,3 +57,13 @@ test('nudge database change passes its checks', { skip: !url && 'TB_PG_URL is no
        '-f', 'supabase/migrations/20261210000000_nudge_inapp.sql', '-f', 'supabase/migrations/20261210000000_nudge_inapp.sql',
        '-f', 'tests/sql/nudge-inapp.test.sql');
 });
+
+// Holiday modes (tree, Hanukkah, Kwanzaa) add two theme columns and tree_set_theme. Same file, so tests never share the database.
+test('holiday-modes database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  // The migration runs twice: applying it again must change nothing.
+  psql('-f', 'tests/sql/base.sql', '-f', 'tests/sql/fair-kit.base.sql',
+       '-f', 'supabase/migrations/20261212000000_holiday_modes.sql', '-f', 'supabase/migrations/20261212000000_holiday_modes.sql',
+       '-f', 'tests/sql/holiday-modes.test.sql');
+});
