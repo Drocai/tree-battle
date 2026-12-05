@@ -228,3 +228,31 @@ test('notes stay honest: OFF is retried until the server forgets the phone, fail
   const idx = readFileSync(new URL('../supabase/functions/tree-notes-push/index.ts', import.meta.url), 'utf8');
   assert.match(idx, /'Content-Profile': 'public', 'Accept-Profile': 'public'/, 'the sender names the public schema');
 });
+
+test("a push service's refusal is logged with its reason, and a 400 is tried once more without the Topic header", async () => {
+  const v = vapidPair(), p1 = phone();
+  const due = [{ id: 'a1', endpoint: 'https://web.push.apple.com/abc', ...p1.sub, payload: { k: 'turn', w: 'GIGI', n: 1, t: 'm0123456789ab' } }];
+  const rpc = async fn => (fn === 'tree_note_claim' ? due : {});
+  const cfg = { ...v, subject: 'https://tree-battle.netlify.app', ttl: 21600 };
+  const warn = console.warn, logged = []; console.warn = (...a) => logged.push(a.join(' '));
+  try {
+    // Apple refuses the topic: the second try leaves it out and goes through.
+    let posts = [];
+    let r = await run({ rpc, cfg, fetchImpl: async (url, o) => { posts.push(o); return 'Topic' in o.headers ? { status: 400, text: async () => '{"reason":"BadWebPushTopic"}' } : { status: 201, text: async () => '' }; } });
+    assert.deepEqual(r, { due: 1, sent: 1, gone: 0, failed: 0, retry: 0 });
+    assert.equal(posts.length, 2); assert.ok(!('Topic' in posts[1].headers));
+    assert.deepEqual(JSON.parse(decrypt(Buffer.from(posts[1].body), p1.ua, p1.auth)), due[0].payload, 'the retry is a fresh, readable message');
+    assert.ok(logged.some(l => /refused by web\.push\.apple\.com 400 \{"reason":"BadWebPushTopic"\}/.test(l)), 'the reason is in the log');
+    assert.ok(!logged.some(l => l.includes('/abc')), 'the phone address never goes in the log');
+    // Refused both times: counted as failed, tried exactly twice, reason logged.
+    posts = []; logged.length = 0;
+    r = await run({ rpc, cfg, fetchImpl: async (url, o) => { posts.push(o); return { status: 400, text: async () => '{"reason":"VapidPkHashMismatch"}' }; } });
+    assert.deepEqual(r, { due: 1, sent: 0, gone: 0, failed: 1, retry: 0 });
+    assert.equal(posts.length, 2);
+    assert.ok(logged.some(l => l.includes('VapidPkHashMismatch')));
+    // Any other refusal is not repeated.
+    posts = [];
+    r = await run({ rpc, cfg, fetchImpl: async (url, o) => { posts.push(o); return { status: 403, text: async () => '{"reason":"BadJwtToken"}' }; } });
+    assert.equal(posts.length, 1); assert.equal(r.failed, 1);
+  } finally { console.warn = warn; }
+});

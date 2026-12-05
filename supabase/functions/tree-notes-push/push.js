@@ -119,20 +119,31 @@ export function cleanPayload(p) {
 export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
   if (!pushHostOk(row.endpoint)) return 410;   // treat a strange endpoint as gone, so it is dropped
   const payload = JSON.stringify(cleanPayload(row.payload));
-  const body = await encrypt(row, payload);
+  const host = new URL(row.endpoint).hostname;
+  // One POST. withTopic false leaves the Topic header out (Apple refuses some topics with a 400).
+  const post = async withTopic => {
+    const headers = {
+      TTL: String(cfg.ttl || 6 * 3600), Urgency: 'normal',
+      'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+      Authorization: await vapidAuth({ endpoint: row.endpoint, subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey }),
+    };
+    if (withTopic) headers.Topic = topicFor(row.payload && row.payload.t);
+    const r = await fetchImpl(row.endpoint, { method: 'POST', headers, body: await encrypt(row, payload) });
+    let why = '';
+    // A refusal says why in its body (Apple: {"reason":"..."}). Log the host, status and reason, never the address.
+    if (r.status >= 300) {
+      try { why = String(await r.text()).slice(0, 160).replace(/\s+/g, ' '); } catch (e) { why = '(no body)'; }
+      console.warn('tree-notes: refused by', host, r.status, why || '(no reason)', withTopic ? '' : '(sent without Topic)');
+    }
+    return { status: r.status, why };
+  };
   try {
-    const r = await fetchImpl(row.endpoint, {
-      method: 'POST',
-      headers: {
-        TTL: String(cfg.ttl || 6 * 3600), Urgency: 'normal', Topic: topicFor(row.payload && row.payload.t),
-        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
-        Authorization: await vapidAuth({ endpoint: row.endpoint, subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey }),
-      },
-      body,
-    });
+    let r = await post(true);
+    // A bad request is not worth repeating as it was; once without the Topic header, which is optional.
+    if (r.status === 400) r = await post(false);
     return r.status;
   } catch (e) {
-    console.warn('tree-notes: send failed', new URL(row.endpoint).hostname, e && e.message);
+    console.warn('tree-notes: send failed', host, e && e.message);
     return 0;
   }
 }
