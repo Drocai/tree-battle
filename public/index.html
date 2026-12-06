@@ -2141,6 +2141,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b>Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></div>
       <div class="ivLab">Your name</div>
       <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
+      <div class="holiPick slim" id="holiPickIv" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
       <div class="ivBtns">
         <button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button>
         <button class="linkBtn" id="ivOpenClose" type="button">Not now</button>
@@ -10085,6 +10086,8 @@ function showResult(m) {
   if (!view) {
     if (game.kind === 'cpu') { if (win) p.rec.w++; else p.rec.l++; }
     prefsSet({ played: pl + 1, xp: p.xp + rew.xp, coins: p.coins + rew.coins, gifts: p.gifts + rew.gifts, rec: p.rec, streak });
+    // The one heads-up ask a new friend sees: after their first finished battle, on the next home screen.
+    if (game.kind === 'online' && typeof Notes !== 'undefined' && Notes) Notes.moment('done', false);
   }
   $('vic').classList.toggle('lose', !win);
   $('resultTitle').textContent = win ? 'VICTORY!' : 'SNOWED UNDER!';
@@ -12192,7 +12195,9 @@ var Install = (() => {
   const off = k => { const v = store.get(k); return !!(v && v.no); };
   // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
   // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
+  // One ask at a time: the tip waits until the heads-up card has asked once, so a new player never sees two.
   const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
+    (typeof Notes === 'undefined' || !Notes || !Notes.asked || Notes.asked()) &&
     (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android || typeof navigator.install === 'function')));
   // The home-screen app on iPhone keeps its own storage, so the player comes over once, by itself if it can.
   const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
@@ -12434,17 +12439,17 @@ Notes = (() => {
   }
   // Switch notes on: the browser asks for permission here, right after the player said yes.
   async function enable() {
-    if (!pushOk()) { if (needsHome()) Install.sheet(); else toast('This browser can’t show notes. Battles still show in MY BATTLES.', 2800); return false; }
+    if (!pushOk()) { if (needsHome()) Install.sheet(); else toast('This browser can’t show notifications. Battles still show in MY BATTLES.', 2800); return false; }
     let perm = Notification.permission;
     try { if (perm !== 'granted') perm = await Notification.requestPermission(); } catch (e) { console.warn('Notes: permission ask failed', e); perm = 'default'; }
     if (perm !== 'granted') { put({ on: false }); toast('No problem. Battles still show in MY BATTLES.', 2400); return false; }
     try {
       await save(await subscription(true), st().kinds);
-      toast('Notes are on. Never at night, 6 a day at most.', 2600);
+      toast('Notifications are on. Never at night, 6 a day at most.', 2600);
       return true;
     } catch (e) {
       console.warn('Notes: could not switch on', e); put({ on: false });
-      toast('Notes could not be switched on. Try again in a moment.', 2600);
+      toast('Notifications could not be switched on. Try again in a moment.', 2600);
       return false;
     }
   }
@@ -12521,12 +12526,14 @@ Notes = (() => {
   const MOMENTS = {
     dare: ['DARE SENT!', 'We can tell you the moment they take your dare, and when it’s your turn.'],
     join: ['YOU’RE IN!', 'We can tell you when it’s your turn, so the battle keeps moving.'],
+    done: ['GREAT BATTLE!', 'Want a ping on your phone when it’s your move next time?'],
     advent: ['DOOR OPENED!', 'We can tell you when tomorrow’s door is ready, and when it’s your turn in a battle.'],
   };
   function canAsk() {
     const s0 = st();
     if (s0.on || s0.askN >= 2 || (s0.askAt && Date.now() - s0.askAt < 3 * 86400000)) return false;
     if (!who() || !ONLINE || !Install.ok) return false;
+    if (played() < 1) return false;   // a first battle is never interrupted: nothing is asked until one has finished
     if (needsHome()) return !Install.standalone;            // iPhone in Safari: offer the home-screen app instead
     return pushOk() && Notification.permission === 'default';
   }
@@ -12559,7 +12566,7 @@ Notes = (() => {
     const home = needsHome();
     const el = card('noteAsk', `<div class="noteKick">${kick}</div><h3>WANT A HEADS-UP?</h3>
       <p class="noteLine">${line}</p>
-      <p class="noteSmall">${home ? 'On iPhone, notes work once Tree Battle is on your home screen.' : 'Never 9 PM to 9 AM, 6 a day at most. Switch them off any time with the bell.'}</p>
+      <p class="noteSmall">${home ? 'On iPhone, notifications work once Tree Battle is on your home screen.' : 'Never 9 PM to 9 AM, 6 a day at most. Switch them off any time with the bell.'}</p>
       <button class="pill green instDone" id="noteYes" type="button">${home ? 'ADD TO HOME SCREEN' : 'YES, PLEASE'}</button>
       <button class="appNo noteNo" id="noteNo" type="button">Not now</button>`);
     el.querySelector('#noteYes').onclick = () => { el.classList.remove('show'); if (home) Install.sheet(); else enable(); };
@@ -12586,15 +12593,15 @@ Notes = (() => {
     const box = document.createElement('div'); box.className = 'rd-settings noteSettings';
     const paint = () => {
       box.textContent = '';
-      if (!Install.ok || !ONLINE) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'Notes work on the full game site.'; box.append(p); return; }
+      if (!Install.ok || !ONLINE) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'Notifications work on the full game site.'; box.append(p); return; }
       if (needsHome()) {
-        const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'On iPhone, add Tree Battle to your home screen to get notes when it’s your turn.';
+        const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'On iPhone, add Tree Battle to your home screen to get notifications when it’s your turn.';
         const b = document.createElement('button'); b.type = 'button'; b.className = 'pill green'; b.textContent = 'ADD TO HOME SCREEN'; b.onclick = () => Install.sheet();
         box.append(p, b); return;
       }
-      if (!pushOk()) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'This browser can’t show notes. Battles still show in MY BATTLES.'; box.append(p); return; }
+      if (!pushOk()) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'This browser can’t show notifications. Battles still show in MY BATTLES.'; box.append(p); return; }
       const s0 = st();
-      box.append(row('Notes on this phone', 'Never 9 PM to 9 AM, 6 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
+      box.append(row('Notifications on this phone', 'Never 9 PM to 9 AM, 6 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
       if (s0.on) for (const [k, label, sub] of KINDS) box.append(row(label, sub, s0.kinds[k] !== false, want => setKind(k, want)));
       if (s0.on) box.append(testRow());
     };
@@ -12662,7 +12669,8 @@ Notes = (() => {
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
-  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk };
+  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk,
+    asked: () => { const s0 = st(); return !!(s0.on || s0.askN > 0); } };
 })();
 </script>
 <script>
@@ -16639,7 +16647,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     setPrefs({ raidPush: 'on', raidPushEp: j.endpoint, raidPushFor: who.p_id });
   }
   async function enablePush() {
-    if (!pushSupported()) { toast('This browser cannot show notes. Raids will show here in the game.', 2600); return false; }
+    if (!pushSupported()) { toast('This browser cannot show notifications. Raids will show here in the game.', 2600); return false; }
     const N = win().Notification;
     let perm = N.permission;
     try { if (perm !== 'granted') perm = await N.requestPermission(); }
@@ -16649,12 +16657,12 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
       const reg = await registration();
       const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(dep('CFG').VAPID_PUBLIC_KEY) }));
       await saveSub(sub);
-      toast('Frasty notes are on. Two a day at most, never at night.', 2600);
+      toast('Frasty notifications are on. Two a day at most, never at night.', 2600);
       return true;
     } catch (e) {
       console.warn('Raids: could not switch notes on', e);
       setPrefs({ raidPush: 'off' });
-      toast('Notes could not be switched on. Raids will show here in the game.', 2600);
+      toast('Notifications could not be switched on. Raids will show here in the game.', 2600);
       return false;
     }
   }
@@ -16705,7 +16713,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     const p = prefs(); setPrefs({ raidAskAt: now(), raidAskN: (p.raidAskN | 0) + 1 });
     sheet('rdAsk', 'Frasty notes', card => {
       card.innerHTML = '<div class="rd-kick">NICE WIN!</div><div class="rd-bellArt" aria-hidden="true"></div><h2 class="rd-title">WANT A HEADS-UP?</h2>' +
-        '<p class="rd-line">We can let you know when Frasty sneaks up on your tree.</p><p class="rd-small">Two notes a day at most, and never at night. Switch them off any time.</p><div class="rd-row"></div>';
+        '<p class="rd-line">We can let you know when Frasty sneaks up on your tree.</p><p class="rd-small">Two notifications a day at most, and never at night. Switch them off any time.</p><div class="rd-row"></div>';
       card.querySelector('.rd-bellArt').innerHTML = BELL_SVG;
       const yes = el('button', 'pill green big', 'YES, PLEASE'); yes.type = 'button';
       yes.addEventListener('click', () => { closeSheet('rdAsk'); enablePush(); });

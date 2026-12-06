@@ -155,7 +155,7 @@ test('tapping a note opens My Battles or the calendar in the open game', async (
 });
 
 test('the game asks only after a moment that earns it, and keeps the badge in step', () => {
-  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk };"));
+  const block = game.slice(game.indexOf('Notes = (() => {'), game.indexOf("return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk,"));
   assert.ok(block.length > 1000);
   // Asked only from moments: a dare sent, a dare joined, a door opened. Never on load.
   assert.match(game, /if \(first && Notes\) Notes\.moment\('dare', true\)/);
@@ -166,7 +166,7 @@ test('the game asks only after a moment that earns it, and keeps the badge in st
   assert.match(block, /Notification\.permission === 'default'/, 'never re-asks after the browser said no');
   assert.doesNotMatch(block.slice(block.indexOf('setTimeout(() => { seen(true)')), /ask\(/, 'nothing asks on load');
   // iPhone in Safari: the ask offers the home-screen app instead.
-  assert.match(block, /On iPhone, notes work once Tree Battle is on your home screen/);
+  assert.match(block, /On iPhone, notifications work once Tree Battle is on your home screen/);
   // Badge: set on open and while open; cleared when nothing waits.
   assert.match(block, /navigator\.setAppBadge\(total\)/);
   assert.match(block, /navigator\.clearAppBadge\(\)/);
