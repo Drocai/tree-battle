@@ -459,6 +459,9 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 @media (prefers-reduced-motion:reduce){.mbNudged .mbOpen{animation:none}}
 .mbOver .mbOpen{opacity:.8}
 .mbAct{flex:none;align-self:center;font-size:15px;padding:9px 13px}
+.mbDrop{flex:none;align-self:center;min-width:40px;height:40px;padding:0 8px;border-radius:20px;border:2px solid rgba(255,255,255,.25);background:rgba(4,14,34,.5);color:var(--muted);font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+.mbDrop.sure{border-color:#ff8a8a;color:#fff;background:rgba(150,30,30,.75);font-size:13px}
+.mbDrop:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .mbEmpty{color:var(--muted);font-size:14px;font-weight:800;text-align:center;padding:14px 6px}
 .advBtn{font-size:17px;padding:9px 14px;position:relative}
 .advBadge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:6px;border-radius:12px;background:var(--gold);color:#5a2a00;font-size:15px;text-shadow:none;padding:0 5px}
@@ -10845,6 +10848,33 @@ function battleState(seat, m, went) {
 }
 const BATTLE_ORDER = { mine: 0, theirs: 1, waiting: 2, draft: 3, over: 4 };
 function battleKey(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+// MD5 of a short ASCII/UTF-8 string, as hex. Only used to match a push notification to its battle.
+function md5hex(str) {
+  const b = unescape(encodeURIComponent(String(str))), n = b.length;
+  const w = new Array(((n + 8) >> 6) + 1 << 4).fill(0);
+  for (let i = 0; i < n; i++) w[i >> 2] |= b.charCodeAt(i) << ((i % 4) * 8);
+  w[n >> 2] |= 0x80 << ((n % 4) * 8); w[w.length - 2] = n * 8;
+  const K = [], S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  for (let i = 0; i < 64; i++) K[i] = (Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+  for (let j = 0; j < w.length; j += 16) {
+    let a = a0, bb = b0, c = c0, d = d0;
+    for (let i = 0; i < 64; i++) {
+      let f, g;
+      if (i < 16) { f = (bb & c) | (~bb & d); g = i; }
+      else if (i < 32) { f = (d & bb) | (~d & c); g = (5 * i + 1) % 16; }
+      else if (i < 48) { f = bb ^ c ^ d; g = (3 * i + 5) % 16; }
+      else { f = c ^ (bb | ~d); g = (7 * i) % 16; }
+      const t = d; d = c; c = bb;
+      const x = (a + f + K[i] + w[j + g]) | 0, s = S[(i >> 4) * 4 + (i % 4)];
+      bb = (bb + ((x << s) | (x >>> (32 - s)))) | 0; a = t;
+    }
+    a0 = (a0 + a) | 0; b0 = (b0 + bb) | 0; c0 = (c0 + c) | 0; d0 = (d0 + d) | 0;
+  }
+  return [a0, b0, c0, d0].map(v => { let h = ''; for (let i = 0; i < 4; i++) h += ((v >>> (i * 8)) & 255).toString(16).padStart(2, '0'); return h; }).join('');
+}
+// The tag a push notification carries for its battle (the server's 'm' + md5('m:' + code), cut to 12).
+function noteKey(code) { return 'm' + md5hex('m:' + String(code || '').trim().toUpperCase()).slice(0, 12); }
 // This phone's match plus every match kept with the player, each with what it needs next.
 async function battleList(force) {
   if (!ONLINE) return [];
@@ -10863,9 +10893,23 @@ async function battleList(force) {
     try { r.m = await new RemoteGame().rpc('tree_get_match', { p_code: r.s.code, p_token: r.s.token }); }
     catch (e) { console.warn('TB battle check failed', e); r.m = null; }
   }));
-  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m))))
-    .sort((a, b) => BATTLE_ORDER[a.k] - BATTLE_ORDER[b.k]);
+  // A finished battle may hold a rematch the friend sent. The newest few are read from the match itself
+  // (the saved list doesn't carry it), at most once a minute each.
+  const recent = Date.now() - 3 * 86400000;
+  await Promise.all(rows.filter(r => r.m && r.m.over && !('next_by' in r.m) && Date.parse(r.m.updated_at || '') >= recent).slice(0, 4).map(async r => {
+    const k = battleKey(r.s.code), c = overSeen.get(k);
+    if (c && Date.now() - c.at < 60000) { r.m = c.m; return; }
+    try { const m = await new RemoteGame().rpc('tree_get_match', { p_code: r.s.code, p_token: r.s.token }); if (m && 'turn' in m) { r.m = m; overSeen.set(k, { at: Date.now(), m }); } }
+    catch (e) { console.warn('TB rematch check failed', e); }
+  }));
+  const keys = new Set(rows.map(r => battleKey(r.s.code)));
+  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m)),
+    { offer: !!(r.m.over && r.m.next_code && r.m.next_by && r.m.next_by !== r.s.seat && !keys.has(battleKey(r.m.next_code))) }))
+    .sort((a, b) => battleRank(a) - battleRank(b));
 }
+const overSeen = new Map();
+// A rematch offer sits just under the battles waiting on this player.
+function battleRank(r) { return r.offer ? 0.5 : BATTLE_ORDER[r.k]; }
 // The home button: how many battles, and how many wait on this player.
 let battlesSeq = 0;
 async function battlesHome(force) {
@@ -10874,16 +10918,18 @@ async function battlesHome(force) {
   try { rows = await battleList(!!force); } catch (e) { console.warn('TB battles check failed', e); }
   if (n !== battlesSeq || screen !== 'lobby') return;
   const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
-  const nudged = live.filter(r => freshNudge(r));
+  const nudged = live.filter(r => freshNudge(r)), offers = rows.filter(r => r.offer);
   // Shown whenever there is any battle, so "your other battles stay in MY BATTLES" always has somewhere to go.
   btn.hidden = !rows.length;
-  btn.classList.toggle('resumeTurn', mine > 0);
+  btn.classList.toggle('resumeTurn', mine > 0 || offers.length > 0);
   btn.textContent = nudged.length === 1 && nudged[0].opp ? `MY BATTLES: ${nudged[0].opp} NUDGED YOU`
-    : nudged.length ? `MY BATTLES: ${nudged.length} NUDGES` : mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
+    : nudged.length ? `MY BATTLES: ${nudged.length} NUDGES`
+    : offers.length === 1 && offers[0].opp ? `MY BATTLES: ${offers[0].opp} WANTS A REMATCH` : offers.length ? `MY BATTLES: ${offers.length} REMATCHES`
+    : mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
   // My Battles open: a new nudge shows on its row (redrawn only when something changed, so a tapped
   // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
   if ($('myBattles').classList.contains('show')) {
-    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}`).join('|');
+    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}`).join('|');
     if (sig(rows) !== sig(mbRows)) { mbRows = rows; renderBattles(); }
     live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
     return;
@@ -10905,6 +10951,7 @@ setInterval(async () => {
 }, 30000);
 function battleLine(r) {
   const o = r.opp || 'your friend';
+  if (r.offer) return `${o} wants a rematch! Tap to join`;
   if (r.k === 'mine' && freshNudge(r)) return `${o} nudged you. Your move!`;
   if (r.k === 'mine') return r.decorate ? 'Your turn: decorate your tree' : 'Your turn!';
   if (r.k === 'theirs') return `${o}'s turn`;
@@ -10919,9 +10966,13 @@ function renderBattles() {
   if (!mbRows.length) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Dare a friend and it shows up here.</div>'; return; }
   list.innerHTML = mbRows.map(r => {
     const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
-    const act = r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
+    const act = r.offer ? `<button class="pill green mbAct" type="button" data-open="${code}">JOIN</button>`
+      : r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
-    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${freshNudge(r) ? ' mbNudged' : ''}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}</div>`;
+    // Dares nobody joined and finished battles can come off the list. A battle still going stays, so the friend isn't left hanging.
+    const drop = !r.offer && (r.k === 'waiting' || r.k === 'draft' || r.k === 'over')
+      ? `<button class="mbDrop" type="button" data-drop="${code}" aria-label="Remove ${esc(r.opp ? 'the battle vs ' + r.opp : 'this dare')} from My Battles">✕</button>` : '';
+    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${r.offer ? ' mbMine mbOffer' : ''}${freshNudge(r) ? ' mbNudged' : ''}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}${drop}</div>`;
   }).join('');
 }
 async function openBattles() {
@@ -11000,6 +11051,7 @@ $('myBattles').addEventListener('keydown', e => {
 $('mbList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open) return openBattle(b.dataset.open);
+  if (b.dataset.drop) return dropBattle(b);
   const code = b.dataset.nudge || b.dataset.resend, r = code && mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r) return;
   const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
@@ -11017,6 +11069,28 @@ $('mbList').addEventListener('click', async e => {
     ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! 🎄`, url: nudgeLink(r.s.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
   } catch (err) { console.warn('TB nudge failed', err); b.disabled = false; toast(plainErr(err, 'Could not nudge right now. Try again soon.'), 2200); }
 });
+
+// REMOVE on My Battles: the first tap asks, the second takes the battle off this player's list
+// (and off this phone). The match itself is left alone, so nothing changes for the friend.
+async function dropBattle(b) {
+  const code = b.dataset.drop, r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
+  if (!r || b.disabled) return;
+  if (!b.classList.contains('sure')) {
+    b.classList.add('sure'); b.textContent = 'REMOVE?';
+    clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '✕'; } }, 3500);
+    return;
+  }
+  clearTimeout(b._t); b.disabled = true;
+  try {
+    if (typeof Profile !== 'undefined' && Profile.me()) await Profile.dropSeat(r.s.code);
+    const s = store.get(LS_ONLINE);
+    if (s && battleKey(s.code) === battleKey(r.s.code)) RemoteGame.forget(s);
+    overSeen.delete(battleKey(r.s.code));
+    mbRows = mbRows.filter(x => x !== r); renderBattles();
+    if (screen === 'lobby') lobbyResume();
+    toast('Removed from My Battles', 1600);
+  } catch (err) { console.warn('TB remove failed', err); b.disabled = false; b.classList.remove('sure'); b.textContent = '✕'; toast(plainErr(err, 'Could not remove it right now. Try again.'), 2200); }
+}
 
 /* ---------- mode art: small paintings on every card ---------- */
 function paintThumb(cv, kind, opt = {}) {
@@ -11758,6 +11832,15 @@ var Profile = (() => {
     }
     return extras ? extras.seats.filter(x => x && x.code && x.token).map(x => Object.assign({}, x, { local: asLocal(x) })) : [];
   }
+  // Take a match off this player's list (My Battles REMOVE). The match itself stays as it is.
+  async function dropSeat(code) {
+    if (!me || !online()) throw new Error('You are offline right now');
+    const k = seatKey(code);
+    seatRetry.delete(k); seatSent.delete(k);
+    await rpc('tree_profile_seat_drop', { p_id: me.id, p_token: me.token, p_code: code });
+    if (extras) extras.seats = extras.seats.filter(x => seatKey(x.code) !== k);
+    return true;
+  }
   // Bring another player's matches over to the current player (two players met on one browser).
   async function moveSeats(from) {
     if (!from || !from.id || !me || from.id === me.id) return;
@@ -12184,7 +12267,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
-    ready, settled, handSupported: () => handOk, seatFor, battles, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
+    ready, settled, handSupported: () => handOk, seatFor, battles, dropSeat, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();
@@ -12728,17 +12811,22 @@ Notes = (() => {
   }
 
   /* ---------- a tapped note opens the right place ---------- */
-  function go(where) {
-    if (where === 'advent') { if (typeof Locker !== 'undefined' && Locker.openAdvent) Locker.openAdvent(); }
-    else if (where === 'battles') openBattles();
+  // t: the battle the notification is about. My Battles opens, then that battle opens straight from it.
+  async function go(where, t) {
+    if (where === 'advent') { if (typeof Locker !== 'undefined' && Locker.openAdvent) Locker.openAdvent(); return; }
+    if (where !== 'battles') return;
+    await openBattles();
+    if (!/^m[0-9a-f]{12}$/.test(t || '') || !$('myBattles').classList.contains('show')) return;
+    const r = mbRows.find(x => noteKey(x.s.code) === t);
+    if (r) openBattle(r.s.code);
   }
-  if (Install.ok && navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.tb === 'open' && /^(battles|advent)$/.test(d.go || '')) { if (screen !== 'lobby') goLobby(); go(d.go); } });
+  if (Install.ok && navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.tb === 'open' && /^(battles|advent)$/.test(d.go || '')) { if (screen !== 'lobby') goLobby(); go(d.go, d.t); } });
   (() => {
     let q = null; try { q = new URLSearchParams(location.search); } catch (e) { return; }
     if (q.get('from') !== 'note') return;
-    const where = q.get('go');
+    const where = q.get('go'), t = q.get('t');
     try { history.replaceState(null, '', location.pathname); } catch (e) { console.warn('Notes: could not tidy the address', e); }
-    if (/^(battles|advent)$/.test(where || '') && screen === 'lobby') setTimeout(() => go(where), 600);
+    if (/^(battles|advent)$/.test(where || '') && screen === 'lobby') setTimeout(() => go(where, t), 600);
   })();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(true); });
   setInterval(() => seen(false), 60000);

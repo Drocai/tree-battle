@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-05.2';
+const VERSION = '2026-12-06.1';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -115,7 +115,9 @@ const LINES = [
 // numbers (encrypted); everything a player reads is written here.
 function noteFor(d) {
   const who = typeof d.w === 'string' && d.w ? d.w.slice(0, 16) : 'Your friend';
-  const battles = { url: '/?from=note&go=battles' };
+  // t names the battle (a short tag, not its code), so a tap opens that battle and not just the list.
+  const t = /^m[0-9a-f]{12}$/.test(d.t || '') ? d.t : '';
+  const battles = { url: '/?from=note&go=battles' + (t ? '&t=' + t : '') };
   switch (d.k) {
     case 'turn': return { title: `Your turn vs ${who}`, body: 'Your snowballs are ready. Their tree is waiting.', ...battles };
     case 'over': return d.won
@@ -172,11 +174,11 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
-  const go = url.searchParams.get('go');
+  const go = url.searchParams.get('go'), t = url.searchParams.get('t');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) {
       if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
-        if (go) c.postMessage({ tb: 'open', go });   // the open game shows My Battles or the calendar
+        if (go) c.postMessage(t ? { tb: 'open', go, t } : { tb: 'open', go });   // the open game shows the battle, My Battles or the calendar
         return c.focus();
       }
     }
