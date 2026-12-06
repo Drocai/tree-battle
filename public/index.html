@@ -9612,9 +9612,19 @@ const Counted = (() => {
   const key = g => (g && g.kind === 'online' && g.match && g.match.code && g.seat) ? battleKey(g.match.code) + ':' + g.seat : '';
   const list = () => { const v = prefsGet().counted; return Array.isArray(v) ? v : []; };
   const has = g => { const k = key(g); return !!k && list().includes(k); };
-  const add = g => { const k = key(g); if (!k) return; const l = list(); if (!l.includes(k)) prefsSet({ counted: l.concat(k).slice(-MAX) }); };
+  // When the oldest entries drop off, floor moves up to now: every battle that dropped off ended before
+  // it, so none of them can become payable again (floor syncs as a max).
+  const add = g => {
+    const k = key(g); if (!k) return; const l = list(); if (l.includes(k)) return;
+    const next = l.concat(k), patch = { counted: next.slice(-MAX) };
+    if (next.length > MAX) patch.countedFloor = Date.now();
+    prefsSet(patch);
+  };
   // A friend result opened after it ended: count it if it ended since the list began and isn't counted yet.
-  const due = g => { const m = g && g.match, t = m && Date.parse(m.updated_at || ''); return !!key(g) && !!(m && m.over) && !has(g) && t >= COUNT_FROM; };
+  const due = g => {
+    const m = g && g.match, t = m && Date.parse(m.updated_at || ''), floor = Math.max(COUNT_FROM, +prefsGet().countedFloor || 0);
+    return !!key(g) && !!(m && m.over) && !has(g) && t >= floor;
+  };
   return { has, add, due, key };
 })();
 // online: open the friend match first (a seat link just brought it here).
@@ -10466,7 +10476,8 @@ let ivInfo = null;
 // A tap on the opening show skips to ACCEPT: every wait in it ends at once.
 let ivSkip = false; const ivWake = new Set();
 const ivSleep = ms => ivSkip ? Promise.resolve() : new Promise(r => { const t = setTimeout(() => { ivWake.delete(w); r(); }, ms), w = () => { clearTimeout(t); r(); }; ivWake.add(w); });
-$('ivOpenBody').addEventListener('click', () => { if (!$('ivMont') || ivSkip) return; ivSkip = true; for (const w of [...ivWake]) w(); ivWake.clear(); });
+// Capture phase: runs before the tapped button's own handler, so the tap that starts the show is never a skip.
+$('ivOpenBody').addEventListener('click', () => { if (!$('ivMont') || ivSkip) return; ivSkip = true; for (const w of [...ivWake]) w(); ivWake.clear(); }, true);
 // The invite link sits in the text thread, so it is the natural way back into a friend match.
 // When this phone already holds a seat in that match, open the match, not the invite ("two players" would be wrong).
 const sameCode = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === String(b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -10792,8 +10803,9 @@ function wireKeep(box) {
 wireKeep($('ivKeep')); wireKeep($('lobbyKeep'));
 async function lobbyResume() {
   const s0 = store.get(LS_ONLINE), btn = $('btnResume');
-  btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true; delete btn.dataset.online;
-  if (!ONLINE || !s0 || !s0.code) return;
+  btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
+  // The target changes only together with the label: while the battle is checked, RESUME keeps opening what it says.
+  if (!ONLINE || !s0 || !s0.code) { delete btn.dataset.online; return; }
   try {
     const g = new RemoteGame(), m = await g.rpc('tree_get_match', { p_code: s0.code, p_token: s0.token });
     if (screen !== 'lobby' || !m || !sameSaved(s0)) return;   // a newer match was saved while this one was being checked
@@ -11175,7 +11187,7 @@ var Profile = (() => {
   const SAVE_DELAY = 3000, RETRY_DELAY = 30000;
   // Merge rules. Other modules can add their keys: Profile.rules.max.push('played').
   const rules = {
-    max: ['xp', 'played', 'wins', 'bestStreak'],                    // counters that only grow
+    max: ['xp', 'played', 'wins', 'bestStreak', 'countedFloor'],                    // counters that only grow
     union: ['owned', 'ownedBg', 'ownedOrn', 'ownedLights', 'ownedTop', 'badges'], // never lose cosmetics
     maxObj: ['rec'],                                                   // {w, l}: each field only grows
     localOnly: ['sound'],                                              // stays on this device
@@ -11315,8 +11327,8 @@ var Profile = (() => {
     const np = isObj(newer.prefs) ? newer.prefs : {}, op = isObj(older.prefs) ? older.prefs : {};
     const p = { ...op, ...np };
     for (const k of rules.union) if (Array.isArray(np[k]) || Array.isArray(op[k])) p[k] = uniq([...(Array.isArray(np[k]) ? np[k] : []), ...(Array.isArray(op[k]) ? op[k] : [])]);
-    if (Array.isArray(p.counted) && p.counted.length > 120) p.counted = p.counted.slice(-120);   // keeps the save small
     for (const k of rules.max) if (typeof np[k] === 'number' || typeof op[k] === 'number') p[k] = Math.max(num(np[k]), num(op[k]));
+    if (Array.isArray(p.counted) && p.counted.length > 120) { p.counted = p.counted.slice(-120); p.countedFloor = Math.max(+p.countedFloor || 0, Date.now()); }   // keeps the save small; dropped ones stay counted
     for (const k of rules.maxObj) if (isObj(np[k]) || isObj(op[k])) {
       const a = isObj(op[k]) ? op[k] : {}, b = isObj(np[k]) ? np[k] : {}, o = { ...a, ...b };
       for (const f of Object.keys(o)) if (typeof a[f] === 'number' || typeof b[f] === 'number') o[f] = Math.max(num(a[f]), num(b[f]));

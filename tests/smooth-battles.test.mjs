@@ -39,18 +39,23 @@ test('battles that ended before the list existed stay view-only, and Frasty game
   assert.equal(C.due(cpu), false); C.add(cpu); assert.equal(box.p.counted, undefined);
 });
 
-test('the list stays short and the two seats of one battle are kept apart', () => {
-  const { C, box } = makeCounted({ counted: Array.from({ length: 80 }, (_, i) => 'OLD' + i + ':A') });
-  C.add(g(true, '2026-12-07T10:00:00Z', 'A'));
+test('the list stays short, dropped results never pay again, and the two seats of one battle are kept apart', () => {
+  const { C, box } = makeCounted();
+  const first = g(true, new Date(Date.now() - 60000).toISOString(), 'A', 'FIRS-T001');
+  C.add(first);
+  for (let i = 0; i < 80; i++) C.add(g(true, new Date().toISOString(), 'A', 'MORE-' + i));
   assert.equal(box.p.counted.length, 80);
-  assert.equal(box.p.counted.at(-1), 'ABCD1234:A');
-  assert.equal(C.has(g(true, '2026-12-07T10:00:00Z', 'B')), false);
+  assert.equal(C.has(first), false, 'it dropped off the list');
+  assert.equal(C.due(first), false, 'but it can never be paid again');
+  assert.ok(box.p.countedFloor > 0);
+  assert.equal(C.has(g(true, '2026-12-07T10:00:00Z', 'B', 'MORE-1')), false, 'the other seat is separate');
 });
 
 test('the result screen counts through the list, and syncing keeps the list as a union', () => {
   assert.match(game, /const view = !!game\.viewOnly \|\| Counted\.has\(game\);\n  Counted\.add\(game\);/);
   assert.match(game, /'lit', 'counted'\);/);
-  assert.match(game, /if \(Array\.isArray\(p\.counted\) && p\.counted\.length > 120\) p\.counted = p\.counted\.slice\(-120\);/);
+  assert.match(game, /p\[k\] = Math\.max\(num\(np\[k\]\), num\(op\[k\]\)\);\n    if \(Array\.isArray\(p\.counted\) && p\.counted\.length > 120\) \{ p\.counted = p\.counted\.slice\(-120\); p\.countedFloor = Math\.max/);
+  assert.match(game, /'bestStreak', 'countedFloor'\]/);
 });
 
 test('finishing a battle forgets only that battle, and looking at an old result keeps RESUME', () => {
@@ -63,7 +68,8 @@ test('finishing a battle forgets only that battle, and looking at an old result 
 test('RESUME opens the friend battle it names, labelled from the same state as My Battles', () => {
   assert.match(game, /\$\('btnResume'\)\.onclick = \(\) => resumeGame\(\$\('btnResume'\)\.dataset\.online === '1'\);/);
   const lr = pick('async function lobbyResume() {', '\n}\n');
-  assert.match(lr, /delete btn\.dataset\.online;/);
+  assert.match(lr, /if \(!ONLINE \|\| !s0 \|\| !s0\.code\) \{ delete btn\.dataset\.online; return; \}/);
+  assert.doesNotMatch(lr.slice(0, lr.indexOf('if (!ONLINE')), /delete btn\.dataset\.online/, 'the target is kept while the battle is checked');
   assert.match(lr, /const st = battleState\(s0\.seat, m, inviteWent\(s0, m\)\)/);
   assert.match(lr, /btn\.dataset\.online = '1';/);
   assert.match(lr, /DECORATE VS \$\{opp\}/);
@@ -105,4 +111,5 @@ test('coming back before READY starts from the player\'s own tree; a rematch doe
 test('a tap on the dare\'s opening show skips straight to ACCEPT', () => {
   assert.match(game, /const ivSleep = ms => ivSkip \? Promise\.resolve\(\)/);
   assert.match(game, /Sound\.unlock\(\); ivSkip = false;/);
+  assert.match(game, /for \(const w of \[\.\.\.ivWake\]\) w\(\); ivWake\.clear\(\); \}, true\);/, 'capture phase: the tap that starts the show is not a skip');
 });
