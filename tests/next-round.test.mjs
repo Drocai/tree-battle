@@ -108,9 +108,13 @@ test('a rematch already in the list is not offered again', async () => {
 
 test('My Battles shows the offer, and REMOVE only on dares nobody joined and finished battles', () => {
   const rb = pick('function renderBattles() {', '\n}\n');
-  assert.match(rb, /r\.offer \? `<button class="pill green mbAct" type="button" data-open="\$\{code\}">JOIN<\/button>`/);
+  assert.match(rb, /r\.offer \? `<button class="pill green mbAct" type="button" data-join="\$\{code\}">JOIN<\/button>`/);
+  assert.match(game, /if \(b\.dataset\.join\) return openBattle\(b\.dataset\.join, true\);/);
+  const ob = pick('async function openBattle(code, join) {', '\n}\n');
+  assert.match(ob, /if \(join && over && game\.match\.next_code && game\.match\.next_by !== game\.seat\)/);
+  assert.match(ob, /if \(game === g && lastResult === m && \$\('overlay'\)\.classList\.contains\('show'\) && !busy\) \$\('btnAgain'\)\.click\(\);/, 'JOIN starts the rematch after the result is counted');
   assert.match(rb, /const drop = !r\.offer && \(r\.k === 'waiting' \|\| r\.k === 'draft' \|\| r\.k === 'over'\)/);
-  assert.match(pick('function battleLine(r) {', '\n}\n'), /if \(r\.offer\) return `\$\{o\} wants a rematch! Tap to join`;/);
+  assert.match(pick('function battleLine(r) {', '\n}\n'), /if \(r\.offer\) return `\$\{o\} wants a rematch! Tap JOIN`;/);
   const bh = pick('async function battlesHome(force) {', '\n}\n');
   assert.match(bh, /`MY BATTLES: \$\{offers\[0\]\.opp\} WANTS A REMATCH`/);
   assert.match(bh, /btn\.classList\.toggle\('resumeTurn', mine > 0 \|\| offers\.length > 0\);/);

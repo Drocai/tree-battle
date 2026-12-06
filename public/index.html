@@ -10957,7 +10957,7 @@ setInterval(async () => {
 }, 30000);
 function battleLine(r) {
   const o = r.opp || 'your friend';
-  if (r.offer) return `${o} wants a rematch! Tap to join`;
+  if (r.offer) return `${o} wants a rematch! Tap JOIN`;
   if (r.k === 'mine' && freshNudge(r)) return `${o} nudged you. Your move!`;
   if (r.k === 'mine') return r.decorate ? 'Your turn: decorate your tree' : 'Your turn!';
   if (r.k === 'theirs') return `${o}'s turn`;
@@ -10972,7 +10972,7 @@ function renderBattles() {
   if (!mbRows.length) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Dare a friend and it shows up here.</div>'; return; }
   list.innerHTML = mbRows.map(r => {
     const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
-    const act = r.offer ? `<button class="pill green mbAct" type="button" data-open="${code}">JOIN</button>`
+    const act = r.offer ? `<button class="pill green mbAct" type="button" data-join="${code}">JOIN</button>`
       : r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
     // Dares nobody joined and finished battles can come off the list. A battle still going stays, so the friend isn't left hanging.
@@ -10996,7 +10996,7 @@ function closeBattles() {
   if (screen === 'lobby') battlesHome();
   if (mbBack && mbBack.isConnected && !mbBack.hidden) mbBack.focus(); mbBack = null;
 }
-async function openBattle(code) {
+async function openBattle(code, join) {
   const r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r || busy) return;
   $('myBattles').classList.remove('show');
@@ -11011,7 +11011,14 @@ async function openBattle(code) {
   const over = !!(game && game.match && game.match.over && game.match.code && battleKey(game.match.code) === battleKey(code));
   const now = store.get(LS_ONLINE);
   if (other && over && (!now || !now.code || battleKey(now.code) === battleKey(code))) store.set(LS_ONLINE, cur);
-  if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
+  if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); return; }
+  // JOIN on a rematch offer: the old result shows for a moment (so it counts), then the rematch starts by itself.
+  if (join && over && game.match.next_code && game.match.next_by !== game.seat) {
+    const g = game, m = game.match;
+    for (let i = 0; i < 30 && (busy || !$('overlay').classList.contains('show')); i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 900));
+    if (game === g && lastResult === m && $('overlay').classList.contains('show') && !busy) $('btnAgain').click();
+  }
 }
 // The words over a shared card's picture, from the names the server kept. Null when there's nothing to say.
 // Every name goes through the same kindness check as names in battles: an unkind one is left out.
@@ -11057,6 +11064,7 @@ $('myBattles').addEventListener('keydown', e => {
 $('mbList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open) return openBattle(b.dataset.open);
+  if (b.dataset.join) return openBattle(b.dataset.join, true);
   if (b.dataset.drop) return dropBattle(b);
   const code = b.dataset.nudge || b.dataset.resend, r = code && mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r) return;
