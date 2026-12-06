@@ -46,6 +46,10 @@ test('Kwanzaa: Dec 26 to Jan 1, the black candle first, then red and green from 
   assert.deepEqual(Holiday.kinaraLit(1).map(i => Holiday.KINARA_COLORS[i]), ['black']);
   assert.deepEqual(Holiday.kinaraLit(3).map(i => Holiday.KINARA_COLORS[i]), ['black', 'red', 'green']);
   assert.deepEqual([...Holiday.kinaraLit(7)].sort(), [0, 1, 2, 3, 4, 5, 6]);
+  // black first, then outside in: red far left, green far right, and so on toward the center
+  assert.deepEqual(Holiday.kinaraLit(7), [3, 0, 6, 1, 5, 2, 4]);
+  // each day's new candle matches its principle's color (red: days 2, 4, 6; green: days 3, 5, 7)
+  assert.deepEqual(Holiday.KINARA_ORDER.map(i => Holiday.KINARA_COLORS[i]), ['black', 'red', 'green', 'red', 'green', 'red', 'green']);
   assert.deepEqual(Holiday.PRINCIPLES.map(p => p[0]), ['Umoja', 'Kujichagulia', 'Ujima', 'Ujamaa', 'Nia', 'Kuumba', 'Imani']);
   assert.equal(Holiday.caption('kwanzaa', at(2026, 12, 28)).small, 'Ujima');
   assert.equal(Holiday.caption('hanukkah', at(2026, 12, 5)).big, 'Night 2');
@@ -62,7 +66,7 @@ test('only names change: Hanukkah and Kwanzaa pieces, the same four piece types,
   const names = t => ['top', 'lig', 'gar', 'orn'].map(k => Holiday.pieceName(k, t));
   assert.deepEqual(names('tree'), ['Star Topper', 'Lights', 'Garland', 'Ornament']);
   assert.deepEqual(names('hanukkah'), ['Hanukkah Lights', 'Latke Platter', 'Sufganiyot', 'Dreidel']);
-  assert.deepEqual(names('kwanzaa'), ['Harvest Garland', 'Fruit Basket', 'Corn', 'Gift']);
+  assert.deepEqual(names('kwanzaa'), ['Kente Garland', 'Fruit Basket', 'Corn', 'Gift']);
   // The rules the server mirrors are untouched.
   assert.match(game, /const PIECES = \{\n  top: \{ len: 4, name: 'Star Topper', count: 1 \},\n  lig: \{ len: 3, name: 'Lights',      count: 1 \},\n  gar: \{ len: 2, name: 'Garland',     count: 1 \},\n  orn: \{ len: 1, name: 'Ornament',    count: 5 \},\n\};/);
   assert.match(game, /const ORDER = \['top', 'lig', 'gar', 'orn'\];/);

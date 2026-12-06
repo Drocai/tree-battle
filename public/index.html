@@ -144,6 +144,7 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .hpOpt .hpIco svg{width:100%;height:100%;display:block}
 .hpOpt[aria-checked="true"]{border-color:#ffe08a;box-shadow:0 3px 0 #5a3a00,0 0 0 2px rgba(255,224,138,.35),0 0 18px rgba(255,214,107,.35);background:linear-gradient(180deg,#1d4f9e,#0c2a5e)}
 .hpOpt[data-theme="kwanzaa"][aria-checked="true"]{background:linear-gradient(180deg,#6a1e12,#2e0c08)}
+.board[data-theme="kwanzaa"] .cell{border-color:rgba(255,246,220,.42)}
 .hpOpt[data-theme="tree"][aria-checked="true"]{background:linear-gradient(180deg,#1f7a45,#0b3a20)}
 .hpOpt[aria-checked="true"]::after{content:'';position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff8d0,#ffd24a 60%,#c97a0a);box-shadow:0 2px 0 #6a3000}
 .holiPick.slim{margin:8px 0 0}
@@ -7369,7 +7370,7 @@ const Holiday = (() => {
     hanukkah: { name: 'Hanukkah', short: 'Hanukkah', board: 'Table', strike: 'Super Strike',
       pieces: { top: 'Hanukkah Lights', lig: 'Latke Platter', gar: 'Sufganiyot', orn: 'Dreidel' } },
     kwanzaa: { name: 'Kwanzaa', short: 'Kwanzaa', board: 'Table', strike: 'Super Strike',
-      pieces: { top: 'Harvest Garland', lig: 'Fruit Basket', gar: 'Corn', orn: 'Gift' } },
+      pieces: { top: 'Kente Garland', lig: 'Fruit Basket', gar: 'Corn', orn: 'Gift' } },
   };
   // Anything that isn't one of the three (an older game, an older database, a typo) is a tree.
   const themeOf = v => (typeof v === 'string' && LIST.includes(v) ? v : 'tree');
@@ -7412,7 +7413,9 @@ const Holiday = (() => {
   const menorahLit = n => Array.from({ length: Math.max(0, Math.min(8, n | 0)) }, (_, i) => 7 - i);
   // Kinara candles 0-6, left to right: 3 red, the black one in the center, 3 green (the mishumaa saba).
   // The black candle first, then from the center outward, red then green.
-  const KINARA_ORDER = [3, 2, 4, 1, 5, 0, 6];
+  // Day 1 the black candle; then from the outside in, a red on the left and a green on the right in turn,
+  // so each day's candle matches its principle's color (red: struggle, green: the future).
+  const KINARA_ORDER = [3, 0, 6, 1, 5, 2, 4];
   const KINARA_COLORS = ['red', 'red', 'red', 'black', 'green', 'green', 'green'];
   const kinaraLit = n => KINARA_ORDER.slice(0, Math.max(0, Math.min(7, n | 0)));
   // The seven principles, one for each day of Kwanzaa.
@@ -8442,19 +8445,13 @@ const Art = (() => {
     for (let i = 0; i < 22; i++) s += `<circle cx="${f(R() * 400)}" cy="${f(R() * 120)}" r="${f(6 + R() * 15)}" fill="url(#tb-bokeh)" opacity="${f(.1 + R() * .22)}"/>`;
     // a band of the three colors along the wall
     s += `<rect x="0" y="104" width="400" height="6" fill="#c8102e"/><rect x="0" y="110" width="400" height="6" fill="#111113"/><rect x="0" y="116" width="400" height="6" fill="#1f8a3c"/>`;
-    // the woven mat (mkeka): straw, over and under, with bands of red, black and green
-    const top = 132, S = 20, band = ['#9c1a20', '#141416', '#1f6e34'];
-    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#5e4320"/>`;
-    for (let r = 0; top + r * S < 400; r++) {
-      const col = r % 4 === 1 ? band[(r >> 2) % 3] : (r % 2 ? '#8a6a36' : '#7a5c2c');
-      s += `<rect x="0" y="${top + r * S + 1.5}" width="400" height="${S - 3}" fill="${col}"/>`;
-      for (let c = (r % 2); c * S < 400; c += 2) {   // the strips that pass over this row
-        const x = c * S + 1.5, y = top + r * S;
-        s += `<rect x="${x}" y="${y}" width="${S - 3}" height="${S}" fill="${c % 6 === 3 ? '#b88a3a' : '#9c7a40'}"/>`;
-        s += `<rect x="${x}" y="${y}" width="${S - 3}" height="2.5" fill="#2a1a08" opacity=".35"/><path d="M${x + 3} ${y + 3} V${y + S - 3}" stroke="#f3dca0" stroke-width="1" opacity=".25"/>`;
-      }
-    }
-    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#1a0a04" opacity=".38"/>`;
+    // the woven mat (mkeka): fine, light straw so the board's squares read clearly, with a thin colored border
+    const top = 132, S = 10;
+    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#b38a4a"/>`;
+    for (let r = 0; top + r * S < 400; r++) for (let c = (r % 2); c * S < 400; c += 2)
+      s += `<rect x="${c * S + 1}" y="${top + r * S + 1}" width="${S - 2}" height="${S - 2}" rx="1.5" fill="#c49a56"/>`;
+    for (const [y, col] of [[top + 6, '#c8102e'], [top + 10, '#141416'], [top + 14, '#1f8a3c']]) s += `<rect x="0" y="${y}" width="400" height="3" fill="${col}" opacity=".85"/>`;
+    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#1a0a04" opacity=".22"/>`;
     // fringe along the mat's edge
     for (let i = 0; i < 50; i++) s += `<path d="M${f(i * 8 + 4)} ${top} l${f(-1 + R() * 2)} -8" stroke="#e8c27a" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`;
     s += `<path d="M0 ${top} H400" stroke="#e8c27a" stroke-width="2.4"/>`;
@@ -8602,23 +8599,26 @@ const Art = (() => {
       }
     } else if (theme === 'kwanzaa') {
       if (type === 'orn') g += kGift(50, 50, 64, KW_GIFT[hue % KW_GIFT.length]);
-      else if (type === 'top') {   // Harvest Garland: leaves, berries, wheat and bows in the three colors
-        let d = ''; const pt = t => [6 + t * (L - 12), 34 + Math.sin(t * Math.PI) * 26];
-        for (let i = 0; i <= 30; i++) { const [u, v] = pt(i / 30); d += (i ? ' L' : 'M') + f(u) + ' ' + f(v); }
-        g += `<path d="${d}" fill="none" stroke="#5a3a14" stroke-width="5" stroke-linecap="round"/>`;
-        const n = len * 9;
-        for (let i = 0; i <= n; i++) { const [u, v] = pt(i / n); g += leaf(u, v, 26 + R() * 9, (i % 2 ? -40 : 40) + R() * 30 - 15 + (i % 2 ? 0 : 180)); }
-        for (let i = 0; i < len * 3; i++) {
-          const [u, v] = pt((i + .5) / (len * 3));
-          if (i % 3 === 1) { for (let k = 0; k < 4; k++) g += `<ellipse cx="${f(u + k * 5 - 8)}" cy="${f(v - 14 - k * 5)}" rx="3.4" ry="5.5" transform="rotate(30 ${f(u + k * 5 - 8)} ${f(v - 14 - k * 5)})" fill="url(#tb-gold)"/>`; g += `<path d="M${f(u - 10)} ${f(v)} l${f(16)} ${f(-26)}" stroke="#c99a2e" stroke-width="1.6"/>`; }
-          else for (let k = 0; k < 3; k++) g += `<circle cx="${f(u + (k - 1) * 7)}" cy="${f(v + 6 + (k % 2) * 6)}" r="5.5" fill="url(#tb-red)"/>`;
+      else if (type === 'top') {   // Kente Garland: a woven kente sash draped in a swag, with gold tassels
+        const pt = t => [8 + t * (L - 16), 30 + Math.sin(t * Math.PI) * 28];
+        const n = len * 14, KC = ['#f2b630', '#1f8a3c', '#f2b630', '#c8102e', '#141416'];
+        // the sash: short woven blocks laid along the curve, each turned to follow it
+        for (let i = 0; i < n; i++) {
+          const [u, v] = pt((i + .5) / n), [u2, v2] = pt((i + 1) / n), [u1, v1] = pt(i / n);
+          const ang = Math.atan2(v2 - v1, u2 - u1) * 180 / Math.PI, w = Math.hypot(u2 - u1, v2 - v1) + .8, c = KC[i % KC.length];
+          g += `<g transform="translate(${f(u)} ${f(v)}) rotate(${f(ang)})">`
+            + `<rect x="${f(-w / 2)}" y="-11" width="${f(w)}" height="22" fill="${c}"/>`
+            + `<rect x="${f(-w / 2)}" y="-11" width="${f(w)}" height="3" fill="#141416"/><rect x="${f(-w / 2)}" y="8" width="${f(w)}" height="3" fill="#141416"/>`
+            + (i % 2 ? `<rect x="${f(-w / 4)}" y="-5" width="${f(w / 2)}" height="10" fill="${c === '#f2b630' ? '#c8102e' : '#f2b630'}"/>`
+                     : `<path d="M${f(-w / 2)} -2 H${f(w / 2)} M${f(-w / 2)} 2 H${f(w / 2)}" stroke="${c === '#141416' ? '#f2b630' : '#141416'}" stroke-width="1.4"/>`)
+            + `</g>`;
         }
-        for (const [u0, a, b] of [[18, '#c8102e', '#1f8a3c'], [L - 18, '#1f8a3c', '#c8102e']]) {
-          g += `<g transform="translate(${f(u0)} 32)">`
-            + `<path d="M-2 3 L-10 24 L-6 21 L-4 26 L2 5 Z" fill="${a}" stroke="#2a0808" stroke-width=".8"/><path d="M2 3 L10 24 L6 21 L4 26 L-2 5 Z" fill="${b}" stroke="#2a0808" stroke-width=".8"/>`
-            + `<path d="M0 0 C-5 -12 -22 -13 -20 -1 C-19 9 -6 7 0 0 Z" fill="${a}" stroke="#2a0808" stroke-width="1"/><path d="M0 0 C5 -12 22 -13 20 -1 C19 9 6 7 0 0 Z" fill="${b}" stroke="#2a0808" stroke-width="1"/>`
-            + `<path d="M-4 -2 C-8 -8 -15 -8 -16 -2" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".35" stroke-linecap="round"/>`
-            + `<rect x="-4.5" y="-5" width="9" height="9" rx="2.5" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width=".8"/></g>`;
+        g += `<path d="M8 30 Q${f(L / 2)} ${f(30 + 56)} ${f(L - 8)} 30" fill="none" stroke="#fff3c4" stroke-width="1.4" opacity=".35" transform="translate(0 -8)"/>`;
+        // gold tassels at each end
+        for (const u0 of [8, L - 8]) {
+          g += `<circle cx="${f(u0)}" cy="30" r="6" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width="1"/>`;
+          for (let k = -2; k <= 2; k++) g += `<path d="M${f(u0 + k * 1.6)} 35 l${f(k * 1.4)} 22" stroke="#e8b33a" stroke-width="1.8" stroke-linecap="round"/>`;
+          g += `<rect x="${f(u0 - 4)}" y="34" width="8" height="4" rx="1.5" fill="#c8102e"/>`;
         }
       } else if (type === 'lig') {   // Fruit Basket: drawn upright either way, so it never lies on its side
         upright = true; g += fruitBasket(W, H, R);
@@ -8642,7 +8642,7 @@ const Art = (() => {
     }
     if (theme === 'kwanzaa') {
       if (type === 'orn') return kGift(50, 52, 60, KW_GIFT[n % KW_GIFT.length]);
-      if (type === 'top') return leaf(24, 58, 36, -30) + leaf(50, 46, 34, 20) + `<circle cx="44" cy="66" r="7" fill="url(#tb-red)"/><circle cx="56" cy="70" r="6.5" fill="url(#tb-red)"/><circle cx="50" cy="60" r="6" fill="url(#tb-red)"/>`;
+      if (type === 'top') { let k = `<rect x="14" y="24" width="72" height="52" rx="4" fill="#141416"/>`; const KC = ['#f2b630', '#1f8a3c', '#c8102e', '#f2b630']; for (let i = 0; i < 4; i++) { k += `<rect x="${18 + i * 17}" y="28" width="15" height="44" fill="${KC[i]}"/>`; k += `<rect x="${21 + i * 17}" y="${i % 2 ? 36 : 52}" width="9" height="10" fill="${i === 2 ? '#f2b630' : '#c8102e'}"/>`; } return k + `<path d="M14 40 H86 M14 60 H86" stroke="#141416" stroke-width="2"/>`; }
       if (type === 'lig') return fruit(40, 56, 20, 'apple') + fruit(62, 60, 18, 'orange');
       if (type === 'gar') return `<g transform="rotate(-30 50 50)">${cornEar(20, 86, 50, 34, R)}</g>`;
     }
