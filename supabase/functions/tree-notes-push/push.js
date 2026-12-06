@@ -117,7 +117,12 @@ export function cleanPayload(p) {
 }
 
 export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
-  if (!pushHostOk(row.endpoint)) return 410;   // treat a strange endpoint as gone, so it is dropped
+  return (await sendNoteDetail(row, cfg, fetchImpl)).status;
+}
+
+// Same as sendNote, with the push service's reason when it refuses ({ status, why }).
+export async function sendNoteDetail(row, cfg, fetchImpl = globalThis.fetch) {
+  if (!pushHostOk(row.endpoint)) return { status: 410, why: 'not a push service' };   // treat a strange endpoint as gone, so it is dropped
   const payload = JSON.stringify(cleanPayload(row.payload));
   const host = new URL(row.endpoint).hostname;
   // One POST. plain true sends the bare request that WECU News' library (pywebpush) sends, which
@@ -145,11 +150,40 @@ export async function sendNote(row, cfg, fetchImpl = globalThis.fetch) {
     let r = await post(false);
     // A bad request is not worth repeating as it was; once more as the bare request, without the optional headers.
     if (r.status === 400) r = await post(true);
-    return r.status;
+    return r;
   } catch (e) {
     console.warn('tree-notes: send failed', host, e && e.message);
-    return 0;
+    return { status: 0, why: (e && e.message) || 'no connection' };
   }
+}
+
+// Who runs each push service, in words a player knows.
+export function pushServiceName(endpoint) {
+  try {
+    const h = new URL(endpoint).hostname;
+    if (/push\.apple\.com$/.test(h)) return 'Apple';
+    if (/googleapis\.com$/.test(h)) return 'Google';
+    if (/mozilla\.com$/.test(h)) return 'Firefox';
+    if (/windows\.com$/.test(h)) return 'Microsoft';
+  } catch (e) { /* not a URL: fall through */ }
+  return 'the push service';
+}
+
+// "Send me a test": one push to each of this player's phones, straight away, with what each push service said.
+// rpc('tree_note_test_subs') checks the player's id and token and allows one test every 30 seconds.
+export async function sendTest({ rpc, cfg, id, token, fetchImpl = globalThis.fetch }) {
+  const subs = await rpc('tree_note_test_subs', { p_id: id, p_token: token });
+  const phones = [], gone = [];
+  for (const s of Array.isArray(subs) ? subs : []) {
+    // No n in the payload: a test leaves the app badge as it is.
+    const r = await sendNoteDetail({ ...s, payload: { k: 'test', t: 'test' } }, cfg, fetchImpl);
+    const ok = r.status >= 200 && r.status < 300;
+    if (r.status === 404 || r.status === 410) gone.push(s.id);
+    phones.push({ service: pushServiceName(s.endpoint), ok, status: r.status, why: ok ? '' : String(r.why || '').slice(0, 160) });
+  }
+  if (gone.length) await rpc('tree_note_gone', { p_ids: gone });
+  console.log(`tree-notes: test sent to ${phones.length} phone(s), ${phones.filter(p => p.ok).length} accepted`);
+  return { phones, gone: gone.length };
 }
 
 // One run: ask the database which notes are due (it applies quiet hours, the daily cap and

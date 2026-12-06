@@ -67,3 +67,15 @@ test('holiday-modes database change passes its checks', { skip: !url && 'TB_PG_U
        '-f', 'supabase/migrations/20261212000000_holiday_modes.sql', '-f', 'supabase/migrations/20261212000000_holiday_modes.sql',
        '-f', 'tests/sql/holiday-modes.test.sql');
 });
+
+// "Send me a test" builds on notes. Same file, so tests never share the database.
+test('push test database change passes its checks', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  psql('-f', 'tests/sql/base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql');
+  psql('-c', "do $$ begin if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if; end $$;");
+  psql('-c', 'alter default privileges in schema public grant execute on functions to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated;');
+  psql('-f', 'supabase/migrations/20261209000000_notes.sql',
+       '-f', 'supabase/migrations/20261211000000_push_test.sql', '-f', 'supabase/migrations/20261211000000_push_test.sql',
+       '-f', 'tests/sql/push-test.test.sql');
+});
