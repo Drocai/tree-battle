@@ -7746,16 +7746,20 @@ class RemoteGame {
   // while one is on its way runs again right after, so no update is missed.
   async refresh(now) {
     if (this.draftName != null || this.stopped || (!now && typeof document !== 'undefined' && document.hidden)) return;
-    if (this._ref) { this._more = true; return; }
+    // Anyone awaiting this gets the read that starts after their ask, not an older one.
+    if (this._ref) { this._more = true; return this._refP; }
     this._ref = true;
-    try {
-      do {
-        this._more = false;
-        const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token });
-        if (!this.stopped && this.accept(m, true)) this.emit();
-      } while (this._more && !this.stopped);
-    } catch (e) { console.warn('TB refresh failed', e); }
-    this._ref = false;
+    this._refP = (async () => {
+      try {
+        do {
+          this._more = false;
+          const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token });
+          if (!this.stopped && this.accept(m, true)) this.emit();
+        } while (this._more && !this.stopped);
+      } catch (e) { console.warn('TB refresh failed', e); }
+      this._ref = false; this._refP = null;
+    })();
+    return this._refP;
   }
   async create(name) { this.bind(await this.rpc('tree_create_match', { p_name: name })); return this.match; }
   // A dare that isn't on the server yet. The real match is made when they tap READY,
@@ -10942,11 +10946,14 @@ async function openBattle(code) {
   // Opened from its row: the nudge it showed counts as seen (also when the battle opens on decorating).
   const fn = freshNudge(r); if (fn) NudgeSeen.set(r.s.code, r.s.seat, fn);
   const cur = store.get(LS_ONLINE);
-  // A finished battle is opened without taking RESUME's place, so the battle being played keeps it.
-  const done = r.k === 'over' && cur && cur.code && battleKey(cur.code) !== battleKey(code);
+  const other = !!(cur && cur.code && battleKey(cur.code) !== battleKey(code));
   if (!(cur && battleKey(cur.code) === battleKey(code) && cur.token === r.s.token)) store.set(LS_ONLINE, r.s);
   const ok = await resumeGame(true, true);
-  if (done) store.set(LS_ONLINE, cur);
+  // A finished battle is opened without taking RESUME's place, so the battle being played keeps it. Whether it's
+  // finished comes from the fresh read, and RESUME is handed back only while the slot still holds this battle or nothing.
+  const over = !!(game && game.match && game.match.over && game.match.code && battleKey(game.match.code) === battleKey(code));
+  const now = store.get(LS_ONLINE);
+  if (other && over && (!now || !now.code || battleKey(now.code) === battleKey(code))) store.set(LS_ONLINE, cur);
   if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
 }
 // The words over a shared card's picture, from the names the server kept. Null when there's nothing to say.

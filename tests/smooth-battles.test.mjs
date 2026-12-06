@@ -61,8 +61,10 @@ test('the result screen counts through the list, and syncing keeps the list as a
 test('finishing a battle forgets only that battle, and looking at an old result keeps RESUME', () => {
   assert.match(pick('function showResult(m) {', '\n}\n'), /RemoteGame\.forget\(\{ code: game\.match\.code, token: game\.token \}\)/);
   const ob = pick('async function openBattle(code) {', '\n}\n');
-  assert.match(ob, /const done = r\.k === 'over' && cur && cur\.code && battleKey\(cur\.code\) !== battleKey\(code\);/);
-  assert.match(ob, /if \(done\) store\.set\(LS_ONLINE, cur\);/);
+  assert.match(ob, /const other = !!\(cur && cur\.code && battleKey\(cur\.code\) !== battleKey\(code\)\);/);
+  assert.ok(ob.indexOf('const over =') > ob.indexOf('await resumeGame(true, true)'), 'finished is decided from the fresh read');
+  assert.match(ob, /const over = !!\(game && game\.match && game\.match\.over && game\.match\.code && battleKey\(game\.match\.code\) === battleKey\(code\)\);/);
+  assert.match(ob, /if \(other && over && \(!now \|\| !now\.code \|\| battleKey\(now\.code\) === battleKey\(code\)\)\) store\.set\(LS_ONLINE, cur\);/);
 });
 
 test('RESUME opens the friend battle it names, labelled from the same state as My Battles', () => {
@@ -87,6 +89,11 @@ test('a live update only asks for a fresh read; reads asked for mid-read run aga
   const a = rg.refresh(true); rg.refresh(true); rg.refresh(true); await a;
   assert.equal(calls, 2, 'three signals during one read become one more read, never lost');
   assert.equal(rg.match.rev, 3);
+  // Someone who asks mid-read waits for the read that starts after their ask.
+  const first = rg.refresh(true); await new Promise(r => setTimeout(r, 1));
+  const late = rg.refresh(true); assert.ok(late && typeof late.then === 'function', 'a mid-read ask gets a promise');
+  await late; assert.equal(calls, 4, 'the late ask waited for the follow-up read'); assert.equal(rg.match.rev, 5);
+  await first;
   delete globalThis.document;
   assert.match(game, /\.on\('broadcast', \{ event: 'match' \}, \(\) => \{ if \(!this\.stopped\) this\.refresh\(true\); \}\)/);
 });
