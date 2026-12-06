@@ -60,7 +60,7 @@ test('the result screen counts through the list, and syncing keeps the list as a
 
 test('finishing a battle forgets only that battle, and looking at an old result keeps RESUME', () => {
   assert.match(pick('function showResult(m) {', '\n}\n'), /RemoteGame\.forget\(\{ code: game\.match\.code, token: game\.token \}\)/);
-  const ob = pick('async function openBattle(code) {', '\n}\n');
+  const ob = pick('async function openBattle(code, join) {', '\n}\n');
   assert.match(ob, /const other = !!\(cur && cur\.code && battleKey\(cur\.code\) !== battleKey\(code\)\);/);
   assert.ok(ob.indexOf('const over =') > ob.indexOf('await resumeGame(true, true)'), 'finished is decided from the fresh read');
   assert.match(ob, /const over = !!\(game && game\.match && game\.match\.over && game\.match\.code && battleKey\(game\.match\.code\) === battleKey\(code\)\);/);

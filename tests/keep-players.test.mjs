@@ -45,6 +45,7 @@ function fakeServer() {
     tree_profile_handoff: a => { const p = auth(a.p_id, a.p_token); const c = randomUUID().replace(/-/g, '').toUpperCase().slice(0, 24); S.hands.set(c, p.id); return { code: c }; },
     tree_profile_handoff_redeem: a => { const id = S.hands.get(a.p_code); if (!id) throw new Error('That link to your player has run out'); S.hands.delete(a.p_code); return out(S.profiles.get(id), device(id)); },
     tree_profile_link_world: () => null,
+    tree_profile_seat_drop: a => { const p = auth(a.p_id, a.p_token), n = S.seats.length; S.seats = S.seats.filter(x => !(x.pid === p.id && x.code === a.p_code)); return S.seats.length < n; },
   };
   S.fetch = async (url, opts) => {
     if (S.down) throw new TypeError('fetch failed');   // the connection dropped
@@ -373,4 +374,30 @@ test('My Battles reuses a fresh list and asks the server again when told to', as
   assert.equal(server.calls.filter(c => c === 'tree_profile_extras').length, n, 'a list read seconds ago is reused');
   await P.battles(true);
   assert.equal(server.calls.filter(c => c === 'tree_profile_extras').length, n + 1);
+});
+
+test('removing a battle sticks, even with a save of it waiting or on its way', async () => {
+  const server = fakeServer(), store = memStore(), P = await start({ store, server });
+  // A save waiting on its timer.
+  const m1 = server.match('DROP-1111');
+  store.set('TB_ONLINE_V3', { code: 'DROP-1111', seat: 'A', token: m1.a_token, pieces: null, sent: true });
+  store.del('TB_ONLINE_V3');
+  await P.dropSeat('DROP-1111');
+  await tick(900);
+  assert.equal(server.seats.filter(x => x.code === 'DROP-1111').length, 0, 'the waiting save was cancelled');
+  // A save already on its way.
+  server.slowSeats = 300;
+  const m2 = server.match('DROP-2222');
+  store.set('TB_ONLINE_V3', { code: 'DROP-2222', seat: 'A', token: m2.a_token, pieces: null, sent: true });
+  await tick(850);
+  store.del('TB_ONLINE_V3');
+  await P.dropSeat('DROP-2222');
+  await tick(400);
+  assert.equal(server.seats.filter(x => x.code === 'DROP-2222').length, 0, 'the upload landed first, then the remove');
+  assert.ok(!(await P.battles(true)).some(x => x.code === 'DROP-2222'));
+  // Saving it again on purpose brings it back.
+  server.slowSeats = 0;
+  store.set('TB_ONLINE_V3', { code: 'DROP-2222', seat: 'A', token: m2.a_token, pieces: null, sent: false });
+  await tick(900);
+  assert.equal(server.seats.filter(x => x.code === 'DROP-2222').length, 1);
 });
