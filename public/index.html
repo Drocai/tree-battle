@@ -12195,8 +12195,8 @@ var Install = (() => {
   const off = k => { const v = store.get(k); return !!(v && v.no); };
   // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
   // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
-  // One ask at a time: while the heads-up card still has an ask to make, the tip waits for it, so a new
-  // player never sees two. When the card can't ask (notifications blocked or unsupported), the tip shows.
+  // One ask at a time: while the heads-up card is queued or showing, the tip waits for it, so a new
+  // player never sees two. With no card on its way (notifications blocked, unsupported or not due), the tip shows.
   const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
     (typeof Notes === 'undefined' || !Notes || !Notes.pending || !Notes.pending()) &&
     (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android || typeof navigator.install === 'function')));
@@ -12581,7 +12581,7 @@ Notes = (() => {
       <button class="pill green instDone" id="noteYes" type="button">${home ? 'ADD TO HOME SCREEN' : 'YES, PLEASE'}</button>
       <button class="appNo noteNo" id="noteNo" type="button">Not now</button>`);
     el.querySelector('#noteYes').onclick = () => { el.classList.remove('show'); if (home) Install.sheet(); else enable(); };
-    el.querySelector('#noteNo').onclick = () => el.classList.remove('show');
+    el.querySelector('#noteNo').onclick = () => { el.classList.remove('show'); Install.paint(); };   // the home-screen tip may show now
     el.querySelector('#noteYes').focus();
   }
 
@@ -12681,7 +12681,9 @@ Notes = (() => {
   setTimeout(() => { seen(true); recheck(); }, 1500);
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
   return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk,
-    pending: () => canAsk() };
+    // An ask is on its way (queued for the home screen) or showing now. Eligibility alone doesn't count,
+    // so a player with no ask scheduled (Frasty only, or a reload) still gets the home-screen tip.
+    pending: () => !!queued || !!document.querySelector('#noteAsk.show') };
 })();
 </script>
 <script>

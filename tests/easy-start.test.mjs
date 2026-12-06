@@ -15,9 +15,9 @@ test('the one heads-up ask comes after a finished friend battle, on the next hom
   assert.match(game, /done: \['GREAT BATTLE!', /);
 });
 
-test('the home-screen tip waits only while the heads-up card still has an ask to make', () => {
+test('the home-screen tip waits only while the heads-up card is queued or showing', () => {
   assert.match(game, /\(typeof Notes === 'undefined' \|\| !Notes \|\| !Notes\.pending \|\| !Notes\.pending\(\)\) &&/);
-  assert.match(game, /pending: \(\) => canAsk\(\) \};/);
+  assert.match(game, /pending: \(\) => !!queued \|\| !!document\.querySelector\('#noteAsk\.show'\) \};/);
 });
 
 test('the challenge card lets a friend pick Christmas Tree, Hanukkah or Kwanzaa, with the tree picked first', () => {
