@@ -119,6 +119,66 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .ribbon{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);z-index:4;font-family:var(--disp);font-size:16px;padding:4px 18px;border-radius:999px;color:#fff;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.45);
   border:2px solid transparent;background:linear-gradient(180deg,#2f9a52,#145a2e) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 3px 0 #0a2f17}
 .garland{height:34px;margin:-6px -10px -8px;position:relative;z-index:3}
+/* holiday modes: the shelf beside a board (menorah or kinara, never on the board), the "how do you want to battle?" pick, the candle calendar */
+.holi{grid-column:2;position:relative;z-index:1;height:var(--hh,46px);margin-top:20px;display:flex;align-items:center;gap:8px;padding:2px 10px 2px 12px;border-radius:14px;border:2px solid transparent;pointer-events:none;box-shadow:0 5px 14px rgba(0,0,0,.45)}
+.holi[hidden]{display:none}
+.field.ribTop .holi{margin-top:8px}
+#holiDec{--hh:58px}#holiOpp{--hh:44px}#holiMine{--hh:38px}
+.holi .hTx{font-family:var(--disp);line-height:1.02;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.45);flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+.holi .hTx b{display:block;font-size:clamp(12px,calc(var(--hh) * .34),18px);color:#fff;letter-spacing:.3px}
+.holi .hTx span{display:block;font-family:inherit;font-size:clamp(10px,calc(var(--hh) * .24),13px);color:#d6e4f8}
+.holi .hArt{flex:1;min-width:0;height:100%}
+.holi .hArt svg{width:100%;height:100%;display:block}
+.holi.hk{background:linear-gradient(180deg,#123274,#081a40 70%,#06132f) padding-box,linear-gradient(180deg,#ffffff,#b9c7da 45%,#5d6d86) border-box}
+.holi.hk::before{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse at 62% 30%,rgba(120,170,255,.28),transparent 65%);pointer-events:none}
+.holi.kw{background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 9px),linear-gradient(180deg,#5a1a10,#2e0c08) padding-box,linear-gradient(90deg,#c8102e 0 33%,#1c1c20 33% 67%,#1f8a3c 67%) border-box}
+.holi.kw .hTx span{color:#ffd9a0}
+.hkFl{transform-box:fill-box;transform-origin:50% 100%;animation:hkFl 1.5s ease-in-out infinite alternate}
+@keyframes hkFl{0%{transform:scale(1,1) skewX(0)}45%{transform:scale(.93,1.07) skewX(2.5deg)}100%{transform:scale(1.04,.94) skewX(-2deg)}}
+.holiPick{margin:2px 0 10px;text-align:center}
+.holiPick .hpQ{display:block;font-family:var(--disp);font-size:15px;color:#ffe08a;text-shadow:0 2px 0 #5a3200;margin-bottom:6px}
+.holiPick .hpRow{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.hpOpt{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 7px;border-radius:16px 16px 12px 12px;border:2px solid rgba(255,214,107,.35);background:linear-gradient(180deg,rgba(18,40,84,.92),rgba(7,18,42,.92));color:#fff;font:inherit;cursor:pointer;min-width:0;box-shadow:0 3px 0 #040c1e}
+.hpOpt b{font-family:var(--disp);font-size:13px;line-height:1.05;letter-spacing:.3px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.hpOpt .hpIco{display:block;width:100%;height:34px}
+.hpOpt .hpIco svg{width:100%;height:100%;display:block}
+.hpOpt[aria-checked="true"]{border-color:#ffe08a;box-shadow:0 3px 0 #5a3a00,0 0 0 2px rgba(255,224,138,.35),0 0 18px rgba(255,214,107,.35);background:linear-gradient(180deg,#1d4f9e,#0c2a5e)}
+.hpOpt[data-theme="kwanzaa"][aria-checked="true"]{background:linear-gradient(180deg,#6a1e12,#2e0c08)}
+.board[data-theme="kwanzaa"] .cell{border-color:rgba(255,246,220,.42)}
+.hpOpt[data-theme="tree"][aria-checked="true"]{background:linear-gradient(180deg,#1f7a45,#0b3a20)}
+.hpOpt[aria-checked="true"]::after{content:'';position:absolute;top:-7px;right:-5px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff8d0,#ffd24a 60%,#c97a0a);box-shadow:0 2px 0 #6a3000}
+.holiPick.slim{margin:8px 0 0}
+.holiPick.slim .hpQ{font-size:12.5px;margin-bottom:4px}
+.holiPick.slim .hpOpt{flex-direction:row;justify-content:center;gap:5px;padding:4px 6px;border-radius:12px}
+.holiPick.slim .hpOpt .hpIco{width:30px;height:22px;flex:none}
+.holiPick.slim .hpOpt b{font-size:12px}
+.mode.lights{background:linear-gradient(180deg,#123274,#06132f);box-shadow:inset 0 0 0 2px #dbe6f7,0 5px 0 #030a1c}
+.mode.lights.kw{background:linear-gradient(180deg,#5a1a10,#2a0a08);box-shadow:inset 0 0 0 2px #e8b24a,0 5px 0 #1a0504}
+.mode.lights .mArt{display:grid;place-items:center;padding:6px 4px}
+.mode.lights .mArt::after{display:none}
+.mode.lights .mArt svg{width:100%;height:100%;display:block}
+.mode.lights small{color:#d6e4f8}
+.mode.lights.kw small{color:#ffd9a0}
+.lightsCard{position:relative;margin:auto;width:min(94vw,440px);padding:16px 14px 16px;border-radius:24px;text-align:center;color:#fff;border:3px solid transparent;
+  background:linear-gradient(180deg,#123274,#06132f) padding-box,linear-gradient(180deg,#ffffff,#b9c7da 45%,#5d6d86) border-box;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.lightsCard.kw{background:linear-gradient(180deg,#5a1a10,#240806) padding-box,linear-gradient(90deg,#c8102e 0 33%,#1c1c20 33% 67%,#1f8a3c 67%) border-box}
+.lightsX{position:absolute;right:10px;top:10px}
+.lightsTitle{margin:2px 40px 4px;font-family:var(--disp);font-size:24px;letter-spacing:.5px;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45)}
+.lightsLamp{height:120px;margin:0 auto;max-width:360px}
+.lightsLamp svg{width:100%;height:100%;display:block}
+.lightsSub{margin:4px 6px 10px;font-weight:800;font-size:14px;color:#d6e4f8}
+.lightsCard.kw .lightsSub{color:#ffd9a0}
+.lightsDays{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}
+.lightsCard.kw .lightsDays{grid-template-columns:repeat(4,1fr)}
+.lDay{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px 7px;border-radius:14px;border:2px solid rgba(255,255,255,.18);background:rgba(4,12,30,.55);color:#fff;font:inherit;min-width:0;cursor:default}
+.lDay i{display:block;width:26px;height:40px}
+.lDay i svg{width:100%;height:100%;display:block;overflow:visible}
+.lDay b{font-family:var(--disp);font-size:13px;line-height:1.05}
+.lDay small{font-size:10.5px;font-weight:800;color:#b9c7da;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.lDay.is-lit{border-color:rgba(255,224,138,.7);background:rgba(255,200,90,.12)}
+.lDay.is-tonight{border-color:#ffe08a;cursor:pointer;background:linear-gradient(180deg,rgba(255,214,107,.28),rgba(255,214,107,.08));animation:ctaGlowSoft 1.6s ease-in-out infinite}
+.lDay.is-missed,.lDay.is-soon{opacity:.6}
+@media (prefers-reduced-motion:reduce){.hkFl,.lDay.is-tonight{animation:none!important}}
 .garland svg{width:100%;height:100%;display:block}
 .status{display:flex;justify-content:center;gap:14px;font-size:12px;font-weight:900;color:var(--muted)}
 .status b{color:#fff}
@@ -1871,6 +1931,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="keepTip appTip" id="installTip" hidden><span>Put Tree Battle on your home screen. It opens like an app and Frasty plays even with no signal.</span><br><button class="pill green" id="installGo" type="button">ADD TO HOME SCREEN</button><button class="appNo" id="installNo" type="button">Not now</button></div>
     <div class="keepTip appTip" id="bringTip" hidden><span>Played in your browser first? Bring your player and every battle into the app.</span><br><button class="pill green" id="bringGo" type="button">PASTE MY PLAYER</button><button class="appNo" id="bringNo" type="button">Not now</button></div>
+    <div class="holiPick" id="holiPickHome" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
     <div class="modes" id="modes">
       <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
@@ -1878,6 +1939,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="mode timed" id="btnTimed" type="button"><span class="mArt"><canvas data-art="timed"></canvas></span><span class="mTx"><b>TIMED BATTLE</b><small>10 seconds a throw</small></span></button>
       <button class="mode sg-lobby" id="btnTrail" type="button"><span class="mArt"><canvas id="sgCardCv" aria-hidden="true"></canvas></span><span class="mTx"><b>TINSEL TRAIL</b><small id="sgCardSub">30 levels from the woods to the North Pole</small></span></button>
       <button class="mode advent" id="btnAdvent" type="button"><span class="mArt"><canvas data-art="advent"></canvas></span><span class="mTx"><b>ADVENT CALENDAR</b><small id="advSmall">A door a day until Christmas</small></span><span class="advBadge" id="advBadge" hidden>0</span></button>
+      <button class="mode advent lights" id="btnLights" type="button" hidden><span class="mArt" id="lightsArt" aria-hidden="true"></span><span class="mTx"><b id="lightsHead">HANUKKAH LIGHTS</b><small id="lightsSmall">Light tonight's candle</small></span><span class="advBadge" id="lightsBadge" hidden>1</span></button>
       <button class="mode locker" id="btnLocker" type="button"><span class="mArt"><canvas id="lkCardCv"></canvas></span><span class="mTx"><b>MY LOCKER</b><small>Rooms, toppers, lights and ornaments</small></span><span class="advBadge" id="lkBadge" hidden>0</span></button>
     </div>
     <details class="codeBox" id="friendBox" hidden>
@@ -1900,9 +1962,11 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="mini-btn" id="btnDecLobby" type="button" aria-label="Lobby"></button>
     </div>
     <div class="field ribBot" style="margin-top:6px"><div class="letters" id="lettersDec"></div>
-      <div class="boardBox mine" id="decBox"><div class="art" id="decArt"></div><div class="board" id="decBoard"></div><div class="ribbon">Your Tree</div></div>
+      <div class="boardBox mine" id="decBox"><div class="art" id="decArt"></div><div class="board" id="decBoard"></div><div class="ribbon" id="decRibbon">Your Tree</div></div>
+      <div class="holi" id="holiDec" hidden></div>
     </div>
     <div class="tray four gframe" id="picker"></div>
+    <div class="holiPick slim" id="holiPickDec" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
     <div class="tip" id="decStatus"></div>
     <div class="row">
       <button class="pill ghost" id="btnRotate" type="button">ROTATE &#8594;</button>
@@ -1924,10 +1988,12 @@ html.st-lock,html.st-lock body{overflow:hidden}
     </div>
     <div class="field ribTop" id="fieldOpp"><div class="letters" id="lettersOpp"></div>
       <div class="boardBox frost" id="oppBox"><div class="art" id="oppArt"></div><div class="board" id="batBoard"></div><div class="ribbon them" id="oppRibbon">Their Tree</div></div>
+      <div class="holi" id="holiOpp" hidden></div>
     </div>
     <div class="garland" id="garland" aria-hidden="true"></div>
     <div class="field ribBot" id="fieldMine"><div class="letters" id="lettersMine"></div>
       <div class="boardBox mine" id="mineBox"><div class="art" id="mineArt"></div><div class="board" id="mineBoard"></div><div class="ribbon" id="mineRibbon">Your Tree</div></div>
+      <div class="holi" id="holiMine" hidden></div>
     </div>
     <div class="tray gframe" id="weapons"></div>
     <div class="tipRow"><button class="mini-btn" id="btnToLobby" type="button" aria-label="Lobby"></button><div class="ammo" id="ammo" role="img"></div><div class="tip" id="tip"></div><button class="pill ghost nudgeBtn" id="btnNudge" type="button" hidden>NUDGE</button><button class="mini-btn kitHelp" id="kitHelp" type="button" aria-label="What do my weapons do?" title="What do my weapons do?">?</button><button class="mini-btn" id="btnSound2" type="button" aria-label="Sound"></button></div>
@@ -2010,6 +2076,16 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <button class="scOpt main" id="scResult" type="button"><b>JUST THE SCORE</b><small>Who won and the score. Your tree stays secret.</small></button>
     <button class="scOpt" id="scBattle" type="button"><b>THE WHOLE BATTLEGROUND</b><small>Both trees after the battle, with every hit.</small></button>
     <div class="ivBtns"><button class="linkBtn" id="scCopy" type="button">Copy the result as text</button><button class="linkBtn" id="scClose" type="button">Cancel</button></div>
+  </div>
+</div>
+<div class="overlay" id="lightsOv" role="dialog" aria-modal="true" aria-labelledby="lightsTitle">
+  <div class="lightsCard">
+    <button class="mini-btn lightsX" id="lightsX" type="button" aria-label="Close">&#x2715;</button>
+    <h2 class="lightsTitle" id="lightsTitle">HANUKKAH LIGHTS</h2>
+    <div class="lightsLamp" id="lightsLamp" aria-hidden="true"></div>
+    <p class="lightsSub" id="lightsSub"></p>
+    <div class="lightsDays" id="lightsDays"></div>
+    <button class="pill green" id="lightsDone" type="button">DONE</button>
   </div>
 </div>
 <div class="overlay" id="kitOv" role="dialog" aria-modal="true" aria-labelledby="kitHead">
@@ -2130,7 +2206,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -6045,7 +6121,9 @@ if (typeof module !== 'undefined') module.exports = Iv2;
       if (!el) return;
       const type = o.type || (el.dataset && el.dataset.type) || 'orn', rare = o.rare != null ? !!o.rare : isRare(type);
       const board = boardOf(el), pt = targetPoint(el, o.key), cw = pt[2] || 40;
-      const cols = colorsFor(type, o.n);
+      // A Hanukkah or Kwanzaa board sheds its own colors (the board carries its theme in data-theme).
+      const th = board && board.dataset ? board.dataset.theme : '', hb = th && typeof Holiday !== 'undefined' ? Holiday.bits(th, type) : null;
+      const cols = hb || colorsFor(type, o.n);
       emit.ring(pt[0], pt[1], { r0: cw * .15, r1: cw * (rare ? 1.5 : 1.05), col: rare ? '#fff1b0' : '#ffd65a', w: rare ? 7 : 5 });
       emit.shards(pt[0], pt[1], { n: rare ? 24 : 14, cols, size: clamp(cw / 42, .7, 1.4), speed: rare ? 330 : 260 });
       emit.sparkles(pt[0], pt[1], { n: rare ? 18 : 9, speed: rare ? 240 : 170 });
@@ -7273,11 +7351,129 @@ const WEAPONS = {
   tinsel:   { name: 'Tinsel Whip',   start: 2,    tip: 'If it hits, it also knocks the decorations touching that spot.' },
   wreath:   { name: 'Wreath Toss',   start: 1,    tip: 'Hits a plus shape: the spot and the four around it.' },
   firework: { name: 'Firework',      start: 1,    tip: 'Blasts a 3×3 area.' },
-  santa:    { name: 'Santa Strike',  start: 0,    tip: 'Earned with 3 hits in a row. A hit knocks the whole decoration.' },
+  // Outside Christmas it is a Super Strike: the name follows how this player battles.
+  santa:    { get name() { return Holiday.strikeName(themeNow()); }, start: 0, tip: 'Earned with 3 hits in a row. A hit knocks the whole decoration.' },
   blaster:  { name: 'Snowball Blaster', start: 0, tip: 'Fires 3 snowballs across a row: the spot and one each side.' },
 };
 const WEAPON_ORDER = ['snowball', 'tinsel', 'wreath', 'firework', 'santa', 'blaster'];
 const AREA_WEAPONS = ['firework', 'wreath', 'blaster'];
+/* HOLIDAY:BEGIN */
+// How each player battles: a Christmas tree (the game as it always was), Hanukkah or Kwanzaa.
+// Only names and art change. Piece types, sizes, counts, rules, board checks and scoring are the same for
+// everyone, so the server never needs to know more than a label (a_theme / b_theme on the match).
+// The menorah and the kinara are never part of a board: they stand on their own shelf beside it.
+const Holiday = (() => {
+  const LIST = ['tree', 'hanukkah', 'kwanzaa'];
+  const THEMES = {
+    tree: { name: 'Christmas Tree', short: 'Tree', board: 'Tree', strike: 'Santa Strike',
+      pieces: { top: 'Star Topper', lig: 'Lights', gar: 'Garland', orn: 'Ornament' } },
+    hanukkah: { name: 'Hanukkah', short: 'Hanukkah', board: 'Table', strike: 'Super Strike',
+      pieces: { top: 'Hanukkah Lights', lig: 'Latke Platter', gar: 'Sufganiyot', orn: 'Dreidel' } },
+    kwanzaa: { name: 'Kwanzaa', short: 'Kwanzaa', board: 'Table', strike: 'Super Strike',
+      pieces: { top: 'Kente Garland', lig: 'Fruit Basket', gar: 'Corn', orn: 'Gift' } },
+  };
+  // Anything that isn't one of the three (an older game, an older database, a typo) is a tree.
+  const themeOf = v => (typeof v === 'string' && LIST.includes(v) ? v : 'tree');
+  const pieceName = (type, theme) => THEMES[themeOf(theme)].pieces[type] || THEMES.tree.pieces[type] || '';
+  const strikeName = theme => THEMES[themeOf(theme)].strike;
+  const boardWord = theme => THEMES[themeOf(theme)].board;
+
+  // Day number of a local calendar date, safe across daylight-saving changes.
+  const dayN = (y, m, d) => Math.round(Date.UTC(y, m, d) / 864e5);
+  const today = d => dayN(d.getFullYear(), d.getMonth(), d.getDate());
+  // The evening of the first night of Hanukkah, by year (month 11 is December). Add a year only once its dates
+  // are checked: a menorah must never show the wrong night.
+  const HANUKKAH = { 2026: [11, 4] };
+  // Tonight's night of Hanukkah on this date: 1 on the evening of the first night ... 8. The last day
+  // (Hanukkah ends at nightfall) keeps all 8. 0 when it isn't Hanukkah.
+  function hanukkahNight(d) {
+    const t = today(d);
+    for (const y of [d.getFullYear(), d.getFullYear() - 1]) {
+      const s = HANUKKAH[y]; if (!s) continue;
+      const i = t - dayN(y, s[0], s[1]);
+      if (i >= 0 && i <= 7) return i + 1;
+      if (i === 8) return 8;
+    }
+    return 0;
+  }
+  // The date of night n (1-8) of the Hanukkah that date d falls in or nearest before.
+  function hanukkahDate(n, d) {
+    for (const y of [d.getFullYear(), d.getFullYear() - 1]) { const s = HANUKKAH[y]; if (s) return new Date(y, s[0], s[1] + n - 1); }
+    return null;
+  }
+  // Kwanzaa: Dec 26 to Jan 1 every year. Day n lights n candles. 0 outside it.
+  function kwanzaaDay(d) {
+    const m = d.getMonth(), dd = d.getDate();
+    if (m === 11 && dd >= 26) return dd - 25;
+    if (m === 0 && dd === 1) return 7;
+    return 0;
+  }
+  // Menorah holders 0-7, left to right (the shamash stands apart). Candles are set in from the right,
+  // one more each night, so night n burns the n right-most holders.
+  const menorahLit = n => Array.from({ length: Math.max(0, Math.min(8, n | 0)) }, (_, i) => 7 - i);
+  // Kinara candles 0-6, left to right: 3 red, the black one in the center, 3 green (the mishumaa saba).
+  // The black candle first, then from the center outward, red then green.
+  // Day 1 the black candle; then from the outside in, a red on the left and a green on the right in turn,
+  // so each day's candle matches its principle's color (red: struggle, green: the future).
+  const KINARA_ORDER = [3, 0, 6, 1, 5, 2, 4];
+  const KINARA_COLORS = ['red', 'red', 'red', 'black', 'green', 'green', 'green'];
+  const kinaraLit = n => KINARA_ORDER.slice(0, Math.max(0, Math.min(7, n | 0)));
+  // The seven principles, one for each day of Kwanzaa.
+  const PRINCIPLES = [['Umoja', 'Unity'], ['Kujichagulia', 'Self-Determination'], ['Ujima', 'Collective Work and Responsibility'],
+    ['Ujamaa', 'Cooperative Economics'], ['Nia', 'Purpose'], ['Kuumba', 'Creativity'], ['Imani', 'Faith']];
+
+  // What the shelf beside a board says.
+  function caption(theme, d) {
+    theme = themeOf(theme);
+    if (theme === 'hanukkah') { const n = hanukkahNight(d); return n ? { big: `Night ${n}`, small: 'of Hanukkah', n } : { big: 'Hanukkah', small: 'Festival of Lights', n: 0 }; }
+    if (theme === 'kwanzaa') { const n = kwanzaaDay(d); return n ? { big: `Day ${n}`, small: PRINCIPLES[n - 1][0], n, meaning: PRINCIPLES[n - 1][1] } : { big: 'Kwanzaa', small: 'Dec 26 to Jan 1', n: 0 }; }
+    return null;
+  }
+
+  // The candle calendars. lit: ids already lit ('h2026-2' = night 2 of Hanukkah 2026, 'k2026-1' = day 1 of
+  // the Kwanzaa that starts Dec 26, 2026). A candle can be lit once, on its own night, and never later.
+  const REWARDS = { h: ['wreath', 'tinsel', 'firework', 'blaster', 'wreath', 'firework', 'tinsel', 'santa'],
+    k: ['tinsel', 'wreath', 'firework', 'blaster', 'wreath', 'firework', 'santa'] };
+  function calendar(kind, d, lit) {
+    const have = new Set(Array.isArray(lit) ? lit : []);
+    if (kind === 'h') {
+      const now = hanukkahNight(d); if (!now) return null;
+      const y = hanukkahDate(1, d).getFullYear(), t = today(d);
+      // On the last day (after night 8) nothing is left to light, but the calendar still shows.
+      const tonight = t - today(hanukkahDate(1, d)) <= 7 ? now : 0;
+      return { kind, title: 'Hanukkah Lights', count: 8, tonight, days: REWARDS.h.map((w, i) => {
+        const n = i + 1, id = `h${y}-${n}`, dt = hanukkahDate(n, d);
+        return { n, id, reward: w, label: `Night ${n}`, date: `Dec ${dt.getDate()}`,
+          state: have.has(id) ? 'lit' : n === tonight ? 'tonight' : n < now || !tonight ? 'missed' : 'soon' };
+      }) };
+    }
+    if (kind === 'k') {
+      const now = kwanzaaDay(d); if (!now) return null;
+      const y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear();
+      return { kind, title: 'Kwanzaa Lights', count: 7, tonight: now, days: REWARDS.k.map((w, i) => {
+        const n = i + 1, id = `k${y}-${n}`;
+        return { n, id, reward: w, label: PRINCIPLES[i][0], meaning: PRINCIPLES[i][1], date: n === 7 ? 'Jan 1' : `Dec ${25 + n}`,
+          state: have.has(id) ? 'lit' : n === now ? 'tonight' : n < now ? 'missed' : 'soon' };
+      }) };
+    }
+    return null;
+  }
+  // The calendars that show on this date (each only during its own festival).
+  const calendarsOn = d => ['h', 'k'].filter(k => (k === 'h' ? hanukkahNight(d) : kwanzaaDay(d)) > 0);
+
+  // Colors for the bits that fly off a hit piece.
+  const BITS = {
+    hanukkah: { top: ['#cfe8ff', '#2f7fd6', '#ffffff', '#9fc4f0'], lig: ['#f6d27a', '#d9962f', '#ffffff'], gar: ['#f2c27a', '#ffffff', '#e0263f'], orn: ['#2f7fd6', '#b9c7da', '#ffffff', '#efb42c'] },
+    kwanzaa: { top: ['#22a35a', '#e0263f', '#efb42c'], lig: ['#e0263f', '#f28a1a', '#6b2fa0', '#22a35a'], gar: ['#f2b630', '#fff3a0', '#c8102e'], orn: ['#e0263f', '#22a35a', '#efb42c', '#1a1a1e'] },
+  };
+  const bits = (theme, type) => { const t = BITS[themeOf(theme)]; return t ? t[type] || null : null; };
+
+  return { LIST, THEMES, themeOf, pieceName, strikeName, boardWord, hanukkahNight, hanukkahDate, kwanzaaDay,
+    menorahLit, kinaraLit, KINARA_ORDER, KINARA_COLORS, PRINCIPLES, caption, calendar, calendarsOn, REWARDS, bits };
+})();
+/* HOLIDAY:END */
+// How this player battles, saved on this device with their other choices (prefs.theme).
+function themeNow() { try { return Holiday.themeOf((store.get(LS_PREFS) || {}).theme); } catch (e) { return 'tree'; } }
 const key = (r, c) => r + ',' + c;
 const inb = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
 function parseKey(k) { const m = /^([0-7]),([0-7])$/.exec(String(k)); return m ? [+m[1], +m[2]] : null; }
@@ -7598,8 +7794,37 @@ class RemoteGame {
       this.bind(made); this.draftName = null;
     }
     this.pieces = fatPieces(pieces); this.save();
+    // Save this player's battle look first (and any newer pick still on its way), so the battle never starts
+    // without it. A failed save never blocks READY: the friend just sees a tree.
+    try { await this.pushTheme(); } catch (e) { console.warn('TB theme before ready', e); }
     this.accept(await this.rpc('tree_ready_up', { p_code: this.match.code, p_token: this.token, p_pieces: slimPieces(pieces) }));
-    this.emit(); return this.match;
+    this.emit(); this.pushTheme(); return this.match;
+  }
+  // Tells the friend how this player battles (tree, Hanukkah or Kwanzaa) so their screen draws this board in it.
+  // A tree on a match with no theme saved needs nothing (an empty theme is a tree). On an older database
+  // without tree_set_theme this quietly stops trying: the friend just sees a tree.
+  // One save runs at a time; a call while one is on its way gets that same promise, and the save keeps going
+  // until the match holds the newest pick, so READY can wait for it and the battle starts with the right look.
+  pushTheme() {
+    if (this._themeP) return this._themeP;
+    this._themeP = this._saveTheme().finally(() => { this._themeP = null; });
+    return this._themeP;
+  }
+  async _saveTheme() {
+    for (let tries = 0; tries < 4; tries++) {
+      const m = this.match, t = themeNow();
+      if (!m || !m.code || !this.token || !this.seat || this.draftName != null || m.over || this._themeOff || this.stopped) return;
+      const saved = m[this.seat.toLowerCase() + '_theme'];
+      if (saved == null ? t === 'tree' : saved === t) return;
+      if (m.a_ready && m.b_ready) return;   // a battle under way keeps the look it started with
+      if (this._themeFailAt && Date.now() - this._themeFailAt < 60000) return;
+      try { const r = await this.rpc('tree_set_theme', { p_code: m.code, p_token: this.token, p_theme: t }); if (r && r.code && this.accept(r)) this.emit(); }
+      catch (e) {
+        console.warn('TB theme not saved', e);
+        if (/tree_set_theme|schema cache|does not exist|could not find/i.test(String(e && e.message))) this._themeOff = true; else this._themeFailAt = Date.now();
+        return;
+      }
+    }
   }
   async takeTurn(target, action) {
     this.accept(await this.rpc('tree_take_turn', { p_code: this.match.code, p_token: this.token, p_target: target, p_action: action }));
@@ -7635,7 +7860,7 @@ const Art = (() => {
     d += `<linearGradient id="tb-trunk" x1="0" x2="1"><stop offset="0" stop-color="#4a2a14"/><stop offset=".5" stop-color="#7a4a24"/><stop offset="1" stop-color="#3a2010"/></linearGradient>`;
     d += `<radialGradient id="tb-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>`;
     for (const [n, [a]] of Object.entries(C)) d += `<radialGradient id="tb-glow-${n}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${a}" stop-opacity=".85"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>`;
-    return d + extraDefs();
+    return d + extraDefs() + holiDefs();
   }
 
   function bauble(x, y, r, color, stripe = 1) {
@@ -7668,7 +7893,8 @@ const Art = (() => {
   }
 
   // Piece art drawn in (u along the piece, v across) then mapped for vertical pieces.
-  function piece(type, len, vert, hue = 0) {
+  function piece(type, len, vert, hue = 0, theme = 'tree') {
+    if (Holiday.themeOf(theme) !== 'tree') return holiPiece(Holiday.themeOf(theme), type, len, vert, hue);
     const W = vert ? 100 : len * 100, H = vert ? len * 100 : 100;
     const M = (u, v) => (vert ? [v, u] : [u, v]);
     const P = (u, v) => M(u, v).map(f).join(' ');
@@ -7744,11 +7970,13 @@ const Art = (() => {
     s += `<polygon points="30,24 38,30 31,34" fill="#e0263f"/><polygon points="72,70 80,64 76,78" fill="#2f7fd6"/><polygon points="22,66 30,70 24,76" fill="#22a35a"/>`;
     return s + `</svg>`;
   }
-  function hitSprite(type, n = 0) {
+  function hitSprite(type, n = 0, theme = 'tree') {
     let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="48" fill="url(#tb-glow-gold)" opacity=".75"/>`;
     const pts = []; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 22 : 46; pts.push(f(50 + Math.cos(a) * r) + ',' + f(50 + Math.sin(a) * r)); }
     s += `<polygon points="${pts.join(' ')}" fill="#fff0b8" opacity=".5"/>`;
-    if (type === 'orn') s += bauble(50, 56, 24, ORN[n % ORN.length]);
+    const th = Holiday.themeOf(theme), hi = th !== 'tree' && PIECES[type] ? holiIcon(th, type, n) : '';
+    if (hi) s += hi;
+    else if (type === 'orn') s += bauble(50, 56, 24, ORN[n % ORN.length]);
     else if (type === 'top') s += star(50, 52, 30, false);
     else if (type === 'gar') s += `<path d="M14 40 Q50 80 86 40" fill="none" stroke="#c99a2e" stroke-width="2"/>` + [0, 1, 2, 3, 4, 5, 6].map(i => { const t = i / 6, x = 14 + 72 * t, y = 40 + 40 * 2 * t * (1 - t) * 1; return `<circle cx="${f(x)}" cy="${f(y)}" r="${i % 3 === 0 ? 7 : 5.5}" fill="url(#tb-${['red', 'gold', 'silver'][i % 3]})"/>`; }).join('');
     else if (type === 'lig') { const col = BULB[n % BULB.length]; s += `<rect x="42" y="14" width="16" height="16" rx="2" fill="#1d4a2e"/><path d="M38 30 C30 52 42 76 50 86 C58 76 70 52 62 30 Z" fill="url(#tb-${col})"/><path d="M44 38 C41 48 43 58 47 64" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3" stroke-linecap="round"/>`; }
@@ -7891,7 +8119,9 @@ const Art = (() => {
     return on ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
       : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6M17 9l6 6"/></svg>`;
   }
-  function pickerIcon(type) {
+  function pickerIcon(type, theme = 'tree') {
+    const th = Holiday.themeOf(theme);
+    if (th !== 'tree') return type === 'orn' ? `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${holiIcon(th, 'orn', 0)}</svg>` : holiPiece(th, type, PIECES[type].len, false, 0).replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ');
     if (type === 'top') return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${star(50, 52, 34)}</svg>`;
     if (type === 'orn') return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${bauble(50, 58, 30, 'red')}</svg>`;
     return piece(type, PIECES[type].len, false, 0).replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ');
@@ -7982,7 +8212,7 @@ const Art = (() => {
       s += `<circle cx="50" cy="50" r="15" fill="#1f7a45" stroke="#ffd66b" stroke-width="3"/>`;
       s += star(50, 50, 10, false);
     } else if (w === 'santa') {
-      return santaHead();
+      return curTheme === 'tree' ? santaHead() : superStrike();
     } else if (w === 'blaster') {
       s += `<rect x="14" y="56" width="58" height="18" rx="9" fill="#2a74c9"/><rect x="18" y="60" width="50" height="5" rx="2.5" fill="#8fc3ff" opacity=".8"/><rect x="26" y="72" width="14" height="18" rx="5" fill="#1a4f91"/>`;
       for (let i = 0; i < 3; i++) s += `<circle cx="${62 + i * 3}" cy="${44 - i * 14}" r="${11 - i * 2}" fill="url(#tb-snowball)"/><circle cx="${58 + i * 3}" cy="${40 - i * 14}" r="${3 - i * .6}" fill="#fff" opacity=".9"/>`;
@@ -8069,8 +8299,380 @@ const Art = (() => {
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r2 = i % 2 ? 70 : 96; s += `<path d="M${f(100 + Math.cos(a) * 14)} ${f(100 + Math.sin(a) * 14)} L${f(100 + Math.cos(a + .06) * r2)} ${f(100 + Math.sin(a + .06) * r2)} L${f(100 + Math.cos(a - .06) * r2)} ${f(100 + Math.sin(a - .06) * r2)} Z" fill="${i % 3 ? '#fff3c2' : '#ffb02e'}"/>`; }
     return s + `<circle cx="100" cy="100" r="22" fill="#fffde8"/></svg>`;
   }
+  /* ---------- holiday modes: Hanukkah and Kwanzaa art ---------- */
+  // The menorah and the kinara are drawn here for their shelf beside a board. They are never drawn on a board.
+  let curTheme = 'tree';   // how this player battles: picks the Super Strike icon
+  function setTheme(t) { curTheme = Holiday.themeOf(t); }
+  function holiDefs() {
+    let d = '';
+    const lin = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+    const rad = (id, stops, cx = '38%', cy = '32%', r = '72%') => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+    d += lin('tb-hkMetal', [[0, '#5d6d86'], [.18, '#e9eff9'], [.42, '#b4c2d6'], [.62, '#f7faff'], [1, '#6a7a93']]);
+    d += lin('tb-hkMetalV', [[0, '#f7faff'], [.45, '#b4c2d6'], [1, '#55647c']]);
+    d += lin('tb-hkGoldH', [[0, '#7a5214'], [.3, '#ffe9a6'], [.55, '#d6a23a'], [1, '#6d4a12']], 1, 0);
+    d += lin('tb-hkWax', [[0, '#c9d6ea'], [.35, '#ffffff'], [.7, '#eef3fb'], [1, '#aebbd2']], 1, 0);
+    d += lin('tb-hkWaxB', [[0, '#123a80'], [.35, '#5fa6f2'], [.65, '#2f6fd0'], [1, '#0f2f6a']], 1, 0);
+    d += rad('tb-flame', [[0, '#ffffff'], [.3, '#fff6c2'], [.62, '#ffbf3f'], [1, '#ff7a1a']], '50%', '72%', '70%');
+    d += rad('tb-flameGlow', [[0, '#fff1b8', .95], [.4, '#ffd36b', .45], [1, '#ffb02e', 0]], '50%', '50%', '50%');
+    d += rad('tb-hkSkyGlow', [[0, '#5b8fe0', .55], [1, '#1b3f86', 0]], '50%', '50%', '50%');
+    d += lin('tb-hkSky', [[0, '#050f2a'], [.55, '#0d2559'], [1, '#183f86']]);
+    d += lin('tb-hkWin', [[0, '#0b2459'], [.6, '#1d4a9a'], [1, '#3a6cc0']]);
+    d += lin('tb-hkCloth', [[0, '#f4f8ff'], [.6, '#d6e2f5'], [1, '#a9bfe0']]);
+    d += lin('tb-hkDrape', [[0, '#1d4fa8'], [.35, '#3f7fe0'], [.6, '#2257b8'], [1, '#0f2f70']], 1, 0);
+    d += rad('tb-latke', [[0, '#ffe39a'], [.45, '#e3a33c'], [.8, '#b46a1c'], [1, '#6e3a0c']], '42%', '36%', '70%');
+    d += rad('tb-plate', [[0, '#ffffff'], [.6, '#e6eef9'], [.88, '#b9c7da'], [1, '#7d8ea8']], '45%', '35%', '70%');
+    d += rad('tb-dough', [[0, '#ffd99a'], [.5, '#dc9a45'], [.85, '#a2601e'], [1, '#5e3208']], '42%', '34%', '70%');
+    d += rad('tb-applesauce', [[0, '#fff6d0'], [.6, '#f0d48a'], [1, '#b8913a']], '40%', '35%', '70%');
+    d += lin('tb-kwWall', [[0, '#2a0a08'], [.5, '#4f1710'], [1, '#311008']]);
+    d += lin('tb-kwWood', [[0, '#b97636'], [.45, '#7a4319'], [1, '#3a1d0a']]);
+    d += lin('tb-kwWoodH', [[0, '#5a2e10'], [.3, '#c08040'], [.6, '#8a4f1e'], [1, '#43210b']], 1, 0);
+    d += lin('tb-kwRed', [[0, '#5e0812'], [.35, '#ff5c66'], [.6, '#c8102e'], [1, '#5e0812']], 1, 0);
+    d += lin('tb-kwGreen', [[0, '#0a3a1a'], [.35, '#6bdc86'], [.6, '#1f8a3c'], [1, '#0a3a1a']], 1, 0);
+    d += lin('tb-kwBlack', [[0, '#000000'], [.35, '#5a5a64'], [.6, '#1c1c22'], [1, '#000000']], 1, 0);
+    d += rad('tb-kernel', [[0, '#fff6b8'], [.5, '#f4bd3a'], [1, '#a8650c']], '40%', '35%', '70%');
+    d += rad('tb-kernelR', [[0, '#ffb3a0'], [.5, '#c8402e'], [1, '#5e140c']], '40%', '35%', '70%');
+    d += lin('tb-husk', [[0, '#efe6b0'], [.5, '#b9b065'], [1, '#5e6a2a']]);
+    d += lin('tb-basket', [[0, '#e0a862'], [.5, '#9a5f28'], [1, '#4a2a10']]);
+    d += rad('tb-orange', [[0, '#ffe0a8'], [.5, '#f28a1a'], [1, '#8a3f05']]);
+    d += rad('tb-grape', [[0, '#d9b8ff'], [.5, '#6b2fa0'], [1, '#2a0d45']]);
+    d += lin('tb-banana', [[0, '#fff6b0'], [.5, '#f2cf3a'], [1, '#a88512']]);
+    d += rad('tb-leaf', [[0, '#a8f0b0'], [.5, '#2f9a4a'], [1, '#0b3d1c']]);
+    return d;
+  }
+  // A flame with its glow, standing on (x, y). k scales it.
+  function flame(x, y, k = 1, delay = 0) {
+    const h = 20 * k, w = 6.5 * k;
+    return `<circle cx="${f(x)}" cy="${f(y - h * .55)}" r="${f(15 * k)}" fill="url(#tb-flameGlow)"/>` +
+      `<g class="hkFl" style="animation-delay:-${f(delay)}s"><path d="M${f(x)} ${f(y)} C${f(x - w)} ${f(y - h * .3)} ${f(x - w * .55)} ${f(y - h * .72)} ${f(x)} ${f(y - h)} C${f(x + w * .55)} ${f(y - h * .72)} ${f(x + w)} ${f(y - h * .3)} ${f(x)} ${f(y)} Z" fill="url(#tb-flame)"/>` +
+      `<ellipse cx="${f(x)}" cy="${f(y - h * .16)}" rx="${f(w * .32)}" ry="${f(h * .14)}" fill="#7fc4ff" opacity=".75"/></g>` +
+      `<path d="M${f(x)} ${f(y + 1)} v${f(-3 * k)}" stroke="#2a1a10" stroke-width="${f(1.4 * k)}" stroke-linecap="round"/>`;
+  }
+  // The menorah (hanukkiyah): eight holders in a row and the shamash raised in the middle.
+  // n: tonight's night (1-8): the shamash and the n right-most candles burn. 0: every candle stands, unlit.
+  function menorah(n = 0) {
+    const xs = [42, 78, 114, 150, 250, 286, 322, 358], lit = new Set(Holiday.menorahLit(n));
+    const hasCandle = i => !n || lit.has(i), burns = i => n > 0 && lit.has(i);
+    let s = `<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`;
+    if (n) s += `<ellipse cx="200" cy="64" rx="${f(120 + n * 9)}" ry="60" fill="url(#tb-flameGlow)" opacity="${f(.18 + n * .035)}"/>`;
+    // foot and stem
+    s += `<path d="M156 147 Q158 134 184 130 L216 130 Q242 134 244 147 Z" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1.2"/>`;
+    s += `<rect x="150" y="144" width="100" height="5" rx="2.5" fill="url(#tb-hkGoldH)"/>`;
+    s += `<rect x="193" y="98" width="14" height="34" rx="4" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1"/>`;
+    s += `<ellipse cx="200" cy="114" rx="11" ry="5" fill="url(#tb-hkGoldH)"/>`;
+    // the bar every holder sits on
+    s += `<rect x="28" y="92" width="344" height="9" rx="4.5" fill="url(#tb-hkMetalV)" stroke="#3e4a5e" stroke-width="1"/>`;
+    s += `<path d="M34 94.5 H366" stroke="#ffffff" stroke-width="1.4" opacity=".7" stroke-linecap="round"/>`;
+    for (let i = 0; i < 8; i++) s += `<circle cx="${xs[i]}" cy="96.5" r="3" fill="url(#tb-hkGoldH)"/>`;
+    // shamash column, raised and set apart
+    s += `<rect x="194.5" y="62" width="11" height="32" rx="3" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1"/>`;
+    const cup = (x, y, w) => `<path d="M${f(x - w)} ${f(y)} L${f(x + w)} ${f(y)} Q${f(x + w * .8)} ${f(y + 11)} ${f(x)} ${f(y + 12)} Q${f(x - w * .8)} ${f(y + 11)} ${f(x - w)} ${f(y)} Z" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width="1"/><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(w)}" ry="2.4" fill="#fff1c4" opacity=".75"/>`;
+    const candle = (x, top, bot, w, blue) => {
+      let c = `<rect x="${f(x - w / 2)}" y="${f(top)}" width="${f(w)}" height="${f(bot - top)}" rx="${f(w * .3)}" fill="url(#${blue ? 'tb-hkWaxB' : 'tb-hkWax'})" stroke="${blue ? '#0c2a55' : '#8796b0'}" stroke-width=".8"/>`;
+      for (let y = top + 6; y < bot - 2; y += 7) c += `<path d="M${f(x - w / 2 + .6)} ${f(y + 2.5)} L${f(x + w / 2 - .6)} ${f(y - 1.5)}" stroke="${blue ? '#d6ebff' : '#9fc4f0'}" stroke-width="1.4" opacity=".8" stroke-linecap="round"/>`;
+      return c + `<ellipse cx="${f(x)}" cy="${f(top + .8)}" rx="${f(w / 2)}" ry="1.4" fill="${blue ? '#9fd0ff' : '#ffffff'}"/>`;
+    };
+    for (let i = 0; i < 8; i++) {
+      const x = xs[i];
+      s += cup(x, 80, 11);
+      if (hasCandle(i)) { s += candle(x, 50, 81, 8.5, i % 2 === 0); if (burns(i)) s += flame(x, 50, 1.3, i * .37); }
+    }
+    s += cup(200, 52, 12);
+    s += candle(200, 23, 53, 10, false);
+    if (n) s += flame(200, 23, 1.15, .2);
+    return s + `</svg>`;
+  }
+  // The kinara: seven candles, three red on the left, the black one in the center, three green on the right.
+  // n: day of Kwanzaa (1-7) lights n candles in the kinara's order. 0: all stand, unlit.
+  function kinara(n = 0) {
+    const lit = new Set(Holiday.kinaraLit(n)), COL = { red: 'tb-kwRed', green: 'tb-kwGreen', black: 'tb-kwBlack' };
+    let s = `<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`;
+    if (n) s += `<ellipse cx="200" cy="62" rx="${f(110 + n * 11)}" ry="58" fill="url(#tb-flameGlow)" opacity="${f(.16 + n * .04)}"/>`;
+    // carved wooden holder: plinth, body and a raised center
+    s += `<rect x="64" y="128" width="272" height="16" rx="5" fill="url(#tb-kwWood)" stroke="#2a1406" stroke-width="1.2"/>`;
+    s += `<rect x="84" y="118" width="232" height="12" rx="3" fill="url(#tb-kwWoodH)"/>`;
+    s += `<path d="M48 100 Q48 90 60 90 L340 90 Q352 90 352 100 L352 112 Q352 120 342 120 L58 120 Q48 120 48 112 Z" fill="url(#tb-kwWood)" stroke="#2a1406" stroke-width="1.4"/>`;
+    s += `<path d="M178 90 L178 80 Q178 76 182 76 L218 76 Q222 76 222 80 L222 90 Z" fill="url(#tb-kwWood)" stroke="#2a1406" stroke-width="1.2"/>`;
+    // carved band: little gold triangles along the front, and the three colors in a thin inlay
+    for (let i = 0; i < 24; i++) { const x = 60 + i * 12; s += `<path d="M${x} 112 l6 -8 l6 8 Z" fill="${i % 2 ? '#e8b24a' : '#7a4319'}" opacity=".85"/>`; }
+    s += `<rect x="60" y="113" width="96" height="3" fill="#c8102e"/><rect x="156" y="113" width="88" height="3" fill="#121214"/><rect x="244" y="113" width="96" height="3" fill="#1f8a3c"/>`;
+    s += `<path d="M54 93 H346" stroke="#f0b870" stroke-width="1.2" opacity=".55" stroke-linecap="round"/>`;
+    for (let i = 0; i < 7; i++) {
+      const x = 80 + i * 40, base = i === 3 ? 76 : 90, top = base - 42, col = Holiday.KINARA_COLORS[i];
+      s += `<ellipse cx="${x}" cy="${base}" rx="11" ry="4" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width=".8"/>`;
+      s += `<rect x="${x - 6}" y="${top}" width="12" height="${base - top}" rx="3" fill="url(#${COL[col]})" stroke="#140808" stroke-width=".8"/>`;
+      s += `<path d="M${x - 3} ${top + 4} V${base - 4}" stroke="#ffffff" stroke-width="1.6" opacity="${col === 'black' ? .22 : .35}" stroke-linecap="round"/>`;
+      s += `<ellipse cx="${x}" cy="${top + 1}" rx="6" ry="1.6" fill="${col === 'red' ? '#ff9aa0' : col === 'green' ? '#9df0b0' : '#6a6a74'}"/>`;
+      if (lit.has(i)) s += flame(x, top, 1.15, i * .31);
+    }
+    return s + `</svg>`;
+  }
+  // The board behind a Hanukkah player's pieces: a night window above a blue and silver table.
+  function hanukkahRoom(seed = 7) {
+    const R = rng(seed + 101);
+    let s = `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
+    s += `<rect width="400" height="400" fill="url(#tb-hkSky)"/>`;
+    // the window: snowy rooftops and stars outside
+    s += `<rect x="34" y="26" width="332" height="226" rx="10" fill="url(#tb-hkWin)"/>`;
+    s += `<circle cx="300" cy="80" r="70" fill="url(#tb-hkSkyGlow)"/>`;
+    for (let i = 0; i < 46; i++) s += `<circle cx="${f(40 + R() * 320)}" cy="${f(32 + R() * 150)}" r="${f(.5 + R() * 1.4)}" fill="#ffffff" opacity="${f(.35 + R() * .5)}"/>`;
+    let roof = 'M34 252 L34 196';
+    for (let x = 34; x < 366;) { const w = 34 + R() * 40, h = 150 + R() * 40; roof += ` L${f(x)} ${f(h)} L${f(x + w / 2)} ${f(h - 16 - R() * 14)} L${f(x + w)} ${f(h)}`; x += w; }
+    roof += ' L366 252 Z';
+    s += `<path d="${roof}" fill="#050d24"/>`;
+    for (let i = 0; i < 9; i++) { const x = 52 + i * 35 + R() * 12, y = 204 + R() * 26; s += `<circle cx="${f(x + 4)}" cy="${f(y + 4)}" r="9" fill="url(#tb-flameGlow)" opacity=".35"/><rect x="${f(x)}" y="${f(y)}" width="8" height="9" rx="1.5" fill="#ffd77a" opacity="${f(.6 + R() * .35)}"/><path d="M${f(x + 4)} ${f(y)} V${f(y + 9)} M${f(x)} ${f(y + 4.5)} H${f(x + 8)}" stroke="#7a4a12" stroke-width="1" opacity=".6"/>`; }
+    s += `<path d="${roof.replace(/ L366 252 Z$/, '')}" fill="none" stroke="#e8f1fb" stroke-width="3" opacity=".75" stroke-linejoin="round"/>`;
+    for (let i = 0; i < 40; i++) s += `<circle cx="${f(40 + R() * 320)}" cy="${f(30 + R() * 215)}" r="${f(1 + R() * 1.8)}" fill="#ffffff" opacity="${f(.35 + R() * .4)}"/>`;
+    // frame and panes in silver
+    s += `<rect x="34" y="26" width="332" height="226" rx="10" fill="none" stroke="url(#tb-hkMetalV)" stroke-width="12"/>`;
+    s += `<path d="M200 26 V252 M34 139 H366" stroke="url(#tb-hkMetalV)" stroke-width="7"/>`;
+    s += `<path d="M36 252 H364" stroke="#ffffff" stroke-width="2" opacity=".6"/>`;
+    // drapes
+    s += `<path d="M0 0 H70 Q58 90 76 180 Q86 236 48 276 L0 284 Z" fill="url(#tb-hkDrape)"/><path d="M400 0 H330 Q342 90 324 180 Q314 236 352 276 L400 284 Z" fill="url(#tb-hkDrape)"/>`;
+    for (const x of [18, 40, 360, 382]) s += `<path d="M${x} 0 Q${x + (x < 200 ? 6 : -6)} 140 ${x + (x < 200 ? -4 : 4)} 280" stroke="#0b2a66" stroke-width="3" fill="none" opacity=".55"/>`;
+    s += `<path d="M0 6 H400" stroke="url(#tb-hkMetalV)" stroke-width="8"/>`;
+    // bunting of blue, white and silver flags
+    let bun = '';
+    for (let i = 0; i < 12; i++) { const x = 8 + i * 33.5, y = 12 + Math.sin(i / 11 * Math.PI) * 10; bun += `<path d="M${f(x)} ${f(y)} L${f(x + 30)} ${f(y + (i < 6 ? 1.5 : -1.5))} L${f(x + 15)} ${f(y + 22)} Z" fill="${['#2f7fd6', '#f4f8ff', '#b9c7da'][i % 3]}" stroke="#0c2a55" stroke-width=".8"/>`; }
+    s += `<path d="M0 12 Q200 34 400 12" stroke="#d8e2f2" stroke-width="1.6" fill="none"/>` + bun;
+    // the table
+    s += `<path d="M0 272 H400 V400 H0 Z" fill="url(#tb-hkCloth)"/>`;
+    s += `<path d="M0 272 H400" stroke="#ffffff" stroke-width="3"/>`;
+    let scal = 'M0 300'; for (let i = 0; i < 16; i++) scal += ` q12.5 14 25 0`;
+    s += `<path d="${scal} V286 H0 Z" fill="#2f6fd0" opacity=".92"/><path d="${scal}" fill="none" stroke="#cfe0f7" stroke-width="1.6"/>`;
+    s += `<path d="M0 292 H400" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="4 5" opacity=".8"/>`;
+    for (let i = 0; i < 9; i++) s += `<path d="M${20 + i * 46} 320 q10 40 -4 80" stroke="#9fb6db" stroke-width="2" fill="none" opacity=".35"/>`;
+    for (let i = 0; i < 14; i++) s += `<circle cx="${f(R() * 400)}" cy="${f(270 + R() * 130)}" r="${f(8 + R() * 14)}" fill="url(#tb-bokehB)" opacity="${f(.15 + R() * .2)}"/>`;
+    return s + `</svg>`;
+  }
+  // The board behind a Kwanzaa player's pieces: a warm room and a woven mat (the mkeka).
+  function kwanzaaRoom(seed = 7) {
+    const R = rng(seed + 202);
+    let s = `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
+    s += `<rect width="400" height="400" fill="url(#tb-kwWall)"/>`;
+    for (let i = 0; i < 9; i++) s += `<rect x="${i * 46}" y="0" width="22" height="130" fill="#ffffff" opacity=".025"/>`;
+    for (let i = 0; i < 22; i++) s += `<circle cx="${f(R() * 400)}" cy="${f(R() * 120)}" r="${f(6 + R() * 15)}" fill="url(#tb-bokeh)" opacity="${f(.1 + R() * .22)}"/>`;
+    // a band of the three colors along the wall
+    s += `<rect x="0" y="104" width="400" height="6" fill="#c8102e"/><rect x="0" y="110" width="400" height="6" fill="#111113"/><rect x="0" y="116" width="400" height="6" fill="#1f8a3c"/>`;
+    // the woven mat (mkeka): fine, light straw so the board's squares read clearly, with a thin colored border
+    const top = 132, S = 10;
+    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#b38a4a"/>`;
+    for (let r = 0; top + r * S < 400; r++) for (let c = (r % 2); c * S < 400; c += 2)
+      s += `<rect x="${c * S + 1}" y="${top + r * S + 1}" width="${S - 2}" height="${S - 2}" rx="1.5" fill="#c49a56"/>`;
+    for (const [y, col] of [[top + 6, '#c8102e'], [top + 10, '#141416'], [top + 14, '#1f8a3c']]) s += `<rect x="0" y="${y}" width="400" height="3" fill="${col}" opacity=".85"/>`;
+    s += `<rect x="0" y="${top}" width="400" height="${400 - top}" fill="#1a0a04" opacity=".22"/>`;
+    // fringe along the mat's edge
+    for (let i = 0; i < 50; i++) s += `<path d="M${f(i * 8 + 4)} ${top} l${f(-1 + R() * 2)} -8" stroke="#e8c27a" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`;
+    s += `<path d="M0 ${top} H400" stroke="#e8c27a" stroke-width="2.4"/>`;
+    return s + `</svg>`;
+  }
+  // The board backdrop for a theme. A tree keeps the painted fir.
+  function backdrop(theme, seed = 7) {
+    theme = Holiday.themeOf(theme);
+    if (theme === 'hanukkah') return hanukkahRoom(seed);
+    if (theme === 'kwanzaa') return kwanzaaRoom(seed);
+    return richTree(seed, { bare: true });
+  }
+  const HK_ORN = ['blue', 'silver', 'gold', 'blue', 'silver'];
+  const KW_GIFT = [['#c8102e', '#efb42c', '#1f8a3c', '#141416'], ['#1f8a3c', '#efb42c', '#c8102e', '#141416'], ['#141416', '#c8102e', '#efb42c', '#1f8a3c'], ['#efb42c', '#141416', '#1f8a3c', '#c8102e']];
+  // One dreidel, standing on its point at (x, y + h/2). No letters: swirls on its faces.
+  function dreidel(x, y, h, col) {
+    const w = h * .52, top = y - h / 2, mid = y + h * .08, tip = y + h / 2;
+    let s = `<ellipse cx="${f(x + 2)}" cy="${f(tip + 2)}" rx="${f(w * .55)}" ry="${f(h * .05)}" fill="#000" opacity=".25"/>`;
+    s += `<rect x="${f(x - w * .09)}" y="${f(top - h * .2)}" width="${f(w * .18)}" height="${f(h * .24)}" rx="${f(w * .08)}" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width=".8"/>`;
+    // left face (in shade) and right face (in light), then the point
+    s += `<path d="M${f(x - w / 2)} ${f(top + h * .06)} L${f(x)} ${f(top)} L${f(x)} ${f(mid)} L${f(x - w / 2)} ${f(mid - h * .02)} Z" fill="url(#tb-${col})" stroke="#0c2a55" stroke-width=".8"/>`;
+    s += `<path d="M${f(x)} ${f(top)} L${f(x + w / 2)} ${f(top + h * .06)} L${f(x + w / 2)} ${f(mid - h * .02)} L${f(x)} ${f(mid)} Z" fill="url(#tb-${col})" stroke="#0c2a55" stroke-width=".8"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(top + h * .06)} L${f(x)} ${f(top)} L${f(x)} ${f(mid)} L${f(x - w / 2)} ${f(mid - h * .02)} Z" fill="#000" opacity=".22"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(mid - h * .02)} L${f(x)} ${f(mid)} L${f(x + w / 2)} ${f(mid - h * .02)} L${f(x)} ${f(tip)} Z" fill="url(#tb-${col})" stroke="#0c2a55" stroke-width=".8"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(mid - h * .02)} L${f(x)} ${f(mid)} L${f(x)} ${f(tip)} Z" fill="#000" opacity=".28"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(top + h * .06)} L${f(x)} ${f(top)} L${f(x + w / 2)} ${f(top + h * .06)} L${f(x)} ${f(top + h * .12)} Z" fill="#ffffff" opacity=".45"/>`;
+    // swirls and a gold rim
+    const dia = (cx, cy, r, fill, op) => `<path d="M${f(cx)} ${f(cy - r)} L${f(cx + r * .7)} ${f(cy)} L${f(cx)} ${f(cy + r)} L${f(cx - r * .7)} ${f(cy)} Z" fill="${fill}" opacity="${op}"/>`;
+    s += dia(x - w * .25, y - h * .12, h * .1, '#ffffff', .55) + dia(x + w * .25, y - h * .14, h * .11, 'url(#tb-hkGoldH)', 1);
+    s += `<circle cx="${f(x - w * .25)}" cy="${f(y - h * .12)}" r="${f(h * .025)}" fill="#ffffff"/><circle cx="${f(x + w * .25)}" cy="${f(y - h * .14)}" r="${f(h * .028)}" fill="#fff6d0"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(mid - h * .02)} L${f(x)} ${f(mid)} L${f(x + w / 2)} ${f(mid - h * .02)}" stroke="url(#tb-hkGoldH)" stroke-width="${f(h * .05)}" fill="none"/>`;
+    s += `<ellipse cx="${f(x + w * .22)}" cy="${f(top + h * .16)}" rx="${f(w * .08)}" ry="${f(h * .1)}" fill="#ffffff" opacity=".55"/>`;
+    return s;
+  }
+  function latke(x, y, r, R) {
+    let d = '';
+    for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2, rr = r * (.9 + R() * .14); d += (i ? ' L' : 'M') + f(x + Math.cos(a) * rr) + ' ' + f(y + Math.sin(a) * rr * .72); }
+    let s = `<path d="${d} Z" fill="url(#tb-latke)" stroke="#6e3a0c" stroke-width="1.2" stroke-linejoin="round"/>`;
+    for (let i = 0; i < 7; i++) { const a = R() * 6.28, rr = R() * r * .7; s += `<path d="M${f(x + Math.cos(a) * rr)} ${f(y + Math.sin(a) * rr * .7)} q${f(3 + R() * 4)} ${f(-1 - R() * 2)} ${f(6 + R() * 5)} 0" stroke="${R() < .5 ? '#fff0b8' : '#9a5414'}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`; }
+    return s + `<ellipse cx="${f(x - r * .3)}" cy="${f(y - r * .28)}" rx="${f(r * .28)}" ry="${f(r * .12)}" fill="#fff6cc" opacity=".5"/>`;
+  }
+  function doughnut(x, y, r, R) {
+    let s = `<ellipse cx="${f(x + 2)}" cy="${f(y + r * .62)}" rx="${f(r * .95)}" ry="${f(r * .22)}" fill="#000" opacity=".22"/>`;
+    s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r)}" ry="${f(r * .82)}" fill="url(#tb-dough)" stroke="#5e3208" stroke-width="1.1"/>`;
+    s += `<path d="M${f(x - r * .98)} ${f(y + r * .05)} Q${f(x)} ${f(y + r * .36)} ${f(x + r * .98)} ${f(y + r * .05)}" stroke="#f6e3b8" stroke-width="${f(r * .12)}" fill="none" opacity=".55"/>`;
+    for (let i = 0; i < 26; i++) { const a = R() * 6.28, rr = Math.sqrt(R()) * r * .78; s += `<circle cx="${f(x + Math.cos(a) * rr)}" cy="${f(y - r * .12 + Math.sin(a) * rr * .6)}" r="${f(.8 + R() * 1.4)}" fill="#ffffff" opacity="${f(.75 + R() * .25)}"/>`; }
+    s += `<path d="M${f(x + r * .55)} ${f(y - r * .1)} q${f(r * .32)} ${f(-r * .08)} ${f(r * .4)} ${f(r * .16)} q${f(-r * .08)} ${f(r * .2)} ${f(-r * .34)} ${f(r * .1)} Z" fill="url(#tb-red)"/>`;
+    return s + `<ellipse cx="${f(x - r * .35)}" cy="${f(y - r * .38)}" rx="${f(r * .26)}" ry="${f(r * .12)}" fill="#fff8e0" opacity=".55"/>`;
+  }
+  function kGift(x, y, sz, pal) {
+    const w = sz, h = sz * .82, l = x - w / 2, t = y - h / 2 + sz * .1;
+    let s = `<ellipse cx="${f(x + 2)}" cy="${f(t + h + 2)}" rx="${f(w * .5)}" ry="${f(sz * .05)}" fill="#000" opacity=".25"/>`;
+    s += `<rect x="${f(l)}" y="${f(t)}" width="${f(w)}" height="${f(h)}" rx="${f(sz * .05)}" fill="${pal[0]}" stroke="#140808" stroke-width="1"/>`;
+    // kente-style bands: stripes and small blocks
+    for (let i = 0; i < 3; i++) { const yy = t + h * (.18 + i * .3); s += `<rect x="${f(l)}" y="${f(yy)}" width="${f(w)}" height="${f(h * .09)}" fill="${pal[2]}"/>`; for (let k = 0; k < 6; k++) s += `<rect x="${f(l + (k + .3) * w / 6)}" y="${f(yy + h * .09)}" width="${f(w / 14)}" height="${f(h * .06)}" fill="${pal[3]}"/>`; }
+    s += `<rect x="${f(l)}" y="${f(t)}" width="${f(w)}" height="${f(h)}" rx="${f(sz * .05)}" fill="url(#tb-halo)" opacity=".18"/>`;
+    s += `<rect x="${f(x - w * .08)}" y="${f(t)}" width="${f(w * .16)}" height="${f(h)}" fill="${pal[1]}"/>`;
+    s += `<rect x="${f(l - w * .05)}" y="${f(t - h * .14)}" width="${f(w * 1.1)}" height="${f(h * .2)}" rx="${f(sz * .04)}" fill="${pal[0]}" stroke="#140808" stroke-width="1"/>`;
+    s += `<rect x="${f(x - w * .08)}" y="${f(t - h * .14)}" width="${f(w * .16)}" height="${f(h * .2)}" fill="${pal[1]}"/>`;
+    s += `<path d="M${f(x)} ${f(t - h * .14)} C${f(x - w * .38)} ${f(t - h * .6)} ${f(x - w * .46)} ${f(t - h * .02)} ${f(x)} ${f(t - h * .14)} C${f(x + w * .46)} ${f(t - h * .02)} ${f(x + w * .38)} ${f(t - h * .6)} ${f(x)} ${f(t - h * .14)} Z" fill="${pal[1]}" stroke="#6d4a12" stroke-width="1"/>`;
+    s += `<circle cx="${f(x)}" cy="${f(t - h * .15)}" r="${f(sz * .06)}" fill="${pal[1]}" stroke="#6d4a12" stroke-width="1"/>`;
+    return s + `<path d="M${f(l + w * .1)} ${f(t + h * .1)} V${f(t + h * .85)}" stroke="#ffffff" stroke-width="${f(sz * .03)}" opacity=".3" stroke-linecap="round"/>`;
+  }
+  function cornEar(x0, x1, y, th, R, husk = true) {
+    let s = '';
+    const L = x1 - x0, kr = th * .13;
+    s += `<path d="M${f(x0 + th * .2)} ${f(y)} Q${f(x0 + L * .5)} ${f(y - th * .95)} ${f(x1)} ${f(y)} Q${f(x0 + L * .5)} ${f(y + th * .95)} ${f(x0 + th * .2)} ${f(y)} Z" fill="#a8650c"/>`;
+    for (let row = -2; row <= 2; row++) for (let i = 0; i < 12; i++) {
+      const t = (i + .5) / 12, xx = x0 + th * .3 + t * (L - th * .4), half = Math.sin(Math.PI * Math.min(1, t * 1.15)) * th * .5;
+      const yy = y + row * half * .38; if (Math.abs(row) === 2 && half < th * .25) continue;
+      s += `<ellipse cx="${f(xx)}" cy="${f(yy)}" rx="${f(kr * 1.15)}" ry="${f(kr * (1 - Math.abs(row) * .12))}" fill="url(#${R() < .22 ? 'tb-kernelR' : 'tb-kernel'})"/>`;
+    }
+    if (husk) {
+      s += `<path d="M${f(x0 + th * .5)} ${f(y - th * .1)} C${f(x0 + th * .1)} ${f(y - th * .9)} ${f(x0 - th * .4)} ${f(y - th * .5)} ${f(x0 - th * .55)} ${f(y - th * .2)} C${f(x0 - th * .2)} ${f(y - th * .2)} ${f(x0)} ${f(y - th * .05)} ${f(x0 + th * .5)} ${f(y - th * .1)} Z" fill="url(#tb-husk)" stroke="#5e6a2a" stroke-width="1"/>`;
+      s += `<path d="M${f(x0 + th * .5)} ${f(y + th * .1)} C${f(x0 + th * .1)} ${f(y + th * .9)} ${f(x0 - th * .4)} ${f(y + th * .55)} ${f(x0 - th * .6)} ${f(y + th * .28)} C${f(x0 - th * .2)} ${f(y + th * .25)} ${f(x0)} ${f(y + th * .05)} ${f(x0 + th * .5)} ${f(y + th * .1)} Z" fill="url(#tb-husk)" stroke="#5e6a2a" stroke-width="1"/>`;
+      s += `<path d="M${f(x0 + th * .3)} ${f(y)} L${f(x0 - th * .6)} ${f(y + th * .02)}" stroke="#7d8a3a" stroke-width="${f(th * .16)}" stroke-linecap="round"/>`;
+    }
+    return s + `<path d="M${f(x0 + L * .25)} ${f(y - th * .3)} Q${f(x0 + L * .6)} ${f(y - th * .42)} ${f(x1 - th * .3)} ${f(y - th * .12)}" stroke="#fff8cc" stroke-width="${f(th * .07)}" fill="none" opacity=".6" stroke-linecap="round"/>`;
+  }
+  function leaf(x, y, l, a, col = 'url(#tb-leaf)') {
+    return `<path d="M0 0 Q${f(l * .5)} ${f(-l * .32)} ${f(l)} 0 Q${f(l * .5)} ${f(l * .32)} 0 0 Z" transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})" fill="${col}" stroke="#0b3d1c" stroke-width=".8"/><path d="M0 0 L${f(l * .85)} 0" transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})" stroke="#c8f5cf" stroke-width=".9" opacity=".6"/>`;
+  }
+  function fruit(x, y, r, kind) {
+    if (kind === 'grape') { let s = ''; for (let i = 0; i < 9; i++) { const row = [0, 0, 0, 1, 1, 1, 2, 2, 3][i], k = [0, 1, 2, 0, 1, 2, 0, 1, 0][i]; const gx = x + (k - (row === 3 ? 0 : row === 2 ? .5 : 1)) * r * .62, gy = y + row * r * .5; s += `<circle cx="${f(gx)}" cy="${f(gy)}" r="${f(r * .36)}" fill="url(#tb-grape)"/><circle cx="${f(gx - r * .1)}" cy="${f(gy - r * .1)}" r="${f(r * .09)}" fill="#fff" opacity=".6"/>`; } return s + `<path d="M${f(x)} ${f(y - r * .3)} q${f(r * .2)} ${f(-r * .4)} ${f(r * .5)} ${f(-r * .5)}" stroke="#4a2a10" stroke-width="2" fill="none"/>`; }
+    const g = kind === 'orange' ? 'tb-orange' : kind === 'pear' ? 'tb-green' : 'tb-red';
+    let s = `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${g})"/>`;
+    if (kind === 'orange') for (let i = 0; i < 8; i++) s += `<circle cx="${f(x + Math.cos(i) * r * .55)}" cy="${f(y + Math.sin(i * 1.7) * r * .5)}" r="${f(r * .05)}" fill="#a84a08" opacity=".5"/>`;
+    else s += `<path d="M${f(x)} ${f(y - r * .8)} q${f(-r * .1)} ${f(-r * .4)} ${f(r * .12)} ${f(-r * .55)}" stroke="#4a2a10" stroke-width="${f(r * .14)}" fill="none" stroke-linecap="round"/>` + leaf(x + r * .08, y - r * 1.1, r * .7, -25);
+    return s + `<ellipse cx="${f(x - r * .35)}" cy="${f(y - r * .38)}" rx="${f(r * .26)}" ry="${f(r * .15)}" transform="rotate(-35 ${f(x - r * .35)} ${f(y - r * .38)})" fill="#ffffff" opacity=".65"/>`;
+  }
+  // A woven basket piled with fruit, filling a W x H piece (wide, or tall for a hanging-down piece).
+  function fruitBasket(W, H, R) {
+    const tall = H > W, bw = tall ? 86 : W - 40, bx = (W - bw) / 2, bh = tall ? 92 : 44, by = H - bh - 8;
+    let s = `<ellipse cx="${f(W / 2 + 3)}" cy="${f(H - 7)}" rx="${f(bw / 2)}" ry="7" fill="#000" opacity=".28"/>`;
+    // handle behind the fruit
+    s += `<path d="M${f(bx + bw * .1)} ${f(by + 4)} C${f(bx + bw * .1)} ${f(tall ? 6 : by - 66)} ${f(bx + bw * .9)} ${f(tall ? 6 : by - 66)} ${f(bx + bw * .9)} ${f(by + 4)}" fill="none" stroke="#4a2a10" stroke-width="9" stroke-linecap="round"/><path d="M${f(bx + bw * .1)} ${f(by + 4)} C${f(bx + bw * .1)} ${f(tall ? 6 : by - 66)} ${f(bx + bw * .9)} ${f(tall ? 6 : by - 66)} ${f(bx + bw * .9)} ${f(by + 4)}" fill="none" stroke="url(#tb-basket)" stroke-width="6" stroke-linecap="round"/>`;
+    // the pile: back row first, front row last, every fruit rising above the rim
+    const kinds = ['apple', 'orange', 'pear', 'apple', 'orange', 'grape'], pile = [];
+    if (tall) { for (let i = 0; i < 6; i++) pile.push([W / 2 + (i % 2 ? 15 : -15) + (R() - .5) * 6, by + 6 - i * ((by - 40) / 5.2), 19, kinds[i % 6]]); pile.push([W / 2, by - 6, 18, 'grape']); }
+    else { const n = Math.round(bw / 34); for (let i = 0; i < n; i++) pile.push([bx + 18 + i * (bw - 36) / (n - 1), by - 6 - (i % 2) * 8, 19, kinds[i % 6]]); for (let i = 0; i < n - 1; i++) pile.push([bx + 35 + i * (bw - 70) / Math.max(1, n - 2), by + 4, 18, kinds[(i + 3) % 6]]); }
+    pile.sort((p, q) => p[1] - q[1]);
+    for (const [x, y, r, k] of pile) s += fruit(x, y, r, k);
+    // a banana across the top of the pile
+    const bxA = tall ? W / 2 - 22 : bx + bw * .3, byA = tall ? 34 : by - 22, bxB = tall ? W / 2 + 20 : bx + bw * .66;
+    s += `<path d="M${f(bxA)} ${f(byA)} Q${f((bxA + bxB) / 2)} ${f(byA - 22)} ${f(bxB)} ${f(byA + 4)}" stroke="#8a6a12" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M${f(bxA)} ${f(byA)} Q${f((bxA + bxB) / 2)} ${f(byA - 22)} ${f(bxB)} ${f(byA + 4)}" stroke="url(#tb-banana)" stroke-width="11" fill="none" stroke-linecap="round"/>`;
+    // the basket: tapered sides, weave and a rim
+    s += `<path d="M${f(bx)} ${f(by)} L${f(bx + bw)} ${f(by)} L${f(bx + bw - (tall ? 9 : 14))} ${f(by + bh)} L${f(bx + (tall ? 9 : 14))} ${f(by + bh)} Z" fill="url(#tb-basket)" stroke="#3a1d0a" stroke-width="1.6" stroke-linejoin="round"/>`;
+    for (let y = by + 9; y < by + bh - 3; y += 8) s += `<path d="M${f(bx + 3 + (y - by) * .12)} ${f(y)} H${f(bx + bw - 3 - (y - by) * .12)}" stroke="#4a2a10" stroke-width="1.4" opacity=".65"/>`;
+    for (let x = bx + 9; x < bx + bw - 4; x += 9) s += `<path d="M${f(x)} ${f(by + 3)} Q${f(x + 2)} ${f(by + bh / 2)} ${f(x + (x < W / 2 ? 4 : -4))} ${f(by + bh - 2)}" stroke="#f0c07a" stroke-width="1.2" fill="none" opacity=".45"/>`;
+    s += `<rect x="${f(W / 2 - bw * .07)}" y="${f(by + 4)}" width="${f(bw * .14)}" height="${f(bh - 10)}" fill="#c8102e" opacity=".9"/><rect x="${f(W / 2 - bw * .07)}" y="${f(by + bh * .35)}" width="${f(bw * .14)}" height="${f(bh * .1)}" fill="#141416"/><rect x="${f(W / 2 - bw * .07)}" y="${f(by + bh * .55)}" width="${f(bw * .14)}" height="${f(bh * .1)}" fill="#1f8a3c"/>`;
+    return s + `<rect x="${f(bx - 3)}" y="${f(by - 4)}" width="${f(bw + 6)}" height="9" rx="4.5" fill="url(#tb-basket)" stroke="#3a1d0a" stroke-width="1.2"/><path d="M${f(bx + 2)} ${f(by - 1.5)} H${f(bx + bw - 2)}" stroke="#ffe0a8" stroke-width="1.4" opacity=".55"/>`;
+  }
+  // Hanukkah and Kwanzaa pieces, drawn along the piece (left to right) and turned for a hanging-down piece.
+  function holiPiece(theme, type, len, vert, hue = 0) {
+    const W = vert ? 100 : len * 100, H = vert ? len * 100 : 100, L = len * 100, R = rng(31 + hue * 7 + len);
+    let g = '', upright = false;
+    if (theme === 'hanukkah') {
+      if (type === 'orn') g += dreidel(50, 52, 74, HK_ORN[hue % HK_ORN.length]);
+      else if (type === 'top') {   // Hanukkah Lights: a silver wire of blue and white bulbs
+        let d = ''; for (let i = 0; i <= 40; i++) { const u = 4 + i / 40 * (L - 8), v = 24 + Math.sin(i / 40 * Math.PI * len) * 7; d += (i ? ' L' : 'M') + f(u) + ' ' + f(v); }
+        g += `<path d="${d}" fill="none" stroke="#5d6d86" stroke-width="4.5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e9eff9" stroke-width="1.6" stroke-linecap="round"/>`;
+        for (let i = 0; i < len; i++) {
+          const cu = i * 100 + 50, col = (i + hue) % 2 ? 'silver' : 'blue', y0 = 24 + Math.sin((cu - 4) / (L - 8) * Math.PI * len) * 7;
+          g += `<circle cx="${cu}" cy="${f(y0 + 40)}" r="42" fill="url(#tb-glow-${col})" opacity="${col === 'silver' ? .7 : .9}"/>`;
+          g += `<rect x="${cu - 8}" y="${f(y0)}" width="16" height="17" rx="3" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1.2"/>`;
+          g += `<path d="M${cu - 12} ${f(y0 + 17)} C${cu - 20} ${f(y0 + 38)} ${cu - 9} ${f(y0 + 60)} ${cu} ${f(y0 + 68)} C${cu + 9} ${f(y0 + 60)} ${cu + 20} ${f(y0 + 38)} ${cu + 12} ${f(y0 + 17)} Z" fill="url(#tb-${col === 'silver' ? 'silver' : 'blue'})" stroke="${col === 'silver' ? '#8796b0' : '#0c2a55'}" stroke-width="1"/>`;
+          g += `<path d="M${cu - 6} ${f(y0 + 25)} C${cu - 9} ${f(y0 + 35)} ${cu - 6} ${f(y0 + 45)} ${cu - 2} ${f(y0 + 51)}" fill="none" stroke="#ffffff" stroke-width="3" opacity=".75" stroke-linecap="round"/>`;
+          g += `<circle cx="${cu + 4}" cy="${f(y0 + 36)}" r="2" fill="#ffffff" opacity=".8"/>`;
+        }
+        for (const u of [L * .25, L * .75]) g += `<path d="M${f(u)} 84 l0 10 M${f(u - 5)} 89 l10 0" stroke="#dbe9ff" stroke-width="2" stroke-linecap="round" opacity=".8"/>`;
+      } else if (type === 'lig') {   // Latke Platter
+        g += `<ellipse cx="${L / 2 + 3}" cy="62" rx="${L / 2 - 6}" ry="34" fill="#000" opacity=".25"/>`;
+        g += `<ellipse cx="${L / 2}" cy="56" rx="${L / 2 - 8}" ry="36" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1.4"/>`;
+        g += `<ellipse cx="${L / 2}" cy="56" rx="${L / 2 - 20}" ry="27" fill="url(#tb-plate)"/>`;
+        g += `<ellipse cx="${L / 2}" cy="56" rx="${L / 2 - 14}" ry="31.5" fill="none" stroke="#2f6fd0" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>`;
+        const n = Math.max(3, len + 2);
+        for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = 34 + t * (L - 68 - 46); g += latke(x, 54 + (i % 2 ? 6 : -4), 20, R); }
+        const bx = L - 52;   // a small bowl of applesauce at the end
+        g += `<ellipse cx="${bx}" cy="60" rx="22" ry="16" fill="url(#tb-hkMetalV)" stroke="#3e4a5e" stroke-width="1"/><ellipse cx="${bx}" cy="55" rx="17" ry="9" fill="url(#tb-applesauce)"/><ellipse cx="${bx - 5}" cy="52" rx="5" ry="2" fill="#fff" opacity=".6"/>`;
+        g += `<path d="M${f(34 + .5 / n * (L - 114) - 6)} 44 q6 -9 13 -1 q5 6 -4 8 q-10 1 -9 -7 Z" fill="#fbfdff" stroke="#c9d6ea" stroke-width=".8"/>`;
+      } else if (type === 'gar') {   // Sufganiyot on a blue plate
+        g += `<ellipse cx="${L / 2 + 2}" cy="74" rx="${L / 2 - 10}" ry="18" fill="#000" opacity=".22"/>`;
+        g += `<ellipse cx="${L / 2}" cy="70" rx="${L / 2 - 12}" ry="20" fill="url(#tb-blue)" stroke="#0c2a55" stroke-width="1.2"/><ellipse cx="${L / 2}" cy="68" rx="${L / 2 - 26}" ry="12" fill="#5d97e6" opacity=".55"/>`;
+        for (let i = 0; i < len; i++) g += doughnut(i * 100 + 50, 50, 31, R);
+      }
+    } else if (theme === 'kwanzaa') {
+      if (type === 'orn') g += kGift(50, 50, 64, KW_GIFT[hue % KW_GIFT.length]);
+      else if (type === 'top') {   // Kente Garland: a woven kente sash draped in a swag, with gold tassels
+        const pt = t => [8 + t * (L - 16), 30 + Math.sin(t * Math.PI) * 28];
+        const n = len * 14, KC = ['#f2b630', '#1f8a3c', '#f2b630', '#c8102e', '#141416'];
+        // the sash: short woven blocks laid along the curve, each turned to follow it
+        for (let i = 0; i < n; i++) {
+          const [u, v] = pt((i + .5) / n), [u2, v2] = pt((i + 1) / n), [u1, v1] = pt(i / n);
+          const ang = Math.atan2(v2 - v1, u2 - u1) * 180 / Math.PI, w = Math.hypot(u2 - u1, v2 - v1) + .8, c = KC[i % KC.length];
+          g += `<g transform="translate(${f(u)} ${f(v)}) rotate(${f(ang)})">`
+            + `<rect x="${f(-w / 2)}" y="-11" width="${f(w)}" height="22" fill="${c}"/>`
+            + `<rect x="${f(-w / 2)}" y="-11" width="${f(w)}" height="3" fill="#141416"/><rect x="${f(-w / 2)}" y="8" width="${f(w)}" height="3" fill="#141416"/>`
+            + (i % 2 ? `<rect x="${f(-w / 4)}" y="-5" width="${f(w / 2)}" height="10" fill="${c === '#f2b630' ? '#c8102e' : '#f2b630'}"/>`
+                     : `<path d="M${f(-w / 2)} -2 H${f(w / 2)} M${f(-w / 2)} 2 H${f(w / 2)}" stroke="${c === '#141416' ? '#f2b630' : '#141416'}" stroke-width="1.4"/>`)
+            + `</g>`;
+        }
+        g += `<path d="M8 30 Q${f(L / 2)} ${f(30 + 56)} ${f(L - 8)} 30" fill="none" stroke="#fff3c4" stroke-width="1.4" opacity=".35" transform="translate(0 -8)"/>`;
+        // gold tassels at each end
+        for (const u0 of [8, L - 8]) {
+          g += `<circle cx="${f(u0)}" cy="30" r="6" fill="url(#tb-hkGoldH)" stroke="#6d4a12" stroke-width="1"/>`;
+          for (let k = -2; k <= 2; k++) g += `<path d="M${f(u0 + k * 1.6)} 35 l${f(k * 1.4)} 22" stroke="#e8b33a" stroke-width="1.8" stroke-linecap="round"/>`;
+          g += `<rect x="${f(u0 - 4)}" y="34" width="8" height="4" rx="1.5" fill="#c8102e"/>`;
+        }
+      } else if (type === 'lig') {   // Fruit Basket: drawn upright either way, so it never lies on its side
+        upright = true; g += fruitBasket(W, H, R);
+      } else if (type === 'gar') {   // Corn: two ears of harvest corn
+        g += `<ellipse cx="${L / 2 + 3}" cy="80" rx="${L / 2 - 14}" ry="8" fill="#000" opacity=".25"/>`;
+        g += cornEar(30, L - 14, 36, 42, R);
+        g += cornEar(40, L - 26, 68, 34, R);
+      }
+    }
+    const inner = vert && !upright ? `<g transform="translate(100 0) rotate(90)">${g}</g>` : g;
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  }
+  // A small picture of one spot of a piece: what a hit shows, and the tray icon for ornament-sized pieces.
+  function holiIcon(theme, type, n = 0) {
+    const R = rng(77 + n);
+    if (theme === 'hanukkah') {
+      if (type === 'orn') return dreidel(50, 54, 70, HK_ORN[n % HK_ORN.length]);
+      if (type === 'top') { const col = n % 2 ? 'silver' : 'blue'; return `<rect x="42" y="14" width="16" height="16" rx="3" fill="url(#tb-hkMetal)" stroke="#3e4a5e"/><path d="M38 30 C30 52 42 76 50 86 C58 76 70 52 62 30 Z" fill="url(#tb-${col})"/><path d="M44 38 C41 48 43 58 47 64" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/>`; }
+      if (type === 'lig') return `<ellipse cx="50" cy="58" rx="40" ry="28" fill="url(#tb-plate)" stroke="#9fb0c8"/>` + latke(50, 54, 26, R);
+      if (type === 'gar') return doughnut(50, 50, 32, R);
+    }
+    if (theme === 'kwanzaa') {
+      if (type === 'orn') return kGift(50, 52, 60, KW_GIFT[n % KW_GIFT.length]);
+      if (type === 'top') { let k = `<rect x="14" y="24" width="72" height="52" rx="4" fill="#141416"/>`; const KC = ['#f2b630', '#1f8a3c', '#c8102e', '#f2b630']; for (let i = 0; i < 4; i++) { k += `<rect x="${18 + i * 17}" y="28" width="15" height="44" fill="${KC[i]}"/>`; k += `<rect x="${21 + i * 17}" y="${i % 2 ? 36 : 52}" width="9" height="10" fill="${i === 2 ? '#f2b630' : '#c8102e'}"/>`; } return k + `<path d="M14 40 H86 M14 60 H86" stroke="#141416" stroke-width="2"/>`; }
+      if (type === 'lig') return fruit(40, 56, 20, 'apple') + fruit(62, 60, 18, 'orange');
+      if (type === 'gar') return `<g transform="rotate(-30 50 50)">${cornEar(20, 86, 50, 34, R)}</g>`;
+    }
+    return '';
+  }
+  // Super Strike (a Hanukkah or Kwanzaa player's Santa Strike): a comet of a snowball with a gold ring.
+  function superStrike() {
+    let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="54" cy="50" r="44" fill="url(#tb-glow-gold)" opacity=".7"/>`;
+    for (let i = 0; i < 3; i++) s += `<path d="M${10 + i * 4} ${70 - i * 16} Q34 ${62 - i * 12} 46 ${54 - i * 6}" stroke="${['#ffd66b', '#ffffff', '#9fd0ff'][i]}" stroke-width="${6 - i}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+    s += `<circle cx="60" cy="46" r="24" fill="url(#tb-snowball)" stroke="#e8b24a" stroke-width="4"/><circle cx="52" cy="38" r="6" fill="#fff" opacity=".9"/>`;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4, x = 60 + Math.cos(a) * 34, y = 46 + Math.sin(a) * 34; s += `<path d="M${f(x)} ${f(y - 6)} L${f(x + 1.6)} ${f(y - 1.6)} L${f(x + 6)} ${f(y)} L${f(x + 1.6)} ${f(y + 1.6)} L${f(x)} ${f(y + 6)} L${f(x - 1.6)} ${f(y + 1.6)} L${f(x - 6)} ${f(y)} L${f(x - 1.6)} ${f(y - 1.6)} Z" fill="#fff6c8"/>`; }
+    return s + `</svg>`;
+  }
+  // The Super Strike flying in, in place of Santa's sleigh.
+  function superFly() {
+    let s = `<svg viewBox="0 0 300 220" xmlns="http://www.w3.org/2000/svg">`;
+    for (let i = 0; i < 5; i++) s += `<path d="M${10 + i * 6} ${150 - i * 22} Q140 ${120 - i * 14} 210 ${110 - i * 4}" stroke="${['#ffd66b', '#ffffff', '#9fd0ff', '#ffd66b', '#ffffff'][i]}" stroke-width="${10 - i * 1.5}" fill="none" stroke-linecap="round" opacity="${f(.85 - i * .1)}"/>`;
+    s += `<circle cx="226" cy="100" r="62" fill="url(#tb-glow-gold)"/><circle cx="228" cy="100" r="38" fill="url(#tb-snowball)" stroke="#e8b24a" stroke-width="6"/><circle cx="214" cy="86" r="10" fill="#fff" opacity=".9"/>`;
+    return s + `</svg>`;
+  }
   function setPalette(cols) { ORN.splice(0, ORN.length, ...cols); }
-  return { setPalette, extraDefs, richTree, weaponIcon, santaHead, santaFly, snowmanAvatar, playerAvatar, coin, gift, chimney, garlandBar, tinselBolt, burst, defs, piece, tree, hitMark, hitSprite, shareCard, linkCard, missMark, crackMark, snowball, firework, strand, logo, stepIcon, speaker, pickerIcon, bauble, star };
+  return { setTheme, menorah, kinara, backdrop, holiPiece, holiIcon, superStrike, superFly, setPalette, extraDefs, richTree, weaponIcon, santaHead, santaFly, snowmanAvatar, playerAvatar, coin, gift, chimney, garlandBar, tinselBolt, burst, defs, piece, tree, hitMark, hitSprite, shareCard, linkCard, missMark, crackMark, snowball, firework, strand, logo, stepIcon, speaker, pickerIcon, bauble, star };
 })();
 
 /* =====================================================================
@@ -8177,21 +8779,23 @@ function sizeBoards() {
   // Side by side (see the LANDSCAPE CSS): the tree you aim at fills the left column's height,
   // and the right column (about 400px) holds your tree, the weapons and the tip.
   const LW = Math.min(innerWidth, 1000) - 20 - 22 - 28 - 380;
+  // A Hanukkah or Kwanzaa shelf under a board, and the "how do you want to battle?" row, take their own room.
+  const hOpp = holiH('holiOpp'), hMine = holiH('holiMine'), hDec = holiH('holiDec') + 52;
   if (LANDSCAPE.matches && screen === 'battle') {
-    const big = Math.min(H - 136, LW, 520);
+    const big = Math.min(H - 136 - hOpp, LW, 520);
     $('fieldOpp').style.setProperty('--bs', snap(big));
-    $('fieldMine').style.setProperty('--bs', snap(Math.min(300, H - 330)));
+    $('fieldMine').style.setProperty('--bs', snap(Math.min(300, H - 330 - hMine)));
     bs = big;
   }
-  else if (LANDSCAPE.matches && screen === 'decorate') bs = Math.min(H - 136, LW, 520);
+  else if (LANDSCAPE.matches && screen === 'decorate') bs = Math.min(H - 136 - hDec, LW, 520);
   else if (screen === 'battle') {
     // Big squares to aim at (about 42px on a phone), your own tree smaller underneath.
-    const avail = H - 304, big = Math.min(W, avail * .62, 440);
+    const avail = H - 304 - hOpp - hMine, big = Math.min(W, avail * .62, 440);
     $('fieldOpp').style.setProperty('--bs', snap(big));
     $('fieldMine').style.setProperty('--bs', snap(Math.min(W, avail - big, 300)));
     bs = big;
   }
-  else if (screen === 'decorate') bs = Math.min(W, H - 300, 440);
+  else if (screen === 'decorate') bs = Math.min(W, H - 300 - hDec, 440);
   else if (screen === 'world') bs = Math.min(W, H - 330, 400);
   else bs = Math.min(W, 400);
   document.documentElement.style.setProperty('--bs', Math.max(220, Math.floor(bs / 8) * 8) + 'px');
@@ -8255,10 +8859,10 @@ function nextBanner() {
 }
 function reflow(el) { return el.offsetWidth; } // restarts CSS animations
 function placeInGrid(el, r, c, rs = 1, cs = 1) { el.style.gridRow = `${r + 1} / span ${rs}`; el.style.gridColumn = `${c + 1} / span ${cs}`; }
-function pieceEl(p, cls = '') {
+function pieceEl(p, cls = '', theme = myTheme()) {
   const len = PIECES[p.type].len, el = document.createElement('div');
   el.className = 'piece ' + cls; placeInGrid(el, p.r, p.c, p.vert ? len : 1, p.vert ? 1 : len);
-  el.innerHTML = Art.piece(p.type, len, p.vert, p.hue || 0); return el;
+  el.innerHTML = Art.piece(p.type, len, p.vert, p.hue || 0, theme); return el;
 }
 // A name with a word the game won't show to other players never leaves this phone: it reads as no name.
 // The ribbon under a board: long names get the smaller size so they fit (see .ribbon.long).
@@ -8275,6 +8879,165 @@ let screen = 'lobby', game = null;
 let pieces = [], selected = 'top', vert = false, nextAction = 'snowball', busy = false;
 const seen = { A: 0, B: 0 };
 let lastTurn = null, resultShown = false;
+
+/* ---------- holiday modes: how each player battles (tree, Hanukkah, Kwanzaa) ---------- */
+// My own boards follow my pick on this device while a battle is being set up. Once both players are
+// ready the battle keeps the pick saved on the match (a_theme / b_theme), and a battle that started with
+// none saved (from before this change, or a tree) stays a tree, so switching later never redraws a battle
+// already under way. A friend's board follows the pick saved on the match. Frasty is always a tree.
+function myTheme() {
+  const m = game && game.kind === 'online' && game.seat && game.match;
+  if (!m) return themeNow();
+  const saved = m[game.seat.toLowerCase() + '_theme'];
+  if (saved) return Holiday.themeOf(saved);
+  return m.a_ready && m.b_ready ? 'tree' : themeNow();
+}
+function oppTheme(m) {
+  if (!game || !m || game.kind !== 'online' || !game.seat) return 'tree';
+  return Holiday.themeOf(m[oppOf(game.seat).toLowerCase() + '_theme']);
+}
+const pName = (type, theme) => Holiday.pieceName(type, theme) || PIECES[type].name;
+const boardWord = theme => Holiday.boardWord(theme).toLowerCase();
+// The shelf beside a board: the menorah or the kinara, lit for tonight on this phone's date. Hidden for a tree.
+// It sits outside the board, so no throw, mark or animation ever lands on it. Answers true when it showed or hid.
+function renderShelf(id, theme) {
+  const el = $(id); if (!el) return false;
+  const th = Holiday.themeOf(theme), was = el.hidden;
+  if (th === 'tree') { el.hidden = true; el.innerHTML = ''; delete el.dataset.k; return !was; }
+  const c = Holiday.caption(th, new Date()), k = th + ':' + c.n;
+  el.hidden = false;
+  if (el.dataset.k !== k) {
+    el.dataset.k = k; el.className = 'holi ' + (th === 'hanukkah' ? 'hk' : 'kw'); el.setAttribute('role', 'img');
+    const lit = n => `${n} ${n === 1 ? 'candle' : 'candles'}`;
+    el.setAttribute('aria-label', th === 'hanukkah'
+      ? (c.n ? `Menorah with the shamash and ${lit(c.n)} lit for night ${c.n} of Hanukkah` : 'Menorah for Hanukkah')
+      : (c.n ? `Kinara with ${lit(c.n)} lit for day ${c.n} of Kwanzaa: ${c.small}, ${c.meaning}` : 'Kinara for Kwanzaa'));
+    el.innerHTML = `<div class="hTx"><b>${c.big}</b><span>${c.small}</span></div><div class="hArt">${th === 'hanukkah' ? Art.menorah(c.n) : Art.kinara(c.n)}</div>`;
+  }
+  return was;
+}
+function paintBoardArt(id, theme, seed) {
+  const el = $(id), k = Holiday.themeOf(theme) + ':' + seed;
+  if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = Art.backdrop(theme, seed); }
+}
+function miniTree() {
+  let s = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><rect x="44" y="80" width="12" height="14" rx="2" fill="url(#tb-trunk)"/>`;
+  for (const [t, b, h] of [[14, 46, 20], [30, 66, 28], [48, 86, 36]]) s += `<path d="M50 ${t} L${50 + h} ${b} Q50 ${b + 7} ${50 - h} ${b} Z" fill="url(#tb-fir)" stroke="#0a2a18" stroke-width="1.2"/>`;
+  for (const [x, y, c] of [[42, 44, 'red'], [60, 60, 'gold'], [38, 74, 'blue'], [62, 80, 'red']]) s += `<circle cx="${x}" cy="${y}" r="4.5" fill="url(#tb-${c})"/>`;
+  return s + `<polygon points="50,2 53.5,11 63,11 55.5,16.5 58.5,26 50,20 41.5,26 44.5,16.5 37,11 46.5,11" fill="url(#tb-star)" stroke="#8a5a08" stroke-width="1"/></svg>`;
+}
+function paintPickers() {
+  const me = themeNow(), d = new Date();   // the player's pick, which a battle under way may not show until the next one
+  for (const box of document.querySelectorAll('.holiPick')) {
+    for (const b of box.querySelectorAll('.hpOpt')) {
+      const t = b.dataset.theme, ico = b.querySelector('.hpIco');
+      b.setAttribute('aria-checked', String(t === me)); b.tabIndex = t === me ? 0 : -1;
+      const k = t === 'hanukkah' ? 'h' + Holiday.hanukkahNight(d) : t === 'kwanzaa' ? 'k' + Holiday.kwanzaaDay(d) : 't';
+      if (ico.dataset.k !== k) { ico.dataset.k = k; ico.innerHTML = t === 'hanukkah' ? Art.menorah(Holiday.hanukkahNight(d)) : t === 'kwanzaa' ? Art.kinara(Holiday.kwanzaaDay(d)) : miniTree(); }
+    }
+  }
+}
+// Repaints everything that depends on the picks: backdrops, shelves, the picker. Cheap when nothing changed.
+function applyThemes() {
+  const me = myTheme(), ot = oppTheme(game && game.match);
+  Art.setTheme(me);
+  paintBoardArt('decArt', me, 7); paintBoardArt('mineArt', me, 7); paintBoardArt('oppArt', ot, 19);
+  $('decBoard').dataset.theme = me; $('mineBoard').dataset.theme = me;
+  const moved = [renderShelf('holiDec', me), renderShelf('holiMine', me), renderShelf('holiOpp', ot)].some(Boolean);
+  paintPickers();
+  if (moved) sizeBoards();
+}
+// Height a shown shelf takes (its own height and its gap), for sizeBoards. 0 when hidden.
+function holiH(id) { const el = document.getElementById(id); if (!el || el.hidden) return 0; return ({ holiDec: 58, holiOpp: 44, holiMine: 38 }[id] || 44) + (id === 'holiOpp' ? 8 : 20); }
+function setMyTheme(t) {
+  t = Holiday.themeOf(t);
+  if (t === themeNow()) return;
+  prefsSet({ theme: t }); Sound.place();
+  applyThemes();
+  if (screen === 'decorate') renderDecorate();
+  else if (screen === 'battle' && game) { buildBattleBoards(); renderBattle(false); }
+  if (game && game.pushTheme) game.pushTheme();
+  const later = screen === 'battle' && myTheme() !== t;   // this battle keeps the look it started with
+  toast((t === 'tree' ? 'You battle with a Christmas tree' : `You battle with ${Holiday.THEMES[t].name}`) + (later ? ' from your next battle' : ''), 2000);
+}
+for (const box of document.querySelectorAll('.holiPick')) {
+  box.addEventListener('click', e => { const b = e.target.closest('.hpOpt'); if (b) setMyTheme(b.dataset.theme); });
+  box.addEventListener('keydown', e => {   // a radio group: arrow keys move the pick
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+    e.preventDefault();
+    const i = (Holiday.LIST.indexOf(themeNow()) + step + 3) % 3; setMyTheme(Holiday.LIST[i]);
+    const b = box.querySelector(`.hpOpt[data-theme="${Holiday.LIST[i]}"]`); if (b) b.focus();
+  });
+}
+
+/* ---------- the candle calendars: Hanukkah Lights (8 nights) and Kwanzaa Lights (7 days) ---------- */
+// Like the advent calendar: tonight's candle can be lit once, tonight, for one free power-up for the next
+// battle against Frasty. Each calendar shows only during its own festival.
+const Lights = (() => {
+  const litList = () => { const l = prefsGet().lit; return Array.isArray(l) ? l.filter(x => typeof x === 'string') : []; };
+  function current() {
+    const d = new Date(), ks = Holiday.calendarsOn(d); if (!ks.length) return null;
+    return Holiday.calendar(ks[0], d, litList());
+  }
+  function candle(kind, n, lit) {
+    const col = kind === 'h' ? (n % 2 ? 'tb-hkWaxB' : 'tb-hkWax') : { red: 'tb-kwRed', green: 'tb-kwGreen', black: 'tb-kwBlack' }[Holiday.KINARA_COLORS[Holiday.KINARA_ORDER[n - 1]]];
+    let s = `<svg viewBox="0 0 26 40" xmlns="http://www.w3.org/2000/svg">`;
+    if (lit) s += `<circle cx="13" cy="9" r="10" fill="url(#tb-flameGlow)"/><path class="hkFl" d="M13 15 C9 12 10 6 13 1 C16 6 17 12 13 15 Z" fill="url(#tb-flame)"/>`;
+    s += `<path d="M13 16 v-2" stroke="#2a1a10" stroke-width="1.2" stroke-linecap="round"/><rect x="8" y="16" width="10" height="20" rx="3" fill="url(#${col})" stroke="#0c1a33" stroke-width=".8"/>`;
+    return s + `<rect x="4" y="35" width="18" height="4" rx="2" fill="url(#tb-hkGoldH)"/></svg>`;
+  }
+  function card() {
+    const btn = $('btnLights'); if (!btn) return;
+    const cal = current(); btn.hidden = !cal; if (!cal) return;
+    const h = cal.kind === 'h', today = cal.tonight ? cal.days[cal.tonight - 1] : null, ready = !!today && today.state === 'tonight';
+    btn.classList.toggle('kw', !h); btn.classList.toggle('has', ready);
+    $('lightsHead').textContent = h ? 'HANUKKAH LIGHTS' : 'KWANZAA LIGHTS';
+    $('lightsSmall').textContent = !today ? 'Thanks for lighting the candles!'
+      : ready ? (h ? `Light tonight's candle: night ${today.n}` : `Light today's candle: ${today.label}`)
+      : (h ? `Night ${today.n} is lit. See you tomorrow!` : `${today.label} is lit. See you tomorrow!`);
+    $('lightsBadge').hidden = !ready;
+    const k = cal.kind + cal.tonight;
+    if ($('lightsArt').dataset.k !== k) { $('lightsArt').dataset.k = k; $('lightsArt').innerHTML = h ? Art.menorah(Holiday.hanukkahNight(new Date())) : Art.kinara(cal.tonight); }
+  }
+  function render() {
+    const cal = current(); if (!cal) { close(); return; }
+    const h = cal.kind === 'h', today = cal.tonight ? cal.days[cal.tonight - 1] : null;
+    $('lightsOv').querySelector('.lightsCard').classList.toggle('kw', !h);
+    $('lightsTitle').textContent = cal.title.toUpperCase();
+    $('lightsLamp').innerHTML = h ? Art.menorah(Holiday.hanukkahNight(new Date())) : Art.kinara(cal.tonight);
+    const gift = today ? WEAPONS[today.reward].name : '';
+    $('lightsSub').textContent = !today ? 'Hanukkah ends tonight. Thanks for lighting the candles with us!'
+      : today.state === 'tonight' ? (h ? `Night ${today.n} of Hanukkah. Light its candle for a free ${gift} in your next battle against Frasty.`
+        : `Day ${today.n}: ${today.label} (${today.meaning}). Light its candle for a free ${gift} in your next battle against Frasty.`)
+      : (h ? `Tonight's candle is lit. Come back tomorrow for the next night!` : `Today's candle is lit. Come back tomorrow for the next day!`);
+    $('lightsDays').innerHTML = cal.days.map(x => {
+      const what = x.state === 'lit' ? 'Lit' : x.state === 'tonight' ? (h ? 'Light it!' : 'Light it!') : x.date;
+      const label = h ? `${x.label}, ${x.date}` : `Day ${x.n}, ${x.label}: ${x.meaning}, ${x.date}`;
+      return `<button type="button" class="lDay is-${x.state}" data-n="${x.n}" ${x.state === 'tonight' ? '' : 'aria-disabled="true"'} aria-label="${label}${x.state === 'lit' ? ', lit' : x.state === 'tonight' ? ', ready to light' : ''}" title="${h ? x.date : x.meaning}">
+        <i aria-hidden="true">${candle(cal.kind, x.n, x.state === 'lit')}</i><b>${h ? x.label : x.label}</b><small>${h ? what : (x.state === 'lit' || x.state === 'tonight' ? what : x.meaning)}</small></button>`;
+    }).join('');
+  }
+  function light(n) {
+    const cal = current(), x = cal && cal.days[n - 1];
+    if (!x || x.state !== 'tonight') return false;
+    prefsSet({ lit: [...litList(), x.id].slice(-40) });
+    let got = '';
+    try { if (typeof Loadout !== 'undefined') { Loadout.add(x.reward, 1); got = WEAPONS[x.reward].name; } } catch (e) { console.warn('Lights: could not save the power-up', e); }
+    Sound.place(); render(); card();
+    const el = $('lightsDays').querySelector(`.lDay[data-n="${n}"]`); if (el && Juice.unlock) Juice.unlock(el, { text: false });
+    $('lightsDone').focus();   // the lit candle's button was redrawn: keep the keyboard inside the dialog
+    toast(got ? `${got} saved for your next battle against Frasty!` : 'Candle lit!', 2400);
+    return true;
+  }
+  function open() { if (!current()) return; render(); $('lightsOv').classList.add('show'); const t = $('lightsDays').querySelector('.is-tonight') || $('lightsDone'); t.focus(); }
+  function close() { $('lightsOv').classList.remove('show'); card(); }
+  $('btnLights').onclick = open;
+  $('lightsX').onclick = close; $('lightsDone').onclick = close;
+  $('lightsOv').addEventListener('click', e => { if (e.target === $('lightsOv')) close(); const d = e.target.closest('.lDay'); if (d) light(+d.dataset.n); });
+  $('lightsOv').addEventListener('keydown', e => { if (e.key === 'Escape') close(); else trapTab(e, $('lightsOv')); });
+  return { card, open, close, render, light, current };
+})();
+applyThemes(); Lights.card();
 
 /* ---------- lobby ---------- */
 // PLAYER is the stand-in for "no name yet": it is never stored or shown in the name box, so the YOUR NAME hint stays.
@@ -8900,7 +9663,8 @@ function remaining(type) { return PIECES[type].count - pieces.filter(p => p.type
 function renderPicker() {
   $('picker').innerHTML = ORDER.map(t => {
     const left = remaining(t);
-    return `<div class="slot ${t === selected && left ? 'on' : ''} ${left ? '' : 'off'}" data-t="${t}" role="button" aria-label="${PIECES[t].name}, ${left} left">${Art.pickerIcon(t)}<span class="n">${left}</span><span class="lab">${PIECES[t].name}</span></div>`;
+    const nm = pName(t, myTheme());
+    return `<div class="slot ${t === selected && left ? 'on' : ''} ${left ? '' : 'off'}" data-t="${t}" role="button" aria-label="${nm}, ${left} left">${Art.pickerIcon(t, myTheme())}<span class="n">${left}</span><span class="lab">${nm}</span></div>`;
   }).join('');
 }
 $('picker').addEventListener('click', e => { const p = e.target.closest('.slot'); if (!p || locked()) return; selected = p.dataset.t; renderPicker(); });
@@ -8923,7 +9687,7 @@ function showGhost(r, c) {
 }
 function locked() { const m = game && game.match; return !!(m && (game.seat === 'A' ? m.a_ready : m.b_ready)); }
 function renderDecorate() {
-  clearGhost(); renderPicker();
+  applyThemes(); clearGhost(); renderPicker();
   const b = $('decBoard'); b.innerHTML = '';
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
     const cell = document.createElement('div'); cell.className = 'cell'; placeInGrid(cell, r, c);
@@ -8935,8 +9699,11 @@ function renderDecorate() {
   $('decOpp').textContent = oppName(); $('decAva').innerHTML = oppAvatar();
   const m = game && game.match;
   if (locked()) { $('decStatus').textContent = `You're ready. Waiting for ${oppName()} to decorate…`; $('decPill').textContent = 'Ready!'; }
-  else { $('decStatus').textContent = done ? 'Looking festive! Tap READY when you like it.' : `Tap the tree to hang the ${PIECES[selected].name}. Tap a decoration to take it down. ${BOARD_CELLS - placed} ${BOARD_CELLS - placed === 1 ? 'spot' : 'spots'} left.`; $('decPill').textContent = 'Decorate!'; }
+  else { const tree = myTheme() === 'tree', nm = pName(selected, myTheme()), left = `${BOARD_CELLS - placed} ${BOARD_CELLS - placed === 1 ? 'spot' : 'spots'} left.`;
+    $('decStatus').textContent = done ? 'Looking festive! Tap READY when you like it.' : tree ? `Tap the tree to hang the ${nm}. Tap a decoration to take it down. ${left}` : `Tap the table to set out the ${nm}. Tap one to pick it back up. ${left}`; $('decPill').textContent = 'Decorate!'; }
   b.classList.toggle('locked', locked());
+  $('decRibbon').textContent = 'Your ' + Holiday.boardWord(myTheme());
+  if (game && game.pushTheme) game.pushTheme();
   if (m && game.kind === 'online') {
     $('decSub').textContent = m.code ? 'Match code ' + m.code : (store.get(LS_ONLINE) ? 'Your other battles stay in MY BATTLES' : 'Not sent yet');
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
@@ -9000,7 +9767,7 @@ function goDecorate() { setScreen('decorate'); renderDecorate(); }
 
 /* ---------- battle ---------- */
 function buildBattleBoards() {
-  const b = $('batBoard'); b.innerHTML = ''; delete b.dataset.revealed;
+  const b = $('batBoard'); b.innerHTML = ''; delete b.dataset.revealed; b.dataset.theme = oppTheme(game && game.match);
   // A real grid (rows of gridcells) so screen readers hand the arrow keys to the board.
   // Each row wrapper is display:contents, so the spots still sit straight in the board's CSS grid.
   for (let r = 0; r < SIZE; r++) {
@@ -9029,6 +9796,7 @@ const KIT_WORDS = {
   firework: 'Blasts a 3 by 3 square.',
   blaster: 'Fires 3 snowballs across a row: the spot and one each side.',
   santa: 'Land 3 hits in a row to call Santa. A hit knocks off the whole decoration.',
+  super: 'Land 3 hits in a row for a Super Strike. A hit knocks off the whole piece.',
 };
 function showKit() {
   if (!game || !game.match) return;
@@ -9038,7 +9806,7 @@ function showKit() {
   const list = ['snowball', 'tinsel', 'wreath', 'firework', 'blaster', 'santa'].filter(w => w === 'snowball' || w === 'santa' || charges(m, w) > 0);
   $('kitList').innerHTML = list.map(w => {
     const n = w === 'snowball' ? '' : w === 'santa' ? (charges(m, w) ? ` ×${charges(m, w)}` : '') : ` ×${charges(m, w)}`;
-    return `<li>${Art.weaponIcon(w)}<div><b>${WEAPONS[w].name}${n}</b><span>${KIT_WORDS[w]}</span></div></li>`;
+    return `<li>${Art.weaponIcon(w)}<div><b>${WEAPONS[w].name}${n}</b><span>${KIT_WORDS[w === 'santa' && myTheme() !== 'tree' ? 'super' : w]}</span></div></li>`;
   }).join('');
   $('kitOv').classList.add('show'); clockPause(); $('kitGo').focus();
 }
@@ -9094,8 +9862,8 @@ function renderWeapons(m, myTurn) {
   }
   const W = WEAPONS[nextAction];
   $('tip').textContent = !myTurn ? '' : nextAction === 'snowball'
-    ? (tryW ? `Tap ${oppName()}'s tree to throw a snowball, or tap ${WEAPONS[tryW].name} to try it.` : `Tap ${oppName()}'s tree to throw.`)
-    : `${W.name}: ${W.tip} Now tap ${oppName()}'s tree.`;
+    ? (tryW ? `Tap ${oppName()}'s ${boardWord(oppTheme(m))} to throw a snowball, or tap ${WEAPONS[tryW].name} to try it.` : `Tap ${oppName()}'s ${boardWord(oppTheme(m))} to throw.`)
+    : `${W.name}: ${W.tip} Now tap ${oppName()}'s ${boardWord(oppTheme(m))}.`;
   const left = Math.max(0, Math.min(TURN_AMMO, m.ammo | 0)), am = $('ammo');
   am.innerHTML = myTurn ? Array.from({ length: TURN_AMMO }, (_, i) => `<i class="${i < left ? '' : 'used'}"></i>`).join('') : '';
   if (myTurn) am.setAttribute('aria-label', `${left} ${left === 1 ? 'throw' : 'throws'} left this turn`); else am.removeAttribute('aria-label');
@@ -9104,21 +9872,25 @@ $('weapons').addEventListener('click', e => {
   const s = e.target.closest('.slot'); if (!s || !game) return;
   const m = game.match, myTurn = m.turn === game.seat && !m.over, w = s.dataset.w;
   if (!myTurn) return;
-  if (charges(m, w) < 1) { toast(w === 'santa' ? 'Land 3 hits in a row to call Santa.' : `No ${WEAPONS[w].name} left.`); return; }
+  if (charges(m, w) < 1) { toast(w === 'santa' ? (myTheme() === 'tree' ? 'Land 3 hits in a row to call Santa.' : 'Land 3 hits in a row for a Super Strike.') : `No ${WEAPONS[w].name} left.`); return; }
   nextAction = nextAction === w ? 'snowball' : w; Sound.place(); renderBattle(false);
-  if (nextAction !== 'snowball' && !usedWeapons().includes(w)) toast(`${WEAPONS[w].name}: ${WEAPONS[w].tip} Now tap ${oppName()}'s tree.`, 3200);
+  if (nextAction !== 'snowball' && !usedWeapons().includes(w)) toast(`${WEAPONS[w].name}: ${WEAPONS[w].tip} Now tap ${oppName()}'s ${boardWord(oppTheme(m))}.`, 3200);
 });
 function renderBattle(animate = true) {
   if (!game || screen !== 'battle') return;
   const m = game.match, me = game.seat, op = oppOf(me);
   const myShots = shotsOf(m, me), theirShots = shotsOf(m, op);
-  const b = $('batBoard');
+  const b = $('batBoard'), ot = oppTheme(m), mt = myTheme();
+  // The friend switched how they battle (or we just learned it): redraw their board in it. The loop below marks every throw again.
+  if (b.dataset.theme !== ot) buildBattleBoards();
+  applyThemes();
+  if (game.pushTheme) game.pushTheme();
   const fresh = myShots.slice(animate ? seen[me] : myShots.length);
   for (const s of myShots) {
     const cell = b.querySelector(`[data-k="${s.k}"]`); if (!cell || !cell.classList.contains('open')) continue;
     cell.classList.remove('open'); cell.classList.add(s.hit ? 'hit' : 'miss');
-    cell.innerHTML = `<div class="spr">${s.hit ? Art.hitSprite(s.t, s.n) : Art.missMark()}</div>`;
-    cell.setAttribute('aria-label', `${coord(s.k)}, ${s.hit ? `hit${PIECES[s.t] ? ': ' + PIECES[s.t].name : ''}` : 'miss'}`);
+    cell.innerHTML = `<div class="spr">${s.hit ? Art.hitSprite(s.t, s.n, ot) : Art.missMark()}</div>`;
+    cell.setAttribute('aria-label', `${coord(s.k)}, ${s.hit ? `hit${PIECES[s.t] ? ': ' + pName(s.t, ot) : ''}` : 'miss'}`);
   }
   const mb = $('mineBoard');
   mb.querySelectorAll('.marks').forEach(x => x.remove());
@@ -9131,7 +9903,7 @@ function renderBattle(animate = true) {
   if (m.over && m.reveal && !b.dataset.revealed) {
     b.dataset.revealed = '1';
     const hitSet = new Set(myShots.filter(x => x.hit).map(x => x.k));
-    fatPieces(m.reveal[op.toLowerCase()]).forEach(p => { const el = pieceEl(p, p.cells.every(k => hitSet.has(k)) ? 'sunk' : ''); el.setAttribute('aria-hidden', 'true'); b.appendChild(el); });
+    fatPieces(m.reveal[op.toLowerCase()]).forEach(p => { const el = pieceEl(p, p.cells.every(k => hitSet.has(k)) ? 'sunk' : '', ot); el.setAttribute('aria-hidden', 'true'); b.appendChild(el); });
     $('oppBox').classList.remove('frost');
   }
   const theirFresh = theirShots.slice(animate ? seen[op] : theirShots.length);
@@ -9151,8 +9923,8 @@ function renderBattle(animate = true) {
   $('btnEndTurn').disabled = !myTurn;
   b.classList.toggle('aim', myTurn); b.classList.toggle('locked', !myTurn);
   $('oppBox').classList.toggle('waiting', !myTurn && !m.over);
-  const mine = myName(); setRibbon($('mineRibbon'), !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your Tree' : `${mine}'s Tree`));
-  setRibbon($('oppRibbon'), `${oppName()}'s Tree`);
+  const mine = myName(), mw = Holiday.boardWord(mt); setRibbon($('mineRibbon'), !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your ' + mw : `${mine}'s ${mw}`));
+  setRibbon($('oppRibbon'), `${oppName()}'s ${Holiday.boardWord(ot)}`);
   $('btnNudge').hidden = !(game.kind === 'online' && !myTurn && !m.over);
   b.classList.toggle('teach', myTurn && myShots.length === 0 && game.kind === 'cpu' && !(REC_MODE && !game.timed) && !(prefsGet().taught));
   if (myShots.length && !prefsGet().taught) prefsSet({ taught: true });
@@ -9189,12 +9961,13 @@ function playFx(box, shots, mine, streak) {
   const tx = rect.left + ccen * cw, ty = rect.top + cr * cw;
   const ease = 'cubic-bezier(.3,.7,.4,1)';
   let delay = 380;
+  const throwerTheme = mine ? myTheme() : oppTheme(game && game.match), targetTheme = mine ? oppTheme(game && game.match) : myTheme();
   if (a === 'santa') {
     const sw = Math.min(innerWidth * .8, 340), sh = sw * 220 / 300;
     const from = mine ? -sw : innerWidth;
-    fxEl(Art.santaFly(), tx - sw * .85, ty - sh * .55, sw, sh, [{ transform: `translate(${from - tx}px,-120px) scaleX(${mine ? 1 : -1})` }, { transform: `translate(0,0) scaleX(${mine ? 1 : -1})`, offset: .55 }, { transform: `translate(${mine ? innerWidth : -innerWidth}px,-160px) scaleX(${mine ? 1 : -1})`, opacity: .9 }], 1500, 'linear');
+    fxEl(throwerTheme === 'tree' ? Art.santaFly() : Art.superFly(), tx - sw * .85, ty - sh * .55, sw, sh, [{ transform: `translate(${from - tx}px,-120px) scaleX(${mine ? 1 : -1})` }, { transform: `translate(0,0) scaleX(${mine ? 1 : -1})`, offset: .55 }, { transform: `translate(${mine ? innerWidth : -innerWidth}px,-160px) scaleX(${mine ? 1 : -1})`, opacity: .9 }], 1500, 'linear');
     setTimeout(() => { const bs = cw * 3.2; fxEl(Art.burst(), tx - bs / 2, ty - bs / 2, bs, bs, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], 700); }, 800);
-    Sound.santa(); delay = 850;
+    if (throwerTheme === 'tree') Sound.santa(); else Sound.firework(); delay = 850;
   } else if (a === 'firework') {
     const size = cw * 4.2;
     fxEl(Art.firework(), tx - size / 2, ty - size / 2, size, size, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1)', opacity: 1, offset: .6 }, { transform: 'scale(1.15)', opacity: 0 }], 900);
@@ -9216,17 +9989,17 @@ function playFx(box, shots, mine, streak) {
     fxEl(Art.snowball(), tx - size / 2, ty - size / 2, size, size, [{ transform: `translate(${sx - tx}px,${sy - ty}px) scale(1.7)` }, { transform: `translate(${(sx - tx) / 2}px,${(sy - ty) / 2 - 90}px) scale(1.25)`, offset: .5 }, { transform: 'translate(0,0) scale(.8)' }], 380);
     Juice.throw([sx, sy], [tx, ty], { dur: 380 });
   }
-  if (mine && a !== 'snowball') banner(a === 'santa' ? 'SANTA STRIKE!' : WEAPONS[a].name + '!', 'green');
+  if (mine && a !== 'snowball') banner(a === 'santa' ? WEAPONS.santa.name.toUpperCase() + '!' : WEAPONS[a].name + '!', 'green');
   setTimeout(() => {
     const types = shots.filter(x => x.hit).map(x => x.t), best = ['top', 'lig', 'gar', 'orn'].find(t => types.includes(t));
     if (hits && navigator.vibrate) navigator.vibrate(best === 'top' ? [30, 40, 60] : 30);
     Juice.landShots(box, shots, { mine, streak, lastHits: game && game.match ? shotsOf(game.match, mine ? game.seat : oppOf(game.seat)).filter(x => x.hit).map(x => x.k) : null });
     const close = !hits && mine && soClose(shots);
     const who = mine ? '' : oppName() + ' ';
-    if (a === 'santa' && hits) banner('DIRECT HIT!', 'red', mine ? `Whole ${PIECES[shots[0].t].name} knocked down` : `${oppName()} knocked your ${PIECES[shots[0].t].name}`);
-    else if (hits) banner(hits > 1 ? `${hits} HITS!` : 'HIT!', 'hit', mine ? coord(shots[0].k) : `${who}hit your tree`);
+    if (a === 'santa' && hits) banner('DIRECT HIT!', 'red', mine ? `Whole ${pName(shots[0].t, targetTheme)} knocked down` : `${oppName()} knocked your ${pName(shots[0].t, targetTheme)}`);
+    else if (hits) banner(hits > 1 ? `${hits} HITS!` : 'HIT!', 'hit', mine ? coord(shots[0].k) : `${who}hit your ${boardWord(targetTheme)}`);
     else banner(close ? 'SO CLOSE!' : 'MISS', 'miss', mine ? (close ? `Something is hiding right next to ${coord(shots[0].k)}` : coord(shots[0].k)) : `${who}missed`);
-    if (hits && streak > 0 && streak % 3 === 0) banner('3 IN A ROW!', 'green', mine ? 'Santa is ready to fly' : `${oppName()} called Santa`);
+    if (hits && streak > 0 && streak % 3 === 0) banner('3 IN A ROW!', 'green', throwerTheme === 'tree' ? (mine ? 'Santa is ready to fly' : `${oppName()} called Santa`) : (mine ? 'Super Strike is ready' : `${oppName()} has a Super Strike`));
   }, delay);
 }
 // "So close!" only when the board really has an unknocked decoration touching the miss.
@@ -10294,6 +11067,7 @@ const _goLobby1 = goLobby;
 var linkedLater = null, Notes = null;   // a link opened offline whose connection came back mid-battle: opens on the home screen
 goLobby = () => {
   _goLobby1(); renderModes(); HeroScene.wake(); setTimeout(revealNext, 450); if (Install) Install.paint(); if (Notes) Notes.onLobby();
+  applyThemes(); Lights.card();   // the date may have moved on: tonight's candles, and the candle calendar
   if (linkedLater && navigator.onLine !== false) { const f = linkedLater; linkedLater = null; setTimeout(() => { if (screen === 'lobby') f(); else linkedLater = f; }, 0); }
 };
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(paintModeArt, e => { console.warn('Fonts did not load', e); paintModeArt(); });
@@ -11348,7 +12122,7 @@ var Profile = (() => {
   };
 })();
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
-Profile.rules.union.push('wDays', 'seenUnl', 'usedW');
+Profile.rules.union.push('wDays', 'seenUnl', 'usedW', 'lit');   // lit: candles lit, never undone by a sync
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
 Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');
@@ -15154,6 +15928,7 @@ var Studio = (() => {
     const d = await g.rpc('tree_create_match', { p_name: myName() });
     g.seat = d.seat; g.token = d.token; g.match = d.match;
     g.pieces = clone(pieces);
+    try { await g.pushTheme(); } catch (e) { console.warn('Studio: theme before ready', e); }
     g.accept(await g.rpc('tree_ready_up', { p_code: g.match.code, p_token: g.token, p_pieces: pieces.map(p => ({ type: p.type, r: p.r, c: p.c, vert: !!p.vert, hue: p.hue | 0 })) }));
     await g.rpc('tree_set_invite', { p_code: g.match.code, p_token: g.token, p_style: bragStyle(look), p_note: BRAG_NOTE, p_opening: null });
     g.inviteSent = true; g.save();           // the home screen shows CHALLENGE SENT: WAITING, and RESUME opens it
