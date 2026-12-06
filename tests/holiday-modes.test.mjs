@@ -151,7 +151,7 @@ test('kind words: no Hebrew text, and none of the words the owner never uses', (
 
 test('candles lit sync as a union, the candle card counts as an open dialog, and a newer pick is saved after an in-flight one', () => {
   const g = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  assert.match(g, /Profile\.rules\.union\.push\('wDays', 'seenUnl', 'usedW', 'lit'\)/);
+  assert.match(g, /Profile\.rules\.union\.push\('wDays', 'seenUnl', 'usedW', 'lit', 'counted'\)/);
   assert.match(g, /#myBattles\.show, #lightsOv\.show,/);
 });
 
