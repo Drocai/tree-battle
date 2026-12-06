@@ -7742,10 +7742,19 @@ class RemoteGame {
   async nudge() { const r = await this.rpc('tree_nudge', { p_code: this.match.code, p_token: this.token }); this.accept(r); this.emit(); return !!(r && r.pinged); }
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
   async setInvite(style, note, opening) { return this.rpc('tree_set_invite', { p_code: this.match.code, p_token: this.token, p_style: style, p_note: note, p_opening: opening || null }); }
-  async refresh() {
-    if (this.draftName != null || this.stopped || this._ref || (typeof document !== 'undefined' && document.hidden)) return;
+  // now: read even while the page is hidden (a live update, or a throw that may have landed). A read asked for
+  // while one is on its way runs again right after, so no update is missed.
+  async refresh(now) {
+    if (this.draftName != null || this.stopped || (!now && typeof document !== 'undefined' && document.hidden)) return;
+    if (this._ref) { this._more = true; return; }
     this._ref = true;
-    try { const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token }); if (!this.stopped && this.accept(m, true)) this.emit(); } catch (e) { console.warn('TB refresh failed', e); }
+    try {
+      do {
+        this._more = false;
+        const m = await this.rpc('tree_get_match', { p_code: this.match.code, p_token: this.token });
+        if (!this.stopped && this.accept(m, true)) this.emit();
+      } while (this._more && !this.stopped);
+    } catch (e) { console.warn('TB refresh failed', e); }
     this._ref = false;
   }
   async create(name) { this.bind(await this.rpc('tree_create_match', { p_name: name })); return this.match; }
@@ -7775,14 +7784,18 @@ class RemoteGame {
     g.match = data; g.inviteSent = inviteWent(s, data); g.subscribe(); return g;
   }
   async subscribe() {
+    if (this.stopped) return;   // stopped before it could start listening: stay stopped
     const sb = await this.client();
+    if (this.stopped) return;
     if (this.ch) await sb.removeChannel(this.ch);
     // Live: the server broadcasts every change on tb:<code>. Polling covers dropped
     // connections and phones waking up, so a match can sit for hours like a text thread.
     this.ch = sb.channel('tb:' + this.match.code)
-      .on('broadcast', { event: 'match' }, p => { if (!this.stopped && p && p.payload && this.accept(p.payload, true)) this.emit(); })
+      // A broadcast is only a nudge to read the battle again: anyone can send on a public channel, so its
+      // contents are never taken as the battle itself.
+      .on('broadcast', { event: 'match' }, () => { if (!this.stopped) this.refresh(true); })
       .subscribe();
-    clearInterval(this.poll); this.stopped = false;
+    clearInterval(this.poll);
     this.poll = setInterval(() => this.refresh(), 5000);
     if (!this._vis) { this._vis = () => { if (!document.hidden) this.refresh(); }; document.addEventListener('visibilitychange', this._vis); }
   }
@@ -7831,7 +7844,7 @@ class RemoteGame {
     this.accept(await this.rpc('tree_take_turn', { p_code: this.match.code, p_token: this.token, p_target: target, p_action: action }));
     this.emit(); return this.match;
   }
-  async stop() { this.stopped = true; clearInterval(this.poll); if (this._vis) { document.removeEventListener('visibilitychange', this._vis); this._vis = null; } try { const sb = await this.client(); if (this.ch) await sb.removeChannel(this.ch); } catch (e) { console.warn('TB channel close failed', e); } }
+  async stop() { this.stopped = true; clearInterval(this.poll); if (this._vis) { document.removeEventListener('visibilitychange', this._vis); this._vis = null; } const ch = this.ch; this.ch = null; try { const sb = await this.client(); if (ch) await sb.removeChannel(ch); } catch (e) { console.warn('TB channel close failed', e); } }
   emit() { if (this.onUpdate) this.onUpdate(this.match); }
 }
 
@@ -9590,6 +9603,20 @@ async function clockTick() {
   catch (e) { console.warn('TB timed endturn failed', e); toast(plainErr(e, 'That turn did not go through. Try again.'), 2000); }
   busy = false;
 }
+// Results counted on this player, by battle code and seat. Synced with the player (a union), so a second tab
+// or device never pays a result twice, and a result first seen later (the friend landed the last hit while
+// this phone was away) still counts once. COUNT_FROM: battles that ended before this list existed were
+// already counted the old way, so they stay view-only.
+const Counted = (() => {
+  const COUNT_FROM = Date.parse('2026-12-06T06:00:00Z'), MAX = 80;
+  const key = g => (g && g.kind === 'online' && g.match && g.match.code && g.seat) ? battleKey(g.match.code) + ':' + g.seat : '';
+  const list = () => { const v = prefsGet().counted; return Array.isArray(v) ? v : []; };
+  const has = g => { const k = key(g); return !!k && list().includes(k); };
+  const add = g => { const k = key(g); if (!k) return; const l = list(); if (!l.includes(k)) prefsSet({ counted: l.concat(k).slice(-MAX) }); };
+  // A friend result opened after it ended: count it if it ended since the list began and isn't counted yet.
+  const due = g => { const m = g && g.match, t = m && Date.parse(m.updated_at || ''); return !!key(g) && !!(m && m.over) && !has(g) && t >= COUNT_FROM; };
+  return { has, add, due, key };
+})();
 // online: open the friend match first (a seat link just brought it here).
 // quiet: say nothing when there is no match to open, and answer false so the caller can do something else.
 async function resumeGame(online, quiet) {
@@ -9599,8 +9626,11 @@ async function resumeGame(online, quiet) {
     if (!g && ONLINE) g = await RemoteGame.resume();
     if (!g) { if (quiet) return false; toast('Nothing to resume'); goLobby(); return false; }
     attach(g); pieces = g.pieces || [];
-    // Opened after it ended (My Battles, RESUME, a reload): the result is shown, never counted again.
-    g.viewOnly = !!(g.match && g.match.over);
+    // Back before READY (joined, or asked for a rematch, then left): start from their own tree again.
+    if (!pieces.length && g.kind === 'online' && g.match && !(g.seat === 'A' ? g.match.a_ready : g.match.b_ready)) pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces();
+    // Opened after it ended (My Battles, RESUME, a reload): counted once if it hasn't been (the friend
+    // landed the last hit while this phone was away), otherwise shown, never counted again.
+    g.viewOnly = !!(g.match && g.match.over) && !Counted.due(g);
     if (typeof MM !== 'undefined' && MM.isRandom(g)) MM.adopt(g.match);
     const m = g.match, mine = g.seat === 'A' ? m.a_ready : m.b_ready;
     seen.A = shotsOf(m, 'A').length; seen.B = shotsOf(m, 'B').length;
@@ -9609,7 +9639,7 @@ async function resumeGame(online, quiet) {
     return true;
   } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not open that match. Try again.'), 2200); return null; }   // null: failed, still saved
 }
-$('btnResume').onclick = () => resumeGame(false);
+$('btnResume').onclick = () => resumeGame($('btnResume').dataset.online === '1');
 // One way into a friend dare: the home card, the /c link and the victory screen.
 // tree: the decorations to start from (the tree they just played), or nothing for their saved tree.
 // The sender's name goes on the invite when the match is made, so ask for it first if there is none.
@@ -10051,7 +10081,11 @@ $('batBoard').addEventListener('click', async e => {
   if (!AREA_WEAPONS.includes(nextAction) && !cell.classList.contains('open')) return;
   busy = true;
   try { const used = nextAction; await game.takeTurn(k, used); markWeaponUsed(used); nextAction = 'snowball'; renderBattle(); }
-  catch (err) { console.warn('TB action failed', err); toast(plainErr(err, 'That throw did not go through. Try again.'), 2000); }
+  catch (err) {
+    console.warn('TB action failed', err); toast(plainErr(err, 'That throw did not go through. Try again.'), 2000);
+    // The server may have taken it anyway (a dropped connection): show what really happened before another throw.
+    if (game && game.refresh) { try { await game.refresh(true); renderBattle(); } catch (e) { console.warn('TB recheck failed', e); } }
+  }
   busy = false;
 });
 $('btnEndTurn').onclick = async () => {
@@ -10078,7 +10112,9 @@ function showResult(m) {
   const me = game.seat, win = m.over.winner === me, s = me.toLowerCase();
   const shots = shotsOf(m, me).length, hits = m[s + '_hits'], acc = shots ? Math.round(hits / shots * 100) : 0;
   const starsN = win ? (acc >= 45 ? 3 : acc >= 32 ? 2 : 1) : 0;
-  const view = !!game.viewOnly;   // an old result opened again: show it, count nothing
+  // An old result opened again, or one another tab or device already counted: show it, count nothing.
+  const view = !!game.viewOnly || Counted.has(game);
+  Counted.add(game);
   const won = (typeof Defense !== 'undefined' && Defense.reward(game)) || (win ? { xp: 250, coins: 100, gifts: 2 } : { xp: 100, coins: 40, gifts: 1 });
   const rew = view ? { xp: 0, coins: 0, gifts: 0 } : won;
   const p = profile(), pl = played();
@@ -10115,7 +10151,7 @@ function showResult(m) {
     Locker.afterBattle({ win });
     if (window.Saga) Saga.onResult(m);
   }
-  game.clear();
+  if (game.kind === 'online' && game.match && game.match.code) RemoteGame.forget({ code: game.match.code, token: game.token }); else game.clear();
   if (!view) {
     const lvBefore = Math.floor(p.xp / LEVEL_XP) + 1, lvAfter = Math.floor((p.xp + rew.xp) / LEVEL_XP) + 1;
     const coinsTo = { from: $('resultTitle'), to: $('rCoins'), n: rew.coins, start: 0 };
@@ -10271,8 +10307,8 @@ $('btnAgain').onclick = async () => {
       const g = new RemoteGame(); g.match = old.match; g.token = old.token;
       const d = await g.rematch();
       await old.stop(); attach(g); g.rematchOf = opp; g.mm = typeof MM !== 'undefined' && MM.isRandom(old); g.bind(d); if (g.mm) MM.adopt(g.match);
-      $('overlay').classList.remove('show'); pieces = autoPieces(); goDecorate(); Sound.bells();
-      toast(d.seat === 'A' ? `Rematch! Decorate, then ${opp} taps REMATCH to join` : `Rematch on vs ${opp}!`, 2400);
+      $('overlay').classList.remove('show'); pieces = (typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces(); goDecorate(); Sound.bells();
+      toast(d.seat === 'A' ? `Rematch! Decorate, then ${opp} taps JOIN to play` : `Rematch on vs ${opp}!`, 2400);
     } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the rematch. Try again.'), 2400); }
     busy = false; return;
   }
@@ -10427,7 +10463,10 @@ $('ivCopy').onclick = async () => {
 
 /* friend */
 let ivInfo = null;
-const ivSleep = ms => new Promise(r => setTimeout(r, ms));
+// A tap on the opening show skips to ACCEPT: every wait in it ends at once.
+let ivSkip = false; const ivWake = new Set();
+const ivSleep = ms => ivSkip ? Promise.resolve() : new Promise(r => { const t = setTimeout(() => { ivWake.delete(w); r(); }, ms), w = () => { clearTimeout(t); r(); }; ivWake.add(w); });
+$('ivOpenBody').addEventListener('click', () => { if (!$('ivMont') || ivSkip) return; ivSkip = true; for (const w of [...ivWake]) w(); ivWake.clear(); });
 // The invite link sits in the text thread, so it is the natural way back into a friend match.
 // When this phone already holds a seat in that match, open the match, not the invite ("two players" would be wrong).
 const sameCode = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === String(b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -10464,7 +10503,7 @@ async function openInvite(code) {
 }
 
 async function ivMontage(from) {
-  Sound.unlock();
+  Sound.unlock(); ivSkip = false;
   $('ivNext').classList.add('ivHide');
   const info = ivInfo;
   $('ivOpenHead').textContent = `${from}'s tree`;
@@ -10753,16 +10792,18 @@ function wireKeep(box) {
 wireKeep($('ivKeep')); wireKeep($('lobbyKeep'));
 async function lobbyResume() {
   const s0 = store.get(LS_ONLINE), btn = $('btnResume');
-  btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
+  btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true; delete btn.dataset.online;
   if (!ONLINE || !s0 || !s0.code) return;
   try {
     const g = new RemoteGame(), m = await g.rpc('tree_get_match', { p_code: s0.code, p_token: s0.token });
     if (screen !== 'lobby' || !m || !sameSaved(s0)) return;   // a newer match was saved while this one was being checked
-    const opp = (s0.seat === 'A' ? m.b_name : m.a_name) || 'your friend';
-    btn.hidden = false;
-    if (m.over) btn.textContent = `SEE RESULT VS ${opp}`;
-    else if (!m.b_name) btn.textContent = inviteWent(s0, m) ? 'CHALLENGE SENT: WAITING' : 'FINISH YOUR DARE';
-    else if (m.a_ready && m.b_ready && m.turn === s0.seat) { btn.textContent = `YOUR TURN VS ${opp}!`; btn.classList.add('resumeTurn'); }
+    const st = battleState(s0.seat, m, inviteWent(s0, m)), opp = st.opp || 'your friend';
+    btn.hidden = false; btn.dataset.online = '1';   // the button opens the friend battle it names
+    if (st.k === 'over') btn.textContent = `SEE RESULT VS ${opp}`;
+    else if (st.k === 'waiting') btn.textContent = 'CHALLENGE SENT: WAITING';
+    else if (st.k === 'draft') btn.textContent = 'FINISH YOUR DARE';
+    else if (st.k === 'mine' && st.decorate) { btn.textContent = `DECORATE VS ${opp}`; btn.classList.add('resumeTurn'); }
+    else if (st.k === 'mine') { btn.textContent = `YOUR TURN VS ${opp}!`; btn.classList.add('resumeTurn'); }
     else btn.textContent = `${opp}'S TURN: OPEN MATCH`;
     $('lobbyKeep').hidden = !(FRAMED && !m.over && s0.token);
   } catch (e) { console.warn('TB lobby match check failed', e); if (/not in this match|No match/.test(e.message) && sameSaved(s0)) { store.del(LS_ONLINE); } }
@@ -10841,7 +10882,7 @@ setInterval(async () => {
   if (typeof Profile === 'undefined' || !Profile.me()) return;
   nudgeWatchBusy = true;
   try {
-    if (screen === 'lobby') await battlesHome(true);
+    if (screen === 'lobby') { await battlesHome(true); if (screen === 'lobby') lobbyResume(); }   // RESUME stays in step with My Battles
     else announceNudges((await battleList(true)).filter(r => r.k !== 'over'));   // in a battle, solo or online
   } catch (e) { console.warn('TB nudge check failed', e); }
   nudgeWatchBusy = false;
@@ -10889,8 +10930,11 @@ async function openBattle(code) {
   // Opened from its row: the nudge it showed counts as seen (also when the battle opens on decorating).
   const fn = freshNudge(r); if (fn) NudgeSeen.set(r.s.code, r.s.seat, fn);
   const cur = store.get(LS_ONLINE);
+  // A finished battle is opened without taking RESUME's place, so the battle being played keeps it.
+  const done = r.k === 'over' && cur && cur.code && battleKey(cur.code) !== battleKey(code);
   if (!(cur && battleKey(cur.code) === battleKey(code) && cur.token === r.s.token)) store.set(LS_ONLINE, r.s);
   const ok = await resumeGame(true, true);
+  if (done) store.set(LS_ONLINE, cur);
   if (ok === false) { toast('That battle is gone. It may have ended long ago.', 2400); goLobby(); }
 }
 // The words over a shared card's picture, from the names the server kept. Null when there's nothing to say.
@@ -11271,6 +11315,7 @@ var Profile = (() => {
     const np = isObj(newer.prefs) ? newer.prefs : {}, op = isObj(older.prefs) ? older.prefs : {};
     const p = { ...op, ...np };
     for (const k of rules.union) if (Array.isArray(np[k]) || Array.isArray(op[k])) p[k] = uniq([...(Array.isArray(np[k]) ? np[k] : []), ...(Array.isArray(op[k]) ? op[k] : [])]);
+    if (Array.isArray(p.counted) && p.counted.length > 120) p.counted = p.counted.slice(-120);   // keeps the save small
     for (const k of rules.max) if (typeof np[k] === 'number' || typeof op[k] === 'number') p[k] = Math.max(num(np[k]), num(op[k]));
     for (const k of rules.maxObj) if (isObj(np[k]) || isObj(op[k])) {
       const a = isObj(op[k]) ? op[k] : {}, b = isObj(np[k]) ? np[k] : {}, o = { ...a, ...b };
@@ -12125,7 +12170,7 @@ var Profile = (() => {
   };
 })();
 // Locker progress lives in prefs too: World Tree days and seen reveals only grow, owned rooms/toppers/lights are never lost.
-Profile.rules.union.push('wDays', 'seenUnl', 'usedW', 'lit');   // lit: candles lit, never undone by a sync
+Profile.rules.union.push('wDays', 'seenUnl', 'usedW', 'lit', 'counted');   // lit: candles lit; counted: results paid. Never undone by a sync
 Profile.rules.max.push('invSent', 'wHits');
 // Push notes are tied to this browser, so they never travel with the player.
 Profile.rules.localOnly.push('raidPush', 'raidPushEp', 'raidPushFor', 'raidAskAt', 'raidAskN');

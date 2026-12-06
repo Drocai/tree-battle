@@ -14,14 +14,14 @@ const pick = (startMark, endMark) => {
 const profileSrc = pick('var Profile = (() => {', '\n})();\n');
 const Profile = (() => { globalThis.toast = () => {}; return new Function(profileSrc + '\nreturn Profile;')(); })();
 
-test('a battle that was already over when opened is marked view-only', () => {
+test('a battle that was already over when opened is view-only, unless its result is still due on this player', () => {
   const body = pick('async function resumeGame(online, quiet) {', '\n}\n');
-  assert.match(body, /attach\(g\);[^\n]*\n[^\n]*\n\s*g\.viewOnly = !!\(g\.match && g\.match\.over\);/);
+  assert.match(body, /g\.viewOnly = !!\(g\.match && g\.match\.over\) && !Counted\.due\(g\);/);
 });
 
 test('a view-only result pays nothing and records nothing', () => {
   const body = pick('function showResult(m) {', '\n}\n');
-  assert.match(body, /const view = !!game\.viewOnly;/);
+  assert.match(body, /const view = !!game\.viewOnly \|\| Counted\.has\(game\);\n  Counted\.add\(game\);/);
   assert.match(body, /const rew = view \? \{ xp: 0, coins: 0, gifts: 0 \} : won;/);
   // Every write sits behind !view: prefs (xp, coins, gifts, played, streak, Frasty record),
   // wins and unlocks (Locker.afterBattle), Raids, the Saga trail, and the coin and level-up shows.

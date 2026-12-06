@@ -93,7 +93,7 @@ test('a turn reminder preview names nobody and asks the server nothing', async (
 test('a match that was left cannot draw over the next one', () => {
   assert.match(game, /g\.onUpdate = m => \{ if \(game === g\) onMatch\(m\); \};/);
   assert.match(game, /if \(!this\.stopped && this\.accept\(m, true\)\) this\.emit\(\);/);
-  assert.match(game, /\.on\('broadcast', \{ event: 'match' \}, p => \{ if \(!this\.stopped && p && p\.payload/);
+  assert.match(game, /\.on\('broadcast', \{ event: 'match' \}, \(\) => \{ if \(!this\.stopped\) this\.refresh\(true\); \}\)/);
   // Leaving during the last-hit animation used to throw on game.kind (game is null in the lobby).
   assert.match(game, /setTimeout\(\(\) => \{ if \(game === g\) showResult\(m\); \}, g\.viewOnly \? 250 : 1900\);/);
   assert.match(game, /if \(ok && !pinged && game === g\) nudgeText\(\);/);
