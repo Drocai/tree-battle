@@ -129,4 +129,8 @@ test('REMOVE asks once, then takes the battle off the player and this phone only
   assert.ok(p.indexOf('seatFlight') < p.indexOf("rpc('tree_profile_seat_drop'"), 'uploads on their way land before the remove');
   assert.match(p, /rpc\('tree_profile_seat_drop', \{ p_id: me\.id, p_token: me\.token, p_code: code \}\)/);
   assert.match(game, /seatFor, battles, dropSeat, makeKey,/);
+  assert.match(p, /seatDropped\.add\(k\);/);
+  assert.match(game, /if \(tries < 6 && !seatTimers\.has\(k\) && !seatDropped\.has\(k\)\) seatRetry\.set/, 'a failed save of a removed match is not retried');
+  assert.match(d, /mbRows = mbRows\.filter\(x => battleKey\(x\.s\.code\) !== battleKey\(r\.s\.code\)\);/);
+  assert.match(d, /b\.setAttribute\('aria-label', 'Tap again to remove it\. ' \+ label\);/);
 });

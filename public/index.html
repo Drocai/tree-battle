@@ -10977,7 +10977,7 @@ function renderBattles() {
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
     // Dares nobody joined and finished battles can come off the list. A battle still going stays, so the friend isn't left hanging.
     const drop = !r.offer && (r.k === 'waiting' || r.k === 'draft' || r.k === 'over')
-      ? `<button class="mbDrop" type="button" data-drop="${code}" aria-label="Remove ${esc(r.opp ? 'the battle vs ' + r.opp : 'this dare')} from My Battles">✕</button>` : '';
+      ? `<button class="mbDrop" type="button" data-drop="${code}" aria-label="Remove ${esc(r.opp ? 'the battle vs ' + r.opp : 'this dare')} from My Battles" aria-live="polite">✕</button>` : '';
     return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${r.offer ? ' mbMine mbOffer' : ''}${freshNudge(r) ? ' mbNudged' : ''}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}${drop}</div>`;
   }).join('');
 }
@@ -11082,8 +11082,9 @@ async function dropBattle(b) {
   const code = b.dataset.drop, r = mbRows.find(x => battleKey(x.s.code) === battleKey(code));
   if (!r || b.disabled) return;
   if (!b.classList.contains('sure')) {
-    b.classList.add('sure'); b.textContent = 'REMOVE?';
-    clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '✕'; } }, 3500);
+    const label = b.getAttribute('aria-label');
+    b.classList.add('sure'); b.textContent = 'REMOVE?'; b.setAttribute('aria-label', 'Tap again to remove it. ' + label);
+    clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '✕'; b.setAttribute('aria-label', label); } }, 3500);
     return;
   }
   clearTimeout(b._t); b.disabled = true;
@@ -11092,7 +11093,7 @@ async function dropBattle(b) {
     if (wasSlot) RemoteGame.forget(s);
     if (typeof Profile !== 'undefined' && Profile.me()) await Profile.dropSeat(r.s.code);
     overSeen.delete(battleKey(r.s.code));
-    mbRows = mbRows.filter(x => x !== r); renderBattles();
+    mbRows = mbRows.filter(x => battleKey(x.s.code) !== battleKey(r.s.code)); renderBattles();
     if (screen === 'lobby') { if (wasSlot && !store.get(LS_ONLINE)) resumeIdle(); else lobbyResume(); }
     toast('Removed from My Battles', 1600);
   } catch (err) { console.warn('TB remove failed', err); b.disabled = false; b.classList.remove('sure'); b.textContent = '✕'; toast(plainErr(err, 'Could not remove it right now. Try again.'), 2200); }
@@ -11284,7 +11285,7 @@ var Profile = (() => {
 
   let env = null, me = null, timer = null, inflight = null, again = false, applying = false, switching = false;
   let extras = null, readyP = null, hand = null, handTimer = null;
-  const seatTimers = new Map(), seatPending = new Map(), seatSent = new Map(), seatRetry = new Map();
+  const seatTimers = new Map(), seatPending = new Map(), seatSent = new Map(), seatRetry = new Map(), seatDropped = new Set();
   let loaded = false, handOk = false;
   const seatFlight = new Set();   // match uploads on their way to the server   // handOk: the server has handed out a hand-off code (its tables are in place)
   let st = { s: 'idle', at: 0 };
@@ -11754,6 +11755,7 @@ var Profile = (() => {
   function queueSeat(s, ms = 800, tries = 0) {
     if (!s || !s.code || !s.token || !s.seat) return;
     const k = seatKey(s.code);
+    seatDropped.delete(k);   // a fresh save of a removed match brings it back on purpose
     clearTimeout(seatTimers.get(k));
     seatRetry.delete(k);   // a newer write of this match replaces one that failed
     seatPending.set(k, s);
@@ -11768,7 +11770,7 @@ var Profile = (() => {
   }
   // Keeps a match that did not reach the server, so it is sent again once the connection is back
   // or the next save goes through, even if another match has replaced it on this device.
-  function keepSeat(k, s, tries) { if (tries < 6 && !seatTimers.has(k)) seatRetry.set(k, { s, tries }); }
+  function keepSeat(k, s, tries) { if (tries < 6 && !seatTimers.has(k) && !seatDropped.has(k)) seatRetry.set(k, { s, tries }); }
   function retrySeats() {
     if (!online()) return;
     for (const [, r] of [...seatRetry]) queueSeat(r.s, 200, r.tries);
@@ -11843,10 +11845,12 @@ var Profile = (() => {
     if (!me || !online()) throw new Error('You are offline right now');
     const k = seatKey(code);
     // A save of this match that is waiting or on its way would put it straight back: cancel it, let uploads land, then remove.
+    seatDropped.add(k);   // a save that fails on its way out is not tried again
     clearTimeout(seatTimers.get(k)); seatTimers.delete(k); seatPending.delete(k); seatRetry.delete(k);
     await Promise.all([...seatFlight].map(p => p.catch(() => null)));
     seatSent.delete(k);
     await rpc('tree_profile_seat_drop', { p_id: me.id, p_token: me.token, p_code: code });
+    seatRetry.delete(k);
     if (extras) extras.seats = extras.seats.filter(x => seatKey(x.code) !== k);
     return true;
   }
