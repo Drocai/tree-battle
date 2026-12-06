@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>RNGERS // Salvage Combat Protocol</title>
 <meta name="theme-color" content="#0c0f10">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -48,10 +48,11 @@ main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:16px;-webkit-overfl
 main::-webkit-scrollbar{width:6px}main::-webkit-scrollbar-thumb{background:var(--rust)}
 
 nav{flex:0 0 auto;display:flex;border-top:2px solid var(--steel);background:var(--panel)}
-nav button{flex:1;background:none;border:none;color:var(--steel);font-family:'Oxanium';font-weight:800;
-  font-size:9px;padding:10px 2px;letter-spacing:.5px;cursor:pointer;border-top:3px solid transparent;transition:.15s;position:relative}
+nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;min-width:0;min-height:54px;background:none;border:none;color:#8b9499;font-family:'Oxanium';font-weight:800;
+  font-size:10px;padding:8px 2px 9px;letter-spacing:.4px;cursor:pointer;border-top:3px solid transparent;transition:.15s;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav button.on{color:var(--acid);border-top-color:var(--acid);background:rgba(201,247,58,.06)}
-nav button .ic{display:block;font-size:17px;margin-bottom:2px}
+nav button .ic{display:block;font-size:18px;line-height:1;margin-bottom:4px}
 
 .scr{display:none;animation:fade .35s}.scr.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -307,7 +308,29 @@ body.hc .pc,body.hc .od{color:#cdd6da}
 .coach .cb button{font-family:'Bungee';font-size:10px;padding:7px 13px;border:none;cursor:pointer;background:var(--acid);color:#0c0f10;margin-left:6px}
 .coach .cb #coachSkip{background:transparent;color:var(--steel);border:1px solid var(--steel)}
 .card.hero{background:radial-gradient(120% 90% at 50% 0%,rgba(201,247,58,.10),transparent 60%),var(--panel);border-color:rgba(201,247,58,.28)}
-.vstamp{position:fixed;left:6px;bottom:6px;z-index:400;font-family:'Major Mono Display',monospace;font-size:9px;color:rgba(201,247,58,.55);pointer-events:none;letter-spacing:1px}
+.vstamp{font-family:'Major Mono Display',monospace;font-size:9px;color:rgba(201,247,58,.55);letter-spacing:1px;margin-top:10px}
+/* first boot: the player's own rig assembles, then gets a name */
+#boot{z-index:330;background:#060809}
+.boot{max-width:360px;width:100%;text-align:center}
+.boot .bstage{height:170px;display:flex;align-items:center;justify-content:center;position:relative}
+.boot .bstage svg{animation:bdrop .38s cubic-bezier(.2,1.6,.4,1)}
+.boot .bstage.online svg{filter:drop-shadow(0 0 14px rgba(201,247,58,.55))}
+@keyframes bdrop{from{transform:translateY(-26px) scale(.96);opacity:.2}to{transform:none;opacity:1}}
+.boot .bline{font-family:'Major Mono Display',monospace;font-size:10px;color:var(--acid);letter-spacing:1px;min-height:14px;margin:4px 0}
+.boot .bstats{display:grid;grid-template-columns:44px 1fr 34px;gap:4px 8px;align-items:center;font-size:10px;font-weight:800;margin:8px 0 12px;text-align:left}
+.boot .bstats .statbar i{width:0;transition:width .7s ease-out}
+.boot .bstats b{color:var(--acid);font-family:'Major Mono Display';text-align:right}
+.boot .nrow{display:flex;gap:6px}.boot .nrow .inp{margin:0;flex:1}
+.boot .nrow button{flex:0 0 auto;font-family:'Bungee';font-size:10px;padding:0 12px;border:1px solid var(--acid);background:transparent;color:var(--acid);cursor:pointer}
+.boot .hint{font-size:10px;color:#8b9499;margin-top:6px;min-height:13px}
+.boot .alt{background:none;border:none;color:#8b9499;font-size:10px;text-decoration:underline;cursor:pointer;margin-top:10px}
+.coachline{border:1px solid var(--acid);background:rgba(201,247,58,.07);color:var(--bone);font-size:11px;line-height:1.45;padding:8px 10px;margin:6px 0}
+.coachline b{color:var(--acid)}
+.slot.lit{border:2px solid var(--acid);box-shadow:0 0 0 3px rgba(201,247,58,.18);animation:slotlit 1.1s infinite}
+@keyframes slotlit{0%,100%{background:rgba(201,247,58,.04)}50%{background:rgba(201,247,58,.2)}}
+details.pid summary{cursor:pointer;font-size:10px;color:#8b9499;margin-top:8px}
+details.pid p{font-size:10px;color:var(--warn);margin:6px 0}
+details.pid code{font-family:'Major Mono Display',monospace;font-size:10px;word-break:break-all;color:var(--bone)}
 nav button.pulse{animation:navpulse 1.1s infinite}
 @keyframes navpulse{0%,100%{background:rgba(201,247,58,.06)}50%{background:rgba(201,247,58,.32);color:var(--acid)}}
 @media (prefers-reduced-motion: reduce){
@@ -317,7 +340,6 @@ nav button.pulse{animation:navpulse 1.1s infinite}
 </style>
 </head>
 <body class="scanlines grain">
-<div class="vstamp">v0.25 · paint bay</div>
 <div id="app">
   <header>
     <h1>RN<b>G</b>ERS</h1>
@@ -356,6 +378,7 @@ function seedRand(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s
 function hashStr(str){let h=0;str=String(str);for(let i=0;i<str.length;i++){h=(h<<5)-h+str.charCodeAt(i)|0}return Math.abs(h)}
 
 const SKINS=[['#c8521f','#7a2e0e'],['#c9f73a','#6b8a1a'],['#4ec3ff','#1a5a82'],['#c97aff','#5a2a7a'],['#ffb13a','#7a5212'],['#ff3b3b','#7a1a1a'],['#3affc0','#1a7a5e'],['#ff7ad6','#7a2e63'],['#9d7aff','#3a2e7a'],['#e8e2d0','#8b8470']];
+const VERSION='v0.26 · first boot';
 const SKIN_NAMES=['Rust','Acid','Ice','Void','Gold','Blood','Toxin','Neon','Amethyst','Bone'];
 const SKIN_PRICES={};                       // stock schemes are free now (paint is earned, not bought)
 const AURAS=[null,'#c9f73a','#4ec3ff','#c97aff','#ffb13a','#ff3b3b','#3affc0','#ff7ad6'];
@@ -992,12 +1015,12 @@ function refRewardModal(inviter,cores){
   const ov=document.createElement('div');ov.className='ovl';
   flash('rgba(201,247,58,.4)'); confetti(); sfx('legend');
   ov.innerHTML='<div class="rvtitle" style="color:var(--acid)">⬡ RECRUIT BONUS</div>'+
-    '<div>'+botSVG(hashStr('welcome'+Date.now()),{head:1,chassis:2,weapon:2,core:1},110,1,1)+'</div>'+
+    '<div>'+botSVG(botSeed(S.bot),partLoadout(S.bot),110,curSkin(),S.aura)+'</div>'+
     '<p class="center" style="max-width:330px;margin-top:6px"><b style="color:var(--acid)">'+esc(inviter)+'</b> recruited you — you each scored <b style="color:var(--acid)">+'+cores+' cores</b>. Welcome to the Heap.</p>'+
     '<button class="btn" style="max-width:250px;margin-top:12px" id="refGo">⬡ BUILD MY RIG</button>'+
     '<button class="btn ghost" style="max-width:250px" id="refSkip">LOOK AROUND FIRST</button>';
   document.body.appendChild(ov);
-  ov.querySelector('#refGo').onclick=()=>{ov.remove();go('build');};
+  ov.querySelector('#refGo').onclick=()=>{ov.remove(); if(!S.bot.name&&!S.tutDone) bootReveal(); else go('build');};
   ov.querySelector('#refSkip').onclick=()=>ov.remove();
 }
 function refChallenge(){
@@ -1008,7 +1031,7 @@ function refChallenge(){
     '<button class="btn" style="max-width:250px;margin-top:12px" id="refGo">⬡ BUILD MY RIG</button>'+
     '<button class="btn ghost" style="max-width:250px" id="refSkip">LOOK AROUND FIRST</button>';
   document.body.appendChild(ov);
-  ov.querySelector('#refGo').onclick=()=>{ov.remove();go('build');};
+  ov.querySelector('#refGo').onclick=()=>{ov.remove(); if(!S.bot.name&&!S.tutDone) bootReveal(); else go('build');};
   ov.querySelector('#refSkip').onclick=()=>ov.remove();
 }
 function esc(s){return String(s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
@@ -1205,43 +1228,166 @@ async function boot(){
   // a friend-challenge link drops you straight into a fight vs their rig; a referral grants cores;
   // otherwise first-run onboarding for new rigs
   if(VS){ setTimeout(challengeFromLink,600); }
+  else if(S.onb&&!S.tutDone){ setTimeout(resumeOpening,400); }   // a half-done opening beats a re-opened referral link
   else if(REF){ setTimeout(redeemReferral,500); }
-  else if(!S.tutDone){ if(S.bot.name){S.tutDone=true;save();} else setTimeout(startTutorial,400); }
+  else if(!S.tutDone){ if(S.bot.name){S.tutDone=true;save();} else setTimeout(bootReveal,400); }
 }
 
-/* ============ ONBOARDING / TUTORIAL ============ */
-const TUT=[
-  {scr:'build',  text:'① THE FORGE — name your rig, tap hardpoints to swap parts, then COMMIT BUILD.'},
-  {scr:'yard',   text:'② SALVAGE — hit SCAVENGE for scrap, and claim your daily quests for bonuses.'},
-  {scr:'crates', text:'③ CRATES — crack a crate. RNG is the game; duplicate parts become shards to upgrade gear.'},
-  {scr:'battle', text:'④ ARENA — fight a Rogue Bot or QUICK MATCH to win XP, scrap & climb the ladder.'},
-  {scr:'store',  text:'⑤ STORE — Season Pass, free supply drops, crews, and cosmetics to customize your rig.'},
-];
-let tutI=0;
-function startTutorial(){ tutI=0; welcomeModal(); }
-function welcomeModal(){
-  const ov=document.createElement('div');ov.className='ovl';ov.id='tutwelcome';
-  ov.innerHTML='<div class="rvtitle">WELCOME, RNGER</div>'+
-    '<div>'+botSVG(hashStr('welcome'+Date.now()),{head:1,chassis:2,weapon:1,core:1},120,1,1)+'</div>'+
-    '<p class="dim center" style="max-width:340px;margin-top:6px">Salvage parts, crack RNG crates, forge a battle bot, and climb. Everything saves to the cloud — play across devices.</p>'+
-    '<button class="btn" style="max-width:240px;margin-top:14px" id="tutGo">START TUTORIAL</button>'+
-    '<button class="btn ghost" style="max-width:240px" id="tutSkip">SKIP</button>';
+/* ============ OPENING: your rig first, a win in a minute, then teach by doing ============ */
+// Replaces the old five-step text tour. The step lives in S.onb so a reload picks up where it stopped:
+// 'name' (boot reveal) -> 'fight' (first fight) -> 'crate' (first crate) -> 'bolt' (equip it in the Forge) -> done.
+const NAME_A=['RUST','SCRAP','VOLT','IRON','GRIM','NEON','SLAG','ACID','BOLT','TORQUE','CRANK','FERRO','CHROME','HEX'];
+const NAME_B=['HOUND','JAW','FANG','BRUTE','CLAW','TITAN','VIPER','GOLEM','RAPTOR','MAULER','HOWL','KNUCKLE','RAM','WASP'];
+function randomRigName(){ for(let i=0;i<20;i++){ const n=NAME_A[Math.floor(Math.random()*NAME_A.length)]+' '+NAME_B[Math.floor(Math.random()*NAME_B.length)]; if(n.length<=14)return n; } return 'RUST HOUND'; }
+// Rig names show on the ladder, in raids and in live rooms, so obvious slurs and swearing are refused.
+const NAME_BLOCK=['FUCK','SHIT','CUNT','BITCH','NIGG','FAGG','RAPE','PORN','DICK','COCK','PUSSY','WHORE','SLUT','NAZI','HITLER','KKK','RETARD','PENIS','VAGIN'];
+function nameProblem(n){
+  n=String(n||'').toUpperCase().replace(/[^A-Z0-9 \-]/g,'').trim();
+  if(n.length<2) return 'Pick a name with at least 2 letters.';
+  const flat=n.replace(/0/g,'O').replace(/1/g,'I').replace(/3/g,'E').replace(/4/g,'A').replace(/5/g,'S').replace(/7/g,'T').replace(/[^A-Z]/g,'');
+  if(NAME_BLOCK.some(w=>flat.includes(w))) return 'That name won’t fly here. Try another.';
+  return null;
+}
+const NAME_HINT='The name sets your rig’s markings. Everyone in the arena sees it.';
+function setOnb(step){ S.onb={step}; save(); }
+function finishOpening(){ delete S.onb; S._lit=null; S.tutDone=true; save();
+  if(BT&&BT.first&&BT.over) BT=null;   // the intro fight is done: the arena shows normal match controls again
+  if(DAILY_HELD){ const d=DAILY_HELD; DAILY_HELD=null; setTimeout(()=>dailyReward(d),2800); } }
+function resumeOpening(){
+  const st=S.onb&&S.onb.step;
+  if(st==='name'||!S.bot.name) bootReveal();
+  else if(st==='fight') firstFight();
+  else if(st==='crate') firstCrateModal();
+  else if(st==='bolt'&&S._lit) go('build');
+  else finishOpening();
+}
+// Step 1: the player's own starter rig assembles part by part, eyes light last, stats fill, then it gets a name.
+function bootReveal(){
+  if(document.getElementById('boot'))return;
+  setOnb('name');
+  const b=S.bot, st=botStats(b);
+  const ov=document.createElement('div');ov.className='ovl';ov.id='boot';
+  ov.innerHTML='<div class="boot"><div class="rvtitle" style="margin-bottom:4px">SALVAGE RIG FOUND</div>'+
+    '<div class="bstage" id="bstage"></div><div class="bline" id="bline">// booting…</div>'+
+    '<div class="bstats" id="bstats" style="visibility:hidden">'+
+      '<span>ATK</span><div class="statbar"><i data-w="'+Math.min(100,st.atk/30*100)+'"></i></div><b>'+st.atk+'</b>'+
+      '<span>DEF</span><div class="statbar"><i data-w="'+Math.min(100,st.def/30*100)+'"></i></div><b>'+st.def+'</b>'+
+      '<span>HP</span><div class="statbar"><i data-w="'+Math.min(100,st.maxhp/400*100)+'"></i></div><b>'+st.maxhp+'</b></div>'+
+    '<div id="bname" style="visibility:hidden"><p style="font-weight:800;margin:0 0 8px">It’s yours. Name it.</p>'+
+      '<div class="nrow"><input class="inp" id="bnm" maxlength="14" placeholder="RIG NAME" autocomplete="off" autocapitalize="characters"><button id="brnd">RANDOM</button></div>'+
+      '<div class="hint" id="bhint">'+NAME_HINT+'</div>'+
+      '<button class="btn" id="bgo" style="margin-top:10px" disabled>⚔ FIRST FIGHT</button></div>'+
+    '<button class="alt" id="bhave">Played before? Move your rig here with a transfer code</button></div>';
   document.body.appendChild(ov);
-  ov.querySelector('#tutGo').onclick=()=>{ov.remove();tutShow();};
-  ov.querySelector('#tutSkip').onclick=()=>{ov.remove();endTutorial();};
+  const stage=ov.querySelector('#bstage'), line=ov.querySelector('#bline');
+  const draw=(over,on)=>{ const bot=Object.assign({},b,over); stage.innerHTML=botSVG(botSeed(bot),partLoadout(bot),150,curSkin(),on?S.aura:0); stage.classList.toggle('online',!!on); };
+  const order=['chassis','head','weapon','core','mod'].filter(sl=>b[sl]);
+  const nm=id=>((partById(id)||{}).name||'').toUpperCase();
+  const steps=b.chassis?order.map((sl,i)=>{ const over={}; order.slice(i+1).forEach(x=>over[x]=null); return [over,'// '+sl+': '+nm(b[sl])]; }):[];
+  const done=()=>{
+    draw({},true); line.textContent='// systems online';
+    const sv=ov.querySelector('#bstats'); sv.style.visibility='visible';
+    setTimeout(()=>sv.querySelectorAll('i[data-w]').forEach(i=>i.style.width=i.dataset.w+'%'),30);
+    ov.querySelector('#bname').style.visibility='visible';
+    sfx('rare'); haptic(25);
+  };
+  if(lowFX()||!steps.length){ done(); }
+  else { steps.forEach(([over,txt],i)=>setTimeout(()=>{ if(!ov.isConnected)return; draw(over,false); line.textContent=txt; sfx('hit'); haptic(10); },i*480));
+    setTimeout(()=>{ if(ov.isConnected)done(); },steps.length*480+260); }
+  const inp=ov.querySelector('#bnm'), goB=ov.querySelector('#bgo'), hint=ov.querySelector('#bhint');
+  let t=null;
+  const check=()=>{ const v=inp.value.toUpperCase().replace(/[^A-Z0-9 \-]/g,'');
+    if(v!==inp.value)inp.value=v;
+    const pr=v.trim()?nameProblem(v):null;
+    goB.disabled=!v.trim()||!!pr; hint.textContent=pr||NAME_HINT; hint.style.color=pr?'var(--warn)':'';
+    clearTimeout(t); t=setTimeout(()=>{ draw({name:v.trim()},true); },160); };
+  inp.oninput=check;
+  ov.querySelector('#brnd').onclick=()=>{ sfx('click'); inp.value=randomRigName(); check(); };
+  inp.onkeydown=e=>{ if(e.key==='Enter'&&!goB.disabled) goB.click(); };
+  goB.onclick=()=>guard(async()=>{
+    const v=inp.value.trim(); if(nameProblem(v))return;
+    goB.disabled=true; S.bot.name=v; save();
+    if(ONLINE_OK){ const r=await api('rng-profile',{action:'save',handle:v,loadout:loadoutOf()});
+      if(r&&r.profile)applyProfile(r.profile);
+      else if(r&&r.error){ toast(String(r.error).toUpperCase()); goB.disabled=false; return; } }
+    track('onb_named'); ov.remove(); setOnb('fight'); firstFight();
+  });
+  ov.querySelector('#bhave').onclick=()=>{ ov.remove(); finishOpening(); go('profile'); };
 }
-function tutShow(){
-  if(tutI>=TUT.length){endTutorial();return;}
-  const step=TUT[tutI]; go(step.scr);
-  let c=document.getElementById('coach'); if(!c){c=document.createElement('div');c.id='coach';c.className='coach';document.getElementById('app').appendChild(c);}
-  c.innerHTML='<div class="ct">'+step.text+'</div><div class="cb"><span class="step">'+(tutI+1)+' / '+TUT.length+'</span><div>'+
-    '<button id="coachSkip">SKIP</button><button id="coachNext">'+(tutI===TUT.length-1?'DONE ✓':'NEXT ▸')+'</button></div></div>';
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('pulse',b.dataset.scr===step.scr));
-  document.getElementById('coachNext').onclick=()=>{tutI++;tutShow();};
-  document.getElementById('coachSkip').onclick=endTutorial;
+// Step 2: one fight straight away against a weak scripted rogue. You open, it plays soft, and it can't scrap you.
+async function firstFight(){
+  await waitBanking();
+  go('battle');
+  const foe={name:'SCRAP RAT',head:'p1',chassis:'p3',weapon:'p17',core:null,mod:null,lvl:1,train:'def',_first:true};
+  const pp=botStats(S.bot), fp=botStats(foe);
+  foe._fa=(pp.atk*0.55)/Math.max(1,fp.atk); foe._fh=(pp.maxhp*0.45)/Math.max(1,fp.maxhp); foe._tgt=0.6;
+  let tk=null;
+  if(ONLINE_OK&&RIVAL_SERVER){ const r=await api('rng-arena',{action:'pve',foeLevel:1}); if(r&&r.ok) tk=r.ticket; }
+  startBattle(false,foe); if(BT){ BT.ticket=tk; BT.ticketAt=Date.now(); }
+  track('onb_fight');
 }
-function endTutorial(){ S.tutDone=true;save(); const c=document.getElementById('coach');if(c)c.remove();
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('pulse')); toast('YOU’RE SET — GO BUILD!'); }
+// one coach line per turn, inside the fight
+function firstCoachText(){
+  if(!BT)return '';
+  if((BT.charge1||0)>=CHARGE_MAX) return 'Charge is full. <b>OVERDRIVE</b> punches through armour. Hit it.';
+  if(BT.turn<=1) return 'Your move. <b>STRIKE</b> lands steady damage. <b>HEAVY SMASH</b> hits big but can miss. <b>OVERLOAD</b> can crit and drains their charge. <b>BRACE</b> soaks the next hit.';
+  if(BT.turn===2) return 'Every move fills your <b>CHARGE</b> bar. At 100% you unlock OVERDRIVE.';
+  return 'Keep swinging. Watch their HP bar.';
+}
+function firstCoach(){ return '<div class="coachline" id="fcoach">'+firstCoachText()+'</div>'; }
+// Step 3: the win pays a free crate that always holds a better weapon, then "Bolt it on?"
+document.addEventListener('click',e=>{ if(e.target&&e.target.closest&&e.target.closest('#firstCrate')){ e.preventDefault(); firstCrateOpen(); } });
+function firstCrateModal(){
+  if(document.getElementById('fcm'))return;
+  const ov=document.createElement('div');ov.className='ovl';ov.id='fcm';
+  ov.innerHTML='<div class="rvtitle">FIRST WIN BONUS</div><p class="center dim" style="max-width:300px">A salvage crate, on the house.</p>'+
+    '<button class="btn" style="max-width:240px;margin-top:12px" id="fcGo">🎁 OPEN IT</button>';
+  document.body.appendChild(ov); ov.querySelector('#fcGo').onclick=()=>{ ov.remove(); firstCrateOpen(); };
+}
+let FC_BUSY=false;
+async function firstCrateOpen(){
+  if(FC_BUSY)return; FC_BUSY=true;
+  try{
+    setOnb('crate');
+    let pulls=null;
+    if(ONLINE_OK){ const r=await api('rng-crate',{action:'first'});
+      if(r&&r.ok){ applyProfile(r.profile); pulls=r.pulls; }
+      else if(!(r&&r.status===409&&r.error!=='busy, try again')){   // offline / busy: keep the crate waiting
+        toast(((r&&r.error)||'offline').toUpperCase()); setTimeout(()=>{ if(!document.getElementById('firstCrate'))firstCrateModal(); },900); return; }
+      else { const l=await api('rng-profile',{action:'load'}); if(l&&l.profile)applyProfile(l.profile); } }   // claimed before (maybe a lost reply): check what we own
+    else { const id='p18'; if(!S.owned.includes(id))S.owned.push(id); if(!S.ownedMap[id])S.ownedMap[id]={count:1,level:1}; pulls=[{id,rar:'r',isNew:true,level:1}]; save(); }
+    track('onb_crate');
+    const id=pulls?pulls[0].id:'p18', part=partById(id);
+    if(!pulls&&!(S.owned.includes(id)&&S.bot[part.slot]!==id)){ finishOpening(); go('yard'); return; }   // claimed and already fitted
+    const was=partById(S.bot[part.slot]);
+    S._lit={slot:part.slot,id}; setOnb('bolt');
+    const ask=(was?'Beats your '+was.name:'Fills your empty '+part.slot+' slot')+'. Bolt it on?';
+    if(!pulls){ go('build'); return; }
+    showReveal(pulls,'FIRST SALVAGE',null,{ask,yes:'🔩 BOLT IT ON',no:'LATER',
+      onYes:()=>go('build'), onNo:()=>{ finishOpening(); go('yard'); }});
+  } finally { FC_BUSY=false; }
+}
+// Step 4: in the Forge the slot glows; one tap fits the part, the rig updates live, and the world opens.
+let BOLT_BUSY=false;
+async function boltOn(){
+  const L=S._lit; if(!L||BOLT_BUSY)return;
+  if(!S.owned.includes(L.id)){ S._lit=null; save(); render(); return; }
+  const before=botStats(S.bot), prev=S.bot[L.slot];
+  S.bot[L.slot]=L.id;
+  if(ONLINE_OK){ BOLT_BUSY=true;
+    let r; try{ r=await api('rng-profile',{action:'save',handle:S.bot.name,loadout:loadoutOf()}); } finally{ BOLT_BUSY=false; }
+    if(!(r&&r.ok&&r.profile)){ S.bot[L.slot]=prev; render(); toast('COULD NOT SAVE. TAP THE SLOT AGAIN.'); return; }   // slot keeps glowing
+    applyProfile(r.profile); }
+  const after=botStats(S.bot), up=[];
+  if(after.atk>before.atk)up.push('ATK +'+(after.atk-before.atk));
+  if(after.def>before.def)up.push('DEF +'+(after.def-before.def));
+  if(after.maxhp>before.maxhp)up.push('HP +'+(after.maxhp-before.maxhp));
+  finishOpening(); track('onb_bolt');
+  sfx('rare'); haptic(25); flash('rgba(201,247,58,.35)'); announce(up.join(' · ')||'BOLTED ON','#c9f73a');
+  render();
+  const m=document.getElementById('main'); if(m)m.scrollTo({top:0,behavior:'smooth'});
+  setTimeout(()=>{ if(cur==='build'){ go('yard'); toast('RIG UPGRADED. NOW GO CLIMB.'); } },2400);
+}
 
 /* ============ ROUTER ============ */
 let cur='yard';
@@ -1363,10 +1509,11 @@ function scrBuild(){
     (()=>{const ab=houseAbility(b);return ab
       ? '<p style="margin-top:4px;font-weight:800;color:'+HOUSES[ab.house].color+'">'+HOUSES[ab.house].icon+' '+HOUSES[ab.house].name+' ABILITY: <b>'+ab.name+'</b> — '+ab.desc+' in battle.</p>'
       : '<p class="dim" style="margin-top:2px;font-size:10px">Run <b>3+</b> of one House to unlock its combat ability (Bulwark / Overcharge / Siphon / Execute).</p>';})()+'</div>';
-  h+='<div class="card"><span class="tag">// hardpoints — tap to swap</span>';
+  h+='<div class="card"><span class="tag">// hardpoints — tap to swap</span>'+
+    (S._lit?'<div class="coachline">Tap the glowing <b>'+S._lit.slot.toUpperCase()+'</b> slot to bolt on <b>'+esc((partById(S._lit.id)||{}).name||'')+'</b>.</div>':'');
   ['head','chassis','weapon','core','mod'].forEach(sl=>{
     const c=b[sl];const p=c?partById(c):null;
-    h+='<div class="slot '+(p?'filled':'')+'" data-slot="'+sl+'"><div><b>'+sl.toUpperCase()+'</b><br>'+(p?p.name+(partLevel(c)>1?' · L'+partLevel(c):''):'— empty —')+'</div><span>'+(p?'⟳':'+')+'</span></div>';
+    h+='<div class="slot '+(p?'filled':'')+(S._lit&&S._lit.slot===sl?' lit':'')+'" data-slot="'+sl+'"><div><b>'+sl.toUpperCase()+'</b><br>'+(p?p.name+(partLevel(c)>1?' · L'+partLevel(c):''):'— empty —')+'</div><span>'+(p?'⟳':'+')+'</span></div>';
   });
   h+='</div>';
   h+='<div class="card"><span class="tag">// neural tuning — train the rig</span><h3>AI Combat Doctrine</h3>'+
@@ -1556,7 +1703,8 @@ function scrProfile(){
     '<span class="toggle '+(S.alerts?'on':'')+'" id="tgAlerts">🔔 ALERTS '+(S.alerts?'ON':'OFF')+'</span>'+
     '<span class="toggle '+(S.big?'on':'')+'" id="tgBig">🅰 BIG TEXT '+(S.big?'ON':'OFF')+'</span>'+
     '<span class="toggle '+(S.hc?'on':'')+'" id="tgHC">◑ HIGH CONTRAST '+(S.hc?'ON':'OFF')+'</span>'+
-    '<p class="dim" style="margin-top:8px">Player id: '+myId()+'</p></div>';
+    '<details class="pid"><summary>Player id (tap to show)</summary><p>This id is the key to your account. Anyone who sees it can take your rig, so keep it off screenshots and streams. To move devices, use a transfer code above.</p><code>'+esc(myId())+'</code></details>'+
+    '<div class="vstamp">'+VERSION+'</div></div>';
   return h;
 }
 
@@ -1629,13 +1777,15 @@ function scrStore(){
 }
 
 /* ============ DAILY / CRATE REVEAL ============ */
+let DAILY_HELD=null;   // a brand-new player's first daily crate waits until the opening is done
 function dailyReward(d){
+  if(!S.tutDone){ DAILY_HELD=d; return; }
   let pre='<div class="rvtitle">DAY '+d.streak+' · +'+d.scrapBonus+' SCRAP'+(d.coreBonus?' · +'+d.coreBonus+' CORE':'')+'</div>'+
           '<div class="rvtitle" style="font-size:11px;color:#8b9499">FREE DAILY CRATE</div>';
   showReveal([d.freePart],'DAILY HAUL',pre);
 }
 function rarClass(r){return r==='r'?'r':r==='e'?'e':r==='l'?'l':'';}
-function showReveal(pulls,title,prebody){
+function showReveal(pulls,title,prebody,opts){
   sfx('pull');
   const order=['c','r','e','l'];
   const best=pulls.reduce((m,p)=>order.indexOf(p.rar)>order.indexOf(m)?p.rar:m,'c');
@@ -1652,15 +1802,18 @@ function showReveal(pulls,title,prebody){
        '<div class="nm">'+(part?part.name:p.id)+'</div>'+
        '<div class="rar '+p.rar+'" style="font-size:8px">'+RARTXT[p.rar]+'</div></div>';
   });
-  h+='</div><button class="btn" style="max-width:200px;margin-top:20px" id="rvClose">COLLECT</button>';
+  h+='</div>'+(opts&&opts.ask?'<p class="center" style="margin-top:16px;font-weight:800">'+opts.ask+'</p>':'')+
+    '<button class="btn" style="max-width:220px;margin-top:'+(opts&&opts.ask?8:20)+'px" id="rvClose">'+((opts&&opts.yes)||'COLLECT')+'</button>'+
+    (opts&&opts.no?'<button class="btn ghost" style="max-width:220px" id="rvNo">'+opts.no+'</button>':'');
   ov.innerHTML=h;document.body.appendChild(ov);
   haptic(best==='l'?[40,40,80]:30);
   if(best==='e'||best==='l'){setTimeout(()=>burst(innerWidth/2,innerHeight*0.4,best==='l'?'#ffb13a':'#c97aff',60),250);}
   if(best==='l'){flash('rgba(255,177,58,.4)');setTimeout(()=>announce('LEGENDARY!','#ffb13a'),300);}
   else if(best==='e'){setTimeout(()=>announce('EPIC!','#c97aff'),300);}
   track('reveal',{best,n:pulls.length});
-  ov.querySelector('#rvClose').onclick=()=>{ov.remove();render();};
-  ov.onclick=e=>{if(e.target===ov){ov.remove();render();}};
+  ov.querySelector('#rvClose').onclick=()=>{ov.remove(); if(opts&&opts.onYes)opts.onYes(); else render();};
+  const rn=ov.querySelector('#rvNo'); if(rn) rn.onclick=()=>{ov.remove(); if(opts.onNo)opts.onNo(); else render();};
+  if(!opts) ov.onclick=e=>{if(e.target===ov){ov.remove();render();}};
 }
 
 /* ============ LADDER ============ */
@@ -2181,6 +2334,7 @@ function startBattle(pvp,foe){
 // fair start: a visible coin toss decides who opens (vs the AI and ghost rigs; local 2P and live rooms unchanged)
 function coinToss(){
   if(!BT||BT.pvp||BT.online)return;
+  if(BT.p2&&BT.p2._first){ BT.first=true; BT.log.push('// first fight: you open.'); return; }
   if(Math.random()<0.5){ BT.log.push('// coin toss: '+BT.p2.name+' opens.'); resolve('p2',aiPickMove()); BT.turn=1; }
   else BT.log.push('// coin toss: you open.');
 }
@@ -2281,6 +2435,7 @@ function battleView(){
       else h+='<p class="dim">syncing rewards…</p>'; }
     else h+='<p class="dim">Your rig got scrapped. Patch it up and run it back.</p>';
     h+=emoBar();
+    if(BT.first&&won&&S.onb){ h+='<button class="btn" id="firstCrate">🎁 OPEN YOUR FIRST CRATE</button></div>'+'<div class="log" id="log">'+fmtLog(BT.log.slice(-8))+'</div>'; return h; }
     if(BT.ghost&&!BT.online) h+=rivalLine(BT);
     if(BT.ghost&&!BT.online&&!BT.friendly) h+='<button class="btn" id="fightAgain">⚔ FIGHT '+esc(BT.p2.name)+' AGAIN</button>';
     else if(!BT.pvp&&!BT.online&&!BT.friendly) h+='<button class="btn" id="rogueAgain">⚔ FIGHT ANOTHER ROGUE</button>';
@@ -2291,6 +2446,7 @@ function battleView(){
     const myCharge=(BT.online?BT.charge1:(BT.pvp?(BT.p2turn?BT.charge2:BT.charge1):BT.charge1))||0;
     h+='<div class="chgbar"><i class="'+(myCharge>=CHARGE_MAX?'full':'')+'" style="width:'+Math.min(100,myCharge)+'%"></i><span>CHARGE '+Math.min(100,Math.round(myCharge))+'%</span></div>';
     if(myCharge>=CHARGE_MAX)h+='<button class="btn" id="odbtn" data-move="overdrive"'+(locked?' disabled':'')+' style="background:var(--legend);color:#1a0a00">⚡ OVERDRIVE — PIERCE</button>';
+    if(BT.first) h+=firstCoach();
     h+='<div class="moves">';
     MOVES.forEach(mv=>{h+='<button class="move" data-move="'+mv.id+'"'+(locked?' disabled':'')+'>'+mv.name+'<small>'+mv.e+'</small></button>';});
     h+='</div>';
@@ -2310,6 +2466,7 @@ function fighterHTML(side,bot,hp,max,cls){
     '<div class="chg"><i style="width:'+Math.min(100,ch)+'%"></i></div></div></div>';
 }
 function aiPickMove(){
+  if(BT.first) return (BT.turn%3===2)?MOVES[3]:MOVES[0];   // first fight: a steady, beatable rogue
   if(BT.ghost){ // a real player's rig: play it the way its owner would
     if((BT.charge2||0)>=CHARGE_MAX)return OVERDRIVE;
     if((BT.charge1||0)>=66 && Math.random()<0.7)return MOVES[2];          // Overload drains your charge
@@ -2338,6 +2495,7 @@ function updateBattle(){
   const v=ar.querySelector('.versus'); if(v)v.textContent='— TURN '+BT.turn+(BT.pvp?(BT.p2turn?' · P2':' · P1'):'')+' —';
   const log=document.getElementById('log'); if(log){log.innerHTML=fmtLog(BT.log.slice(-8));log.scrollTop=log.scrollHeight;}
   document.querySelectorAll('.move').forEach(b=>b.disabled=!!BT.busy);
+  if(BT.first){ const fc=document.getElementById('fcoach'); if(fc)fc.innerHTML=firstCoachText(); }
   // overdrive button + bottom charge bar appear/disappear at the 100 threshold → rebuild
   const myCharge=(BT.pvp?(BT.p2turn?BT.charge2:BT.charge1):BT.charge1)||0;
   const ci=document.querySelector('.chgbar i'), cs=document.querySelector('.chgbar span');
@@ -2417,6 +2575,7 @@ function resolve(actor,mv){
     }
     if(atkBot.train==='rgn'){const hl=Math.max(6,Math.round((actor==='p1'?BT.s1.maxhp:BT.s2.maxhp)*0.04));if(actor==='p1'){BT.hp1=Math.min(BT.s1.maxhp,BT.hp1+hl);}else{BT.hp2=Math.min(BT.s2.maxhp,BT.hp2+hl);}}
   }
+  if(BT.first&&actor==='p2') BT.hp1=Math.max(BT.hp1,Math.ceil(BT.s1.maxhp*0.3));   // the first fight is a guaranteed win
   if(BT.hp1<=0||BT.hp2<=0){BT.busy=false;endBattle();render();return;}
   if(BT.pvp){BT.p2turn=!BT.p2turn;if(!BT.p2turn)BT.turn++;}
   else{if(actor==='p2')BT.turn++;}
@@ -2424,6 +2583,7 @@ function resolve(actor,mv){
 }
 function endBattle(){
   BT.over=true; BT.won=BT.hp1>0&&BT.hp2<=0;
+  if(BT.first&&BT.won&&S.onb&&S.onb.step==='fight') setOnb('crate');   // a reload after the win resumes at the crate
   if(!BT._fxDone){BT._fxDone=true;victoryFX(BT.won);}
   if(BT.pvp){ BT.friendly=true; BT.reward={xp:0,scrap:0,cores:0}; render(); return; } // local 2P = no rewards
   bankResult(BT.won, (BT.p2.lvl||1), BT.ghost?'ghost':'pve', BT.oppRating||1000);
@@ -2555,7 +2715,8 @@ function bindMain(){
   }));
   const nm=document.getElementById('botname');
   if(nm)nm.oninput=()=>{S.bot.name=nm.value.toUpperCase();};
-  document.querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>cycleSlot(el.dataset.slot));
+  document.querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>{ if(S._lit&&S._lit.slot===el.dataset.slot) boltOn(); else cycleSlot(el.dataset.slot); });
+  const lit=document.querySelector('.slot.lit'); if(lit&&cur==='build'&&!lit._seen){ lit._seen=1; setTimeout(()=>lit.scrollIntoView({block:'center',behavior:'smooth'}),120); }
   document.querySelectorAll('[data-train]').forEach(el=>el.onclick=()=>{S.bot.train=el.dataset.train;sfx('click');save();render();});
   const sb=document.getElementById('savebot');
   if(sb)sb.onclick=()=>guard(async()=>{ if(!S.bot.name){toast('NAME YOUR RIG FIRST');return;}
