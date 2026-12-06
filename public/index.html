@@ -11517,7 +11517,7 @@ var Profile = (() => {
   // saved player, so the player list only counts people. Someone real is never matched by this.
   const ROBOT = /HeadlessChrome|Lighthouse|Googlebot|Google-InspectionTool|bingbot|Bingbot|AdsBot|crawler|spider|facebookexternalhit|Slackbot|Twitterbot|Discordbot|WhatsApp|TelegramBot|Claude-Agent|GPTBot|PetalBot|YandexBot|DuckDuckBot|Applebot/i;
   function robot() {
-    const n = (env && env.window && env.window.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+    const n = (env && env.win && env.win.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
     return !!(n && (n.webdriver === true || ROBOT.test(String(n.userAgent || ''))));
   }
   async function load() {
@@ -11531,6 +11531,7 @@ var Profile = (() => {
         if (!/Player not found/.test(e.message)) throw e;
         console.warn('Profile: this device lost its saved player, making a new one', e);
         stashPrev(me); me = null; env.store.del(LS_ME);
+        if (robot()) { setStatus('offline'); return null; }
         r = await create();
       }
       if ((r.rev || 0) > (me.rev || 0)) {           // another device saved since: merge

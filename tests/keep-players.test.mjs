@@ -415,6 +415,16 @@ test('robots (deploy screenshots, crawlers, test browsers) never get a saved pla
       assert.equal(server.profiles.size, 0, `no player for ${nav.userAgent.slice(0, 40)}`);
       assert.ok(!server.calls.includes('tree_profile_create'));
     }
+    // A robot with an old saved player that the server no longer knows doesn't get a new one either.
+    as({ userAgent: 'HeadlessChrome/156.0' });
+    { const server = fakeServer(), store = memStore({ TB_PROFILE_V1: { id: '00000000-0000-0000-0000-000000000000', token: '00000000-0000-0000-0000-000000000001', rev: 1 } });
+      await start({ store, server }); assert.equal(server.profiles.size, 0, 'no replacement player for a robot'); }
+    // The window the game hands the module is the one that is checked.
+    as({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148 Safari/604.1' });
+    { const server = fakeServer(), P = makeProfile();
+      await P.init({ store: memStore(), cfg: CFG, fetch: server.fetch, onlineKey: 'TB_ONLINE_V3', prefsKey: 'TB_PREFS_V2', adventKey: 'TB_ADVENT_V1',
+        hookStore: true, onChange() {}, framed: false, document: null, window: { navigator: { userAgent: 'Chrome/158', webdriver: true, onLine: true }, addEventListener() {}, removeEventListener() {} } });
+      assert.equal(server.profiles.size, 0, 'a webdriver window gets no player'); }
     for (const ua of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
       'Mozilla/5.0 (Linux; Android 13; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36']) {
       as({ userAgent: ua });
