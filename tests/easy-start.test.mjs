@@ -33,3 +33,10 @@ test('players read "notifications", never "notes"', () => {
   for (const t of shown) assert.doesNotMatch(t, /\bnotes\b/i, `player-facing text says notes: ${t}`);
   assert.match(game, /row\('Notifications on this phone'/);
 });
+
+test('the queued ask waits for celebrations and unlocks to close, and only shows on the home screen', () => {
+  const fn = game.slice(game.indexOf('  function onLobby() {\n    if (queued) {'), game.indexOf('    seen(false); recheck();', game.indexOf('  function onLobby() {\n    if (queued) {')));
+  assert.match(fn, /if \(screen !== 'lobby' \|\| queued !== k\) return;/);
+  assert.match(fn, /if \(tbMomentBusy\(\) \|\| document\.querySelector\('\.instSheet\.show'\)\) \{ if \(\+\+tries < 30\) setTimeout\(tryAsk, 1000\); return; \}/);
+  assert.match(fn, /queued = null; ask\(k\);/);
+});

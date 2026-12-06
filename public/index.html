@@ -12543,8 +12543,18 @@ Notes = (() => {
     if (!MOMENTS[kind] || !canAsk()) return;
     if (now) setTimeout(() => ask(kind), 1800); else queued = kind;
   }
+  // The queued ask waits its turn: never over a celebration, an unlock or another card, and only on the
+  // home screen. It keeps trying for about half a minute, then waits for the next home screen.
   function onLobby() {
-    if (queued) { const k = queued; queued = null; setTimeout(() => { if (screen === 'lobby') ask(k); }, 900); }
+    if (queued) {
+      const k = queued; let tries = 0;
+      const tryAsk = () => {
+        if (screen !== 'lobby' || queued !== k) return;
+        if (tbMomentBusy() || document.querySelector('.instSheet.show')) { if (++tries < 30) setTimeout(tryAsk, 1000); return; }
+        queued = null; ask(k);
+      };
+      setTimeout(tryAsk, 900);
+    }
     seen(false); recheck();
   }
   function card(id, html) {
