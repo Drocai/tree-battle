@@ -119,10 +119,14 @@ test('My Battles shows the offer, and REMOVE only on dares nobody joined and fin
 test('REMOVE asks once, then takes the battle off the player and this phone only', () => {
   const d = pick('async function dropBattle(b) {', '\n}\n');
   assert.ok(d.indexOf("b.textContent = 'REMOVE?'") < d.indexOf('Profile.dropSeat'), 'the first tap only asks');
-  assert.match(d, /if \(s && battleKey\(s\.code\) === battleKey\(r\.s\.code\)\) RemoteGame\.forget\(s\);/);
+  assert.match(d, /if \(wasSlot\) RemoteGame\.forget\(s\);/);
+  assert.ok(d.indexOf('RemoteGame.forget(s)') < d.indexOf('Profile.dropSeat'), 'this phone lets go first, so nothing re-saves it');
+  assert.match(d, /if \(wasSlot && !store\.get\(LS_ONLINE\)\) resumeIdle\(\); else lobbyResume\(\);/);
+  assert.match(pick('function resumeIdle() {', '\n}\n'), /btn\.textContent = 'RESUME GAME';\n  btn\.classList\.remove\('resumeTurn'\); delete btn\.dataset\.online;/);
   assert.doesNotMatch(d, /tree_rematch|tree_take_turn|delete from/);
   const p = pick('  async function dropSeat(code) {', '\n  }\n');
-  assert.match(p, /seatRetry\.delete\(k\); seatSent\.delete\(k\);/, 'a pending save cannot put it back');
+  assert.match(p, /clearTimeout\(seatTimers\.get\(k\)\); seatTimers\.delete\(k\); seatPending\.delete\(k\); seatRetry\.delete\(k\);/, 'a waiting save cannot put it back');
+  assert.ok(p.indexOf('seatFlight') < p.indexOf("rpc('tree_profile_seat_drop'"), 'uploads on their way land before the remove');
   assert.match(p, /rpc\('tree_profile_seat_drop', \{ p_id: me\.id, p_token: me\.token, p_code: code \}\)/);
   assert.match(game, /seatFor, battles, dropSeat, makeKey,/);
 });

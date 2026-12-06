@@ -10808,6 +10808,12 @@ function wireKeep(box) {
   });
 }
 wireKeep($('ivKeep')); wireKeep($('lobbyKeep'));
+// RESUME with no friend battle saved: back to the plain button, shown only for a solo game still going.
+function resumeIdle() {
+  const lm = store.get(LS_LOCAL), btn = $('btnResume');
+  btn.hidden = !(lm && lm.match && !lm.match.over); btn.textContent = 'RESUME GAME';
+  btn.classList.remove('resumeTurn'); delete btn.dataset.online;
+}
 async function lobbyResume() {
   const s0 = store.get(LS_ONLINE), btn = $('btnResume');
   btn.classList.remove('resumeTurn'); $('lobbyKeep').hidden = true;
@@ -11082,12 +11088,12 @@ async function dropBattle(b) {
   }
   clearTimeout(b._t); b.disabled = true;
   try {
+    const s = store.get(LS_ONLINE), wasSlot = !!(s && battleKey(s.code) === battleKey(r.s.code));
+    if (wasSlot) RemoteGame.forget(s);
     if (typeof Profile !== 'undefined' && Profile.me()) await Profile.dropSeat(r.s.code);
-    const s = store.get(LS_ONLINE);
-    if (s && battleKey(s.code) === battleKey(r.s.code)) RemoteGame.forget(s);
     overSeen.delete(battleKey(r.s.code));
     mbRows = mbRows.filter(x => x !== r); renderBattles();
-    if (screen === 'lobby') lobbyResume();
+    if (screen === 'lobby') { if (wasSlot && !store.get(LS_ONLINE)) resumeIdle(); else lobbyResume(); }
     toast('Removed from My Battles', 1600);
   } catch (err) { console.warn('TB remove failed', err); b.disabled = false; b.classList.remove('sure'); b.textContent = '✕'; toast(plainErr(err, 'Could not remove it right now. Try again.'), 2200); }
 }
@@ -11836,7 +11842,10 @@ var Profile = (() => {
   async function dropSeat(code) {
     if (!me || !online()) throw new Error('You are offline right now');
     const k = seatKey(code);
-    seatRetry.delete(k); seatSent.delete(k);
+    // A save of this match that is waiting or on its way would put it straight back: cancel it, let uploads land, then remove.
+    clearTimeout(seatTimers.get(k)); seatTimers.delete(k); seatPending.delete(k); seatRetry.delete(k);
+    await Promise.all([...seatFlight].map(p => p.catch(() => null)));
+    seatSent.delete(k);
     await rpc('tree_profile_seat_drop', { p_id: me.id, p_token: me.token, p_code: code });
     if (extras) extras.seats = extras.seats.filter(x => seatKey(x.code) !== k);
     return true;
