@@ -12195,9 +12195,10 @@ var Install = (() => {
   const off = k => { const v = store.get(k); return !!(v && v.no); };
   // Offer it after a first battle. iPhone and Android always get steps; a computer only when the browser can install.
   // In an app's own browser (Facebook, Instagram, TikTok) the tip says to open the page in the phone's browser first.
-  // One ask at a time: the tip waits until the heads-up card has asked once, so a new player never sees two.
+  // One ask at a time: while the heads-up card still has an ask to make, the tip waits for it, so a new
+  // player never sees two. When the card can't ask (notifications blocked or unsupported), the tip shows.
   const showInstall = () => host && !FRAMED && !CFG.PORTAL && !standalone && !off(K_NO) && played() > 0 &&
-    (typeof Notes === 'undefined' || !Notes || !Notes.asked || Notes.asked()) &&
+    (typeof Notes === 'undefined' || !Notes || !Notes.pending || !Notes.pending()) &&
     (IN_APP_BROWSER || (ok && (!!ask || IS_IOS || android || typeof navigator.install === 'function')));
   // The home-screen app on iPhone keeps its own storage, so the player comes over once, by itself if it can.
   const showBring = () => ok && standalone && IS_IOS && ONLINE && !off(K_BRING) && played() === 0;
@@ -12670,7 +12671,7 @@ Notes = (() => {
   setTimeout(() => { seen(true); recheck(); }, 1500);
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
   return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk,
-    asked: () => { const s0 = st(); return !!(s0.on || s0.askN > 0); } };
+    pending: () => canAsk() };
 })();
 </script>
 <script>

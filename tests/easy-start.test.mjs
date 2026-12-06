@@ -15,9 +15,9 @@ test('the one heads-up ask comes after a finished friend battle, on the next hom
   assert.match(game, /done: \['GREAT BATTLE!', /);
 });
 
-test('the home-screen tip waits until the heads-up card has asked, so a new player never sees two asks', () => {
-  assert.match(game, /\(typeof Notes === 'undefined' \|\| !Notes \|\| !Notes\.asked \|\| Notes\.asked\(\)\) &&/);
-  assert.match(game, /asked: \(\) => \{ const s0 = st\(\); return !!\(s0\.on \|\| s0\.askN > 0\); \}/);
+test('the home-screen tip waits only while the heads-up card still has an ask to make', () => {
+  assert.match(game, /\(typeof Notes === 'undefined' \|\| !Notes \|\| !Notes\.pending \|\| !Notes\.pending\(\)\) &&/);
+  assert.match(game, /pending: \(\) => canAsk\(\) \};/);
 });
 
 test('the challenge card lets a friend pick Christmas Tree, Hanukkah or Kwanzaa, with the tree picked first', () => {
