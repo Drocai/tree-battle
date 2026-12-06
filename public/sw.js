@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-05.1';
+const VERSION = '2026-12-05.2';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -126,6 +126,7 @@ function noteFor(d) {
     case 'nudge': return { title: `${who} nudged you`, body: 'It’s your move in Tree Battle.', ...battles };
     case 'advent': return { title: `Door ${(d.d | 0) || ''} is ready`.replace('  ', ' '), body: 'A new Advent door is waiting on your tree.', url: '/?from=note&go=advent' };
     case 'many': return { title: `${(d.c | 0) || 'A few'} battles are waiting`, body: 'Your move in Tree Battle.', ...battles };
+    case 'test': return { title: 'Tree Battle notifications work!', body: 'You’ll hear from us when it’s your move.', url: '/?from=note' };
     default: return null;
   }
 }
@@ -164,7 +165,7 @@ self.addEventListener('push', e => {
       icon: '/icons/icon-192.png',
       data: { url: note.url },
     }).catch(err => console.warn('Tree Battle: could not show the note', err)),
-    setBadge(badge),
+    d.k === 'test' ? null : setBadge(badge),   // a test leaves the app badge as it is
   ]));
 });
 
