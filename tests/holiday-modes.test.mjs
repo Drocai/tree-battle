@@ -36,7 +36,7 @@ test('the menorah burns the shamash and n candles set in from the right; never m
   assert.equal(Holiday.menorahLit(12).length, 8);
 });
 
-test('Kwanzaa: Dec 26 to Jan 1, the black candle first, then red and green from the center out', () => {
+test('Kwanzaa: Dec 26 to Jan 1, the black candle first, then red left and green right from the outside in', () => {
   assert.equal(Holiday.kwanzaaDay(at(2026, 12, 25)), 0);
   assert.equal(Holiday.kwanzaaDay(at(2026, 12, 26)), 1);
   assert.equal(Holiday.kwanzaaDay(at(2026, 12, 31)), 6);
@@ -153,7 +153,29 @@ test('candles lit sync as a union, the candle card counts as an open dialog, and
   const g = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(g, /Profile\.rules\.union\.push\('wDays', 'seenUnl', 'usedW', 'lit'\)/);
   assert.match(g, /#myBattles\.show, #lightsOv\.show,/);
-  assert.match(g, /save the newest pick too\.\n    const now = this\.match && this\.match\[this\.seat\.toLowerCase\(\) \+ '_theme'\];/);
+});
+
+test('READY waits for the battle look to save, including a newer pick made while a save is on its way', async () => {
+  const g = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const s0 = g.indexOf('  pushTheme() {'), s1 = g.indexOf('  async takeTurn(target, action) {', s0);
+  let pick = 'hanukkah';
+  const G = new Function('themeNow', `return class { ${g.slice(s0, s1)} };`)(() => pick);
+  const calls = [];
+  const rg = new G();
+  Object.assign(rg, { seat: 'B', token: 't', draftName: null, match: { code: 'C', a_ready: true, b_ready: false, b_theme: null },
+    accept(r) { this.match = r; return true; }, emit() {},
+    async rpc(fn, a) { calls.push(a.p_theme); await new Promise(r => setTimeout(r, 5)); return { ...this.match, b_theme: a.p_theme }; } });
+  const first = rg.pushTheme();
+  pick = 'kwanzaa';                       // switched while the first save is on its way
+  assert.equal(rg.pushTheme(), first, 'a second call shares the save already running');
+  await first;
+  assert.deepEqual(calls, ['hanukkah', 'kwanzaa'], 'the newest pick is saved before the promise settles');
+  assert.equal(rg.match.b_theme, 'kwanzaa');
+  rg.match = { ...rg.match, b_ready: true }; pick = 'tree';
+  await rg.pushTheme();
+  assert.deepEqual(calls, ['hanukkah', 'kwanzaa'], 'a battle under way is never sent a new look');
+  assert.match(g, /try \{ await this\.pushTheme\(\); \} catch \(e\) \{ console\.warn\('TB theme before ready', e\); \}\n    this\.accept\(await this\.rpc\('tree_ready_up'/);
+  assert.match(g, /try \{ await g\.pushTheme\(\); \} catch \(e\) \{ console\.warn\('Studio: theme before ready', e\); \}\n    g\.accept\(await g\.rpc\('tree_ready_up'/);
 });
 
 test('a battle under way keeps the look it started with; a new pick applies from the next battle', () => {

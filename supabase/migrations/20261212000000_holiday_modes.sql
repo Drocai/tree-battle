@@ -6,7 +6,8 @@
 --     They travel with the match row, so the friend sees your menorah and your Hanukkah pieces when they aim at you.
 --   * tree_set_theme(code, token, theme): a seat sets its own theme, and only its own. Same seat check as every
 --     other match function (tree_seat). It bumps rev, so the change reaches the friend like any other move.
---     It never touches turns, shots or readiness, so it sends no notification.
+--     It never touches turns, shots or readiness, so it sends no notification. Once both seats are ready it
+--     changes nothing, so a battle under way never switches its look.
 -- Additive only. Safe to run more than once.
 
 alter table public.tree_matches add column if not exists a_theme text, add column if not exists b_theme text;
@@ -29,6 +30,8 @@ begin
   v_seat := tree_seat(v_code, p_token);
   select * into m from tree_matches where code = v_code for update;
   if m.over is not null then raise exception 'This match is over'; end if;
+  -- Once both players are ready the battle keeps the look it started with: a late save changes nothing.
+  if m.a_ready and m.b_ready then return to_jsonb(m); end if;
   -- Nothing to change: answer with the match as it is (no new rev, no broadcast).
   if (v_seat = 'A' and m.a_theme is not distinct from v_theme) or (v_seat = 'B' and m.b_theme is not distinct from v_theme) then
     return to_jsonb(m);

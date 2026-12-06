@@ -7794,29 +7794,37 @@ class RemoteGame {
       this.bind(made); this.draftName = null;
     }
     this.pieces = fatPieces(pieces); this.save();
+    // Save this player's battle look first (and any newer pick still on its way), so the battle never starts
+    // without it. A failed save never blocks READY: the friend just sees a tree.
+    try { await this.pushTheme(); } catch (e) { console.warn('TB theme before ready', e); }
     this.accept(await this.rpc('tree_ready_up', { p_code: this.match.code, p_token: this.token, p_pieces: slimPieces(pieces) }));
     this.emit(); this.pushTheme(); return this.match;
   }
   // Tells the friend how this player battles (tree, Hanukkah or Kwanzaa) so their screen draws this board in it.
   // A tree on a match with no theme saved needs nothing (an empty theme is a tree). On an older database
   // without tree_set_theme this quietly stops trying: the friend just sees a tree.
-  async pushTheme() {
-    const m = this.match, t = themeNow();
-    if (!m || !m.code || !this.token || !this.seat || this.draftName != null || m.over || this._themeOff || this.stopped) return;
-    const saved = m[this.seat.toLowerCase() + '_theme'];
-    if (saved == null ? t === 'tree' : saved === t) return;
-    if (m.a_ready && m.b_ready) return;   // a battle under way keeps the look it started with
-    if (this._themeBusy || (this._themeFailAt && Date.now() - this._themeFailAt < 60000)) return;
-    this._themeBusy = true;
-    try { const r = await this.rpc('tree_set_theme', { p_code: m.code, p_token: this.token, p_theme: t }); if (r && r.code && this.accept(r)) this.emit(); }
-    catch (e) {
-      console.warn('TB theme not saved', e);
-      if (/tree_set_theme|schema cache|does not exist|could not find/i.test(String(e && e.message))) this._themeOff = true; else this._themeFailAt = Date.now();
+  // One save runs at a time; a call while one is on its way gets that same promise, and the save keeps going
+  // until the match holds the newest pick, so READY can wait for it and the battle starts with the right look.
+  pushTheme() {
+    if (this._themeP) return this._themeP;
+    this._themeP = this._saveTheme().finally(() => { this._themeP = null; });
+    return this._themeP;
+  }
+  async _saveTheme() {
+    for (let tries = 0; tries < 4; tries++) {
+      const m = this.match, t = themeNow();
+      if (!m || !m.code || !this.token || !this.seat || this.draftName != null || m.over || this._themeOff || this.stopped) return;
+      const saved = m[this.seat.toLowerCase() + '_theme'];
+      if (saved == null ? t === 'tree' : saved === t) return;
+      if (m.a_ready && m.b_ready) return;   // a battle under way keeps the look it started with
+      if (this._themeFailAt && Date.now() - this._themeFailAt < 60000) return;
+      try { const r = await this.rpc('tree_set_theme', { p_code: m.code, p_token: this.token, p_theme: t }); if (r && r.code && this.accept(r)) this.emit(); }
+      catch (e) {
+        console.warn('TB theme not saved', e);
+        if (/tree_set_theme|schema cache|does not exist|could not find/i.test(String(e && e.message))) this._themeOff = true; else this._themeFailAt = Date.now();
+        return;
+      }
     }
-    this._themeBusy = false;
-    // The player switched again while that save was on its way: save the newest pick too.
-    const now = this.match && this.match[this.seat.toLowerCase() + '_theme'];
-    if (!this._themeOff && !this._themeFailAt && !(this.match && this.match.a_ready && this.match.b_ready) && (now == null ? themeNow() !== 'tree' : now !== themeNow())) this.pushTheme();
   }
   async takeTurn(target, action) {
     this.accept(await this.rpc('tree_take_turn', { p_code: this.match.code, p_token: this.token, p_target: target, p_action: action }));
@@ -15877,6 +15885,7 @@ var Studio = (() => {
     const d = await g.rpc('tree_create_match', { p_name: myName() });
     g.seat = d.seat; g.token = d.token; g.match = d.match;
     g.pieces = clone(pieces);
+    try { await g.pushTheme(); } catch (e) { console.warn('Studio: theme before ready', e); }
     g.accept(await g.rpc('tree_ready_up', { p_code: g.match.code, p_token: g.token, p_pieces: pieces.map(p => ({ type: p.type, r: p.r, c: p.c, vert: !!p.vert, hue: p.hue | 0 })) }));
     await g.rpc('tree_set_invite', { p_code: g.match.code, p_token: g.token, p_style: bragStyle(look), p_note: BRAG_NOTE, p_opening: null });
     g.inviteSent = true; g.save();           // the home screen shows CHALLENGE SENT: WAITING, and RESUME opens it

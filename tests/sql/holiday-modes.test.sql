@@ -47,6 +47,13 @@ begin
   -- The column only holds the three themes, even written directly.
   perform pg_temp.expect_error(format('update tree_matches set a_theme = %L where code = %L', 'menorah', c), 'tree_matches_theme_check');
 
+  -- Once both seats are ready the battle keeps its look: a late save changes nothing (no new rev).
+  update tree_matches set a_ready = true, b_ready = true where code = c;
+  rev0 := (select rev from tree_matches where code = c);
+  r := tree_set_theme(c, ta, 'kwanzaa');
+  assert r->>'a_theme' = 'hanukkah' and (r->>'rev')::int = rev0, format('a battle under way keeps its theme: %s', r);
+  update tree_matches set a_ready = false, b_ready = false where code = c;
+
   -- A finished match keeps its themes.
   update tree_matches set over = '{"winner":"A"}' where code = c;
   perform pg_temp.expect_error(format('select tree_set_theme(%L, %L, %L)', c, ta, 'kwanzaa'), 'This match is over');
