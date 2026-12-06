@@ -401,3 +401,26 @@ test('removing a battle sticks, even with a save of it waiting or on its way', a
   await tick(900);
   assert.equal(server.seats.filter(x => x.code === 'DROP-2222').length, 1);
 });
+
+test('robots (deploy screenshots, crawlers, test browsers) never get a saved player; people do', async () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const as = nav => Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true });
+  try {
+    for (const nav of [{ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0 Safari/537.36' },
+      { userAgent: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0 Safari/537.36', webdriver: true }]) {
+      as(nav);
+      const server = fakeServer(), store = memStore();
+      await start({ store, server });
+      assert.equal(server.profiles.size, 0, `no player for ${nav.userAgent.slice(0, 40)}`);
+      assert.ok(!server.calls.includes('tree_profile_create'));
+    }
+    for (const ua of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (Linux; Android 13; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36']) {
+      as({ userAgent: ua });
+      const server = fakeServer(), store = memStore();
+      await start({ store, server });
+      assert.equal(server.profiles.size, 1, 'a person gets a saved player');
+    }
+  } finally { if (real) Object.defineProperty(globalThis, 'navigator', real); else delete globalThis.navigator; }
+});
