@@ -2081,7 +2081,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <div class="ivWrap">
     <div class="ivHead" id="rcHead">A Tree Battle was shared with you</div>
     <img class="rcPic" id="rcPic" alt="The shared Tree Battle result" width="1200" height="630">
-    <div class="ivSub">Think you can do better? Decorate your own tree and dare anyone. Free.</div>
+    <div class="ivSub">Think you can do better? Decorate your own tree and battle anyone. Free.</div>
     <div class="ivBtns">
       <button class="pill green big" id="rcDare" type="button">DECORATE &amp; DARE</button>
       <button class="pill blue" id="rcFrasty" type="button">BATTLE FRASTY</button>
@@ -2136,9 +2136,9 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivBtns"><button class="linkBtn" id="bsClose" type="button">Close</button></div>
   </div>
 </div>
-<div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
+<div class="overlay" id="dareName" role="dialog" aria-label="Who's the battle from?">
   <div class="ivWrap">
-    <div class="ivHead">Who's the dare from?</div>
+    <div class="ivHead">Who's the battle from?</div>
     <div class="ivSub">Your friend sees this name on the invite.</div>
     <input class="nameIn" id="dareNameIn" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false" aria-label="Your name">
     <div class="ivBtns">
@@ -11159,7 +11159,9 @@ var Lobby = (() => {
     $('bsFind').value = '';
     render(); find('');
     refresh(true);
-    $('bsFind').focus();
+    // On a phone the keyboard would cover the screen, so the search box waits for a tap there.
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    if (touch) $('bsClose').focus({ preventScroll: true }); else $('bsFind').focus();
   }
   function close(keepFocus) {
     $('battleSheet').classList.remove('show');
@@ -11186,6 +11188,7 @@ var Lobby = (() => {
     $('bsInBox').hidden = !asks.length; $('bsIn').innerHTML = rows();
     const list = $('bsPlayers'), q = $('bsFind').value.trim();
     if (!found) { list.innerHTML = '<div class="mbEmpty">Looking for players…</div>'; return; }
+    $('bsFind').hidden = !!found.off;
     if (found.off) {
       $('bsOpenMe').closest('.bsOpen').hidden = true;
       list.innerHTML = '<div class="mbEmpty">Can\'t look for players right now. Send a friend a link instead.</div>';
@@ -16488,7 +16491,7 @@ var Studio = (() => {
   }
   function refreshCard() {
     const b = ensureCard(); if (!b) return;
-    b.querySelector('small').textContent = saved() ? 'Your tree is saved. Change it any time.' : 'Make it yours, then dare anyone';
+    b.querySelector('small').textContent = saved() ? 'Your tree is saved. Change it any time.' : 'Make it yours, then battle anyone';
     const cv = b.querySelector('canvas'), C = glob('Cosmetics');
     if (cv && C && C.paintRoom) { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round((r.width || 120) * d); cv.height = Math.round((r.height || 84) * d); try { C.paintRoom(cv); } catch (e) { console.warn('Studio: card art failed', e); } }
   }
