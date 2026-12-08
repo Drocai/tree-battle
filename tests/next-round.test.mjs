@@ -117,7 +117,7 @@ test('My Battles shows the offer, and REMOVE only on dares nobody joined and fin
   assert.match(pick('function battleLine(r) {', '\n}\n'), /if \(r\.offer\) return `\$\{o\} wants a rematch! Tap JOIN`;/);
   const bh = pick('async function battlesHome(force) {', '\n}\n');
   assert.match(bh, /`MY BATTLES: \$\{offers\[0\]\.opp\} WANTS A REMATCH`/);
-  assert.match(bh, /btn\.classList\.toggle\('resumeTurn', mine > 0 \|\| offers\.length > 0\);/);
+  assert.match(bh, /btn\.classList\.toggle\('resumeTurn', mine > 0 \|\| offers\.length > 0 \|\| asks\.length > 0\);/);
 });
 
 test('REMOVE asks once, then takes the battle off the player and this phone only', () => {
@@ -132,7 +132,7 @@ test('REMOVE asks once, then takes the battle off the player and this phone only
   assert.match(p, /clearTimeout\(seatTimers\.get\(k\)\); seatTimers\.delete\(k\); seatPending\.delete\(k\); seatRetry\.delete\(k\);/, 'a waiting save cannot put it back');
   assert.ok(p.indexOf('seatFlight') < p.indexOf("rpc('tree_profile_seat_drop'"), 'uploads on their way land before the remove');
   assert.match(p, /rpc\('tree_profile_seat_drop', \{ p_id: me\.id, p_token: me\.token, p_code: code \}\)/);
-  assert.match(game, /seatFor, battles, dropSeat, makeKey,/);
+  assert.match(game, /seatFor, battles, dropSeat, call, makeKey,/);
   assert.match(p, /seatDropped\.add\(k\);/);
   assert.match(game, /if \(tries < 6 && !seatTimers\.has\(k\) && !seatDropped\.has\(k\)\) seatRetry\.set/, 'a failed save of a removed match is not retried');
   assert.match(d, /mbRows = mbRows\.filter\(x => battleKey\(x\.s\.code\) !== battleKey\(r\.s\.code\)\);/);
