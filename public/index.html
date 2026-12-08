@@ -11025,7 +11025,7 @@ onMatch = m => { _onMatch0(m); if (game) { checkNudges(m); rematchState(m); if (
 function noteOpenTurn() {
   const g = game;
   if (!g || g.kind !== 'online' || !g.match || !g.match.code) return;
-  TurnSeen.note(g.match.code, g.seat, !g.match.over && g.match.turn === g.seat ? 'mine' : 'theirs');
+  TurnSeen.note(g.match.code, g.seat, battleState(g.seat, g.match, true).k === 'mine' ? 'mine' : 'theirs');   // same rule as the My Battles rows
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) noteOpenTurn(); });
 
