@@ -123,7 +123,7 @@ function bootSw() {
 test('each kind of note reads right, sets the icon number, and one note per match', async () => {
   const w = bootSw();
   const cases = [
-    [{ k: 'turn', w: 'BEA', n: 2, t: 'mabc' }, 'Your turn vs BEA', /snowballs are ready/, 2],
+    [{ k: 'turn', w: 'BEA', n: 2, t: 'mabc' }, 'Your turn vs BEA!', /BEA made a move/, 2],
     [{ k: 'over', w: 'BEA', won: true, n: 0, t: 'mabc' }, 'You won!', /BEA is out of decorations/, 0],
     [{ k: 'over', w: 'BEA', won: false, n: 0, t: 'mabc' }, 'BEA won this one', /rematch/, 0],
     [{ k: 'dare', w: 'CAL', n: 1, t: 'mdef' }, 'CAL is in!', /battle is on/, 1],
@@ -144,7 +144,7 @@ test('each kind of note reads right, sets the icon number, and one note per matc
   await w.push(null);
   assert.equal(w.shown.at(-1).tag, 'frasty-raid', 'an empty push is still a Frasty raid note');
   await w.push(JSON.stringify({ k: 'turn', w: 'X'.repeat(80), n: 1, t: 'm1' }));
-  assert.equal(w.shown.at(-1).title, 'Your turn vs ' + 'X'.repeat(16), 'long names are cut');
+  assert.equal(w.shown.at(-1).title, 'Your turn vs ' + 'X'.repeat(16) + '!', 'long names are cut');
 });
 
 test('tapping a note opens My Battles or the calendar in the open game', async () => {

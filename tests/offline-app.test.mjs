@@ -140,9 +140,11 @@ test('an update swaps the copy without reloading any open game, and keeps other 
   assert.ok(store.has('something-else'), 'caches that are not the game copy are left alone');
   // Nothing in the worker or the page reloads or steers an open game when a new worker arrives.
   assert.doesNotMatch(swSrc, /\.navigate\(|location\.reload/);
-  // The only message to an open game is a tapped note asking it to show My Battles or the calendar.
-  assert.equal((swSrc.match(/postMessage\(/g) || []).length, 1);
-  assert.ok(swSrc.indexOf('postMessage(') > swSrc.indexOf("addEventListener('notificationclick'"), 'only from a tapped note');
+  // Two messages to an open game: a tapped note asking it to show My Battles or the calendar, and
+  // a heads-up that a push came in (the game then reads its own battle list; nothing is steered).
+  assert.equal((swSrc.match(/postMessage\(/g) || []).length, 2);
+  assert.ok(swSrc.lastIndexOf('postMessage(') > swSrc.indexOf("addEventListener('notificationclick'"), 'one from a tapped note');
+  assert.match(swSrc, /c\.postMessage\(\{ tb: 'push', k: d\.k, w: who, t \}\)/, 'the other only says a push came in');
   assert.doesNotMatch(game, /controllerchange/);
   assert.match(swSrc, /const VERSION = '[^']+'/, 'the copy has a version');
 });
