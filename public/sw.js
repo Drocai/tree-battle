@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-08.3';
+const VERSION = '2026-12-08.4';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -119,7 +119,9 @@ function noteFor(d) {
   const t = /^m[0-9a-f]{12}$/.test(d.t || '') ? d.t : '';
   const battles = { url: '/?from=note&go=battles' + (t ? '&t=' + t : '') };
   switch (d.k) {
-    case 'turn': return { title: `Your turn vs ${who}!`, body: `${who} made a move. Tap to hit back.`, ...battles };
+    case 'turn': return d.r   // r: the one reminder when a turn has sat 3 hours unopened
+      ? { title: `Still your move vs ${who}`, body: `${who} is waiting on you. Tap to play.`, ...battles }
+      : { title: `Your turn vs ${who}!`, body: `${who} made a move. Tap to hit back.`, ...battles };
     case 'over': return d.won
       ? { title: 'You won!', body: `${who} is out of decorations. Tap to see the battle.`, ...battles }
       : { title: `${who} won this one`, body: 'Tap for a rematch.', ...battles };
