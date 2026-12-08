@@ -25,7 +25,7 @@ declare
   rid uuid := (re->>'id')::uuid; rtok uuid := (re->>'token')::uuid;
   did uuid := (de->>'id')::uuid; dtok uuid := (de->>'token')::uuid;
   nid uuid := (anon->>'id')::uuid; ntok uuid := (anon->>'token')::uuid;
-  f jsonb; m jsonb; c text; r jsonb; x jsonb; old jsonb; oc text; j jsonb; tag text; i int;
+  f jsonb; m jsonb; c text; shared text; r jsonb; x jsonb; old jsonb; oc text; j jsonb; tag text; i int;
 begin
   -- Nobody is in the lobby yet: a brand-new player sees nobody to find.
   f := tree_lobby_find(rid, rtok, null);
@@ -70,11 +70,14 @@ begin
   perform pg_temp.expect_error(format('select tree_challenge_answer(%L, %L, %L, true)', did, dtok, c), 'gone');
   r := tree_challenge_answer(gid, gtok, lower(c), true);
   assert r->>'code' = c and (r->>'yes')::boolean and r->>'from' = 'REGINA', format('GIGI took it: %s', r);
-  assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 0, 'an answered battle leaves her list';
-  -- She joins it like an invite link. Then nobody can take it.
-  j := tree_join_match(c, 'GIGI');
+  -- Tapping BATTLE doesn't lose it: until she has joined, it stays in her list (she may close the invite first).
+  assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 1, 'taken but not joined: still in her list';
+  assert (tree_challenge_answer(gid, gtok, c, true)->>'yes')::boolean, 'tapping BATTLE again is fine';
+  -- She joins it like an invite link. Then it leaves her list and nobody can take it.
+  j := tree_join_match(c, 'GIGI'); shared := c;
   perform tree_profile_seat_put(gid, gtok, c, (j->>'token')::uuid);
   perform pg_temp.expect_error(format('select tree_challenge_answer(%L, %L, %L, true)', gid, gtok, c), 'already started');
+  assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 0, 'a joined battle leaves her list';
   assert (tree_challenges_mine(rid, rtok)->'out'->0->>'joined')::boolean, 'Regina sees GIGI is in';
   assert tree_note_badge(gid) = 0, 'nothing waiting on GIGI now (the battle has not started)';
 
@@ -117,6 +120,29 @@ begin
   perform tree_challenge(gid, gtok, c, (m->>'token')::uuid, (select l.tag from tree_lobby l where l.profile_id = did));
   assert not exists (select 1 from tree_note_queue q where q.profile_id = did and q.mkey = 'm:' || c), 'dare notifications off: no notification';
   assert jsonb_array_length(tree_challenges_mine(did, dtok)->'in') = 1, 'it still waits in the game';
+
+  -- Level and wins come from the saved player (data.prefs), as the game saves it.
+  update tree_profiles set data = '{"v":1,"prefs":{"xp":2895,"wins":8}}' where id = did;
+  f := tree_lobby_find(gid, gtok, 'DER');
+  assert (f->'players'->0->>'xp')::int = 2895 and (f->'players'->0->>'wins')::int = 8, format('stats from prefs: %s', f);
+  -- An old profile of Regina's folded into her current one holds her seat too: it is not her opponent.
+  x := tree_profile_create('REGINA');
+  perform tree_profile_seat_put((x->>'id')::uuid, (x->>'token')::uuid, shared,
+    (select s2.token from tree_profile_seats s2 where s2.profile_id = rid and s2.code = shared));
+  f := tree_lobby_find(rid, rtok, null);
+  assert not exists (select 1 from jsonb_array_elements(f->'known') k2 where k2->>'name' = 'REGINA'), format('no alias as opponent: %s', f);
+  f := tree_lobby_find(gid, gtok, 'REG');
+  assert (select count(*) from jsonb_array_elements(f->'known') k2 where k2->>'name' = 'REGINA') = 1, format('GIGI sees Regina once, not her old profile too: %s', f);
+  -- From GIGI's side the seat has two profiles: the one Regina uses now gets the battle.
+  update tree_profiles set updated_at = now() - interval '1 day' where id = (x->>'id')::uuid;
+  update tree_profiles set updated_at = now() where id = rid;
+  m := pg_temp.dare(gid, gtok, 'GIGI');
+  perform tree_challenge(gid, gtok, m->'match'->>'code', (m->>'token')::uuid, null, shared);
+  assert (select to_id from tree_challenges where code = m->'match'->>'code') = rid, 'GIGI''s battle reaches the Regina in use';
+  m := pg_temp.dare(rid, rtok, 'REGINA');
+  update tree_challenges set answer = 'no' where from_id = rid and to_id = gid;
+  r := tree_challenge(rid, rtok, m->'match'->>'code', (m->>'token')::uuid, null, shared);
+  assert r->>'to' = 'GIGI', format('a battle through the shared match goes to GIGI, not the alias: %s', r);
 
   -- No battling yourself, no sending a battle that already started.
   perform tree_lobby_set(rid, rtok, true);

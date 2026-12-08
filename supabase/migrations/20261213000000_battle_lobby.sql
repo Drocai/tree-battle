@@ -67,7 +67,7 @@ language sql stable security definer set search_path = public as $$
   select (select count(*)::int from tree_profile_seats s join tree_matches m on m.code = s.code
            where s.profile_id = p_profile and m.over is null and m.a_ready and m.b_ready and m.turn = s.seat)
        + (select count(*)::int from tree_challenges c join tree_matches m on m.code = c.code
-           where c.to_id = p_profile and c.answer is null and m.b_name is null and m.over is null
+           where c.to_id = p_profile and c.answer is distinct from 'no' and m.b_name is null and m.over is null
              and c.created_at > now() - interval '3 days')
 $$;
 
@@ -95,40 +95,47 @@ declare
   known jsonb; players jsonb;
 begin
   q := nullif(trim(q), '');
-  -- Players this player has battled (both held a seat in a match the friend joined), newest first.
-  with k as (
-    select distinct on (o.profile_id) o.profile_id, pr.name, s.code, m.updated_at
+  -- Players this player has battled (they held the other seat in a match the friend joined), newest first.
+  -- The other seat only: a player folded into another (itch.io hand-off) can hold the same seat twice.
+  -- If the other seat is held by more than one profile, the one used most recently is the player.
+  with opp as (
+    select distinct on (s.code) o.profile_id, pr.name, s.code, m.updated_at
       from tree_profile_seats s
-      join tree_profile_seats o on o.code = s.code and o.profile_id <> s.profile_id
+      join tree_profile_seats o on o.code = s.code and o.seat <> s.seat and o.profile_id <> s.profile_id
       join tree_matches m on m.code = s.code
       join tree_profiles pr on pr.id = o.profile_id
      where s.profile_id = p.id and m.b_name is not null
-     order by o.profile_id, m.updated_at desc
+     order by s.code, pr.updated_at desc
+  ), k as (
+    select distinct on (profile_id) * from opp
+     where q is null or upper(name) like q || '%'
+     order by profile_id, updated_at desc
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'name', k.name, 'via', k.code, 'at', k.updated_at,
-           'xp', coalesce((pr.data->>'xp')::bigint, 0), 'wins', coalesce((pr.data->>'wins')::int, 0),
+           'xp', coalesce((pr.data->'prefs'->>'xp')::bigint, (pr.data->>'xp')::bigint, 0),
+           'wins', coalesce((pr.data->'prefs'->>'wins')::int, (pr.data->>'wins')::int, 0),
            'waiting', exists (select 1 from tree_challenges c join tree_matches m2 on m2.code = c.code
-                               where c.from_id = p.id and c.to_id = k.profile_id and c.answer is null
+                               where c.from_id = p.id and c.to_id = k.profile_id and c.answer is distinct from 'no'
                                  and m2.b_name is null and m2.over is null and c.created_at > now() - interval '3 days'))
            order by k.updated_at desc), '[]'::jsonb)
     into known
-    from (select * from k order by updated_at desc limit 12) k join tree_profiles pr on pr.id = k.profile_id
-   where q is null or upper(k.name) like q || '%';
+    from (select * from k order by updated_at desc limit 12) k join tree_profiles pr on pr.id = k.profile_id;
   -- Players who let others find them (not this player, not anyone in the list above).
   select coalesce(jsonb_agg(jsonb_build_object(
            'name', x.name, 'tag', x.tag, 'at', x.updated_at, 'xp', x.xp, 'wins', x.wins,
            'waiting', exists (select 1 from tree_challenges c join tree_matches m2 on m2.code = c.code
-                               where c.from_id = p.id and c.to_id = x.profile_id and c.answer is null
+                               where c.from_id = p.id and c.to_id = x.profile_id and c.answer is distinct from 'no'
                                  and m2.b_name is null and m2.over is null and c.created_at > now() - interval '3 days'))
            order by x.updated_at desc), '[]'::jsonb)
     into players
     from (select l.profile_id, l.tag, pr.name, pr.updated_at,
-                 coalesce((pr.data->>'xp')::bigint, 0) as xp, coalesce((pr.data->>'wins')::int, 0) as wins
+                 coalesce((pr.data->'prefs'->>'xp')::bigint, (pr.data->>'xp')::bigint, 0) as xp,
+                 coalesce((pr.data->'prefs'->>'wins')::int, (pr.data->>'wins')::int, 0) as wins
             from tree_lobby l join tree_profiles pr on pr.id = l.profile_id
            where l.profile_id <> p.id and tree_clean_name(pr.name) <> 'PLAYER'
              and (q is null or upper(pr.name) like q || '%')
-             and not exists (select 1 from tree_profile_seats s join tree_profile_seats o on o.code = s.code
+             and not exists (select 1 from tree_profile_seats s join tree_profile_seats o on o.code = s.code and o.seat <> s.seat
                               join tree_matches m on m.code = s.code
                               where s.profile_id = p.id and o.profile_id = l.profile_id and m.b_name is not null)
            order by pr.updated_at desc
@@ -155,16 +162,17 @@ begin
     select profile_id into target from tree_lobby where tag = p_tag;
   elsif v_via <> '' then
     select o.profile_id into target
-      from tree_profile_seats s join tree_profile_seats o on o.code = s.code and o.profile_id <> s.profile_id
-      join tree_matches vm on vm.code = s.code
+      from tree_profile_seats s join tree_profile_seats o on o.code = s.code and o.seat <> s.seat and o.profile_id <> s.profile_id
+      join tree_matches vm on vm.code = s.code join tree_profiles op on op.id = o.profile_id
      where s.profile_id = p.id and s.code = v_via and vm.b_name is not null
+     order by op.updated_at desc
      limit 1;
   end if;
   if target is null then raise exception 'That player isn''t taking battles right now'; end if;
   if target = p.id then raise exception 'That''s you! Pick another player'; end if;
   select name into tname from tree_profiles where id = target;
   if exists (select 1 from tree_challenges c join tree_matches cm on cm.code = c.code
-              where c.from_id = p.id and c.to_id = target and c.answer is null
+              where c.from_id = p.id and c.to_id = target and c.answer is distinct from 'no'
                 and cm.b_name is null and cm.over is null and c.created_at > now() - interval '3 days') then
     raise exception 'You already sent % a battle. It''s waiting in MY BATTLES', tname;
   end if;
@@ -172,7 +180,7 @@ begin
     raise exception 'That''s a lot of battles today. Try again tomorrow';
   end if;
   if (select count(*) from tree_challenges c join tree_matches cm on cm.code = c.code
-       where c.to_id = target and c.answer is null and cm.b_name is null and cm.over is null
+       where c.to_id = target and c.answer is distinct from 'no' and cm.b_name is null and cm.over is null
          and c.created_at > now() - interval '3 days') >= 10 then
     raise exception '% has a lot of battles waiting. Try again later', tname;
   end if;
@@ -188,6 +196,7 @@ begin
 end $$;
 
 -- Battles sent to this player that still wait for them ('in'), and the ones they sent in the last 3 days ('out').
+-- A battle they tapped BATTLE on stays in 'in' until they have joined it, so closing the invite never loses it.
 create or replace function public.tree_challenges_mine(p_id uuid, p_token uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare p tree_profiles := tree_pf_auth(p_id, p_token);
@@ -197,7 +206,7 @@ begin
       select jsonb_agg(jsonb_build_object('code', c.code, 'from', m.a_name, 'theme', m.a_theme, 'at', c.created_at)
              order by c.created_at desc)
         from tree_challenges c join tree_matches m on m.code = c.code
-       where c.to_id = p.id and c.answer is null and m.b_name is null and m.over is null
+       where c.to_id = p.id and c.answer is distinct from 'no' and m.b_name is null and m.over is null
          and c.created_at > now() - interval '3 days'), '[]'::jsonb),
     'out', coalesce((
       select jsonb_agg(jsonb_build_object('code', c.code, 'to', pr.name, 'answer', c.answer,
