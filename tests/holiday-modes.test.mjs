@@ -73,13 +73,14 @@ test('only names change: Hanukkah and Kwanzaa pieces, the same four piece types,
   assert.match(game, /const BOARD_CELLS = ORDER\.reduce\(\(s, t\) => s \+ PIECES\[t\]\.len \* PIECES\[t\]\.count, 0\); \/\/ 14/);
 });
 
-test('Santa Strike is a Super Strike outside Christmas; the weapon itself is the same', () => {
+test('Santa Strike is a Maccabee Strike or a Harambee Strike outside Christmas; the weapon itself is the same', () => {
   assert.equal(Holiday.strikeName('tree'), 'Santa Strike');
-  assert.equal(Holiday.strikeName('hanukkah'), 'Super Strike');
-  assert.equal(Holiday.strikeName('kwanzaa'), 'Super Strike');
+  assert.equal(Holiday.strikeName('hanukkah'), 'Maccabee Strike');
+  assert.equal(Holiday.strikeName('kwanzaa'), 'Harambee Strike');
   assert.equal(Holiday.strikeName('nonsense'), 'Santa Strike');
+  for (const t of Holiday.LIST) assert.equal(Holiday.weaponName('santa', t), Holiday.strikeName(t));
   const w = pick('const WEAPONS = {', '\n};');
-  assert.match(w, /santa: +\{ get name\(\) \{ return Holiday\.strikeName\(themeNow\(\)\); \}, start: 0, tip: /);
+  assert.match(w, /santa: +\{ start: 0, +get name\(\) \{ return ownWeapon\('santa'\)\.name; \}/);
 });
 
 test('the candle calendars: one candle a night, lit once, only on its own night', () => {
