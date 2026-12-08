@@ -9607,7 +9607,7 @@ Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 
 lockerLook();
 function goLobby() {
   if (game && game.stop) game.stop();
-  if (game && game.kind === 'online' && game.match && game.match.code) TurnSeen.note(game.match.code, game.seat, !game.match.over && game.match.turn === game.seat ? 'mine' : 'theirs');
+  noteOpenTurn();
   game = null; setScreen('lobby');
   $('btnResume').hidden = !(store.get(LS_LOCAL) && store.get(LS_LOCAL).match && !store.get(LS_LOCAL).match.over) && !store.get(LS_ONLINE);
   renderProfile();
@@ -11018,7 +11018,16 @@ function nudgeText() {
   ShareSheet.open({ title: 'Tree Battle', text: `${named ? `${typed} says it's your move` : 'Your move'} in our Tree Battle! \ud83c\udf84`, url: nudgeLink(game.match.code), subject: 'Your move in Tree Battle', kind: 'nudge' });
 }
 const _onMatch0 = onMatch;
-onMatch = m => { _onMatch0(m); if (game) { checkNudges(m); rematchState(m); if (typeof MM !== 'undefined') MM.onMatch(m); } };
+onMatch = m => { _onMatch0(m); if (game) { checkNudges(m); rematchState(m); if (typeof MM !== 'undefined') MM.onMatch(m); if (!document.hidden) noteOpenTurn(); } };   // an update that lands while the app is hidden was not seen
+// Whose move the open battle shows is what this phone last saw, so a turn played here (or one that
+// arrived on screen) is never announced again, and the next one still rings, even if the app is
+// closed straight from the battle.
+function noteOpenTurn() {
+  const g = game;
+  if (!g || g.kind !== 'online' || !g.match || !g.match.code) return;
+  TurnSeen.note(g.match.code, g.seat, battleState(g.seat, g.match, true).k === 'mine' ? 'mine' : 'theirs');   // same rule as the My Battles rows
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) noteOpenTurn(); });
 
 /* ---------- result as text: travels well in group chats ---------- */
 // The tree you threw at as an 8x8 emoji grid, one row per line, like a Wordle share:

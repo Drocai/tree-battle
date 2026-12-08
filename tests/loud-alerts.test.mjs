@@ -62,7 +62,10 @@ test('the home screen rings once per new turn and offers alerts while a battle i
   assert.match(game, /alertTip\(live\);\n  announceTurns\(live, announceNudges\(live\)\);/);
   assert.match(game, /TurnSeen\.saw\(rows\);   \/\/ the rows on screen are the alert/, 'an open My Battles marks turns as seen instead of ringing');
   assert.match(game, /renderBattles\(\); TurnSeen\.saw\(mbRows\);/, 'and so does opening it');
-  assert.match(game, /if \(game && game\.kind === 'online' && game\.match && game\.match\.code\) TurnSeen\.note\(/, 'leaving a battle remembers whose move it was');
+  assert.match(game, /noteOpenTurn\(\);\n  game = null; setScreen\('lobby'\);/, 'leaving a battle remembers whose move it was');
+  assert.match(game, /MM\.onMatch\(m\); if \(!document\.hidden\) noteOpenTurn\(\); \} \};/, 'so does every update of the open battle the player can see');
+  assert.match(game, /if \(document\.hidden\) noteOpenTurn\(\);/, 'and closing the app from a battle');
+  assert.match(game, /battleState\(g\.seat, g\.match, true\)\.k === 'mine' \? 'mine' : 'theirs'/, 'the same rule as the My Battles rows, so a friend still decorating is not your move');
   assert.match(game, /<div class="keepTip appTip" id="alertTip" hidden>/);
   assert.match(game, /store\.set\('tb_alert_tip_off', Date\.now\(\) \+ 86400000\)/, 'Not now waits a day');
   assert.match(game, /Notification\.permission !== 'denied'/, 'never offered when the phone already said no');
