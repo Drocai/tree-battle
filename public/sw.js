@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-06.1';
+const VERSION = '2026-12-08.1';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -123,7 +123,8 @@ function noteFor(d) {
     case 'over': return d.won
       ? { title: 'You won!', body: `${who} is out of decorations. Tap to see the battle.`, ...battles }
       : { title: `${who} won this one`, body: 'Tap for a rematch.', ...battles };
-    case 'dare': return { title: `${who} took your dare`, body: 'Your battle is on.', ...battles };
+    case 'dare': return { title: `${who} is in!`, body: 'Your battle is on. Tap to play.', ...battles };
+    case 'challenge': return { title: `${who} wants to battle you!`, body: 'Tap to take them on.', ...battles };
     case 'rematch': return { title: `${who} wants a rematch`, body: 'Tap to take them on again.', ...battles };
     case 'nudge': return { title: `${who} nudged you`, body: 'It’s your move in Tree Battle.', ...battles };
     case 'advent': return { title: `Door ${(d.d | 0) || ''} is ready`.replace('  ', ' '), body: 'A new Advent door is waiting on your tree.', url: '/?from=note&go=advent' };

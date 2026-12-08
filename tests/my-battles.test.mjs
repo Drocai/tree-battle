@@ -67,7 +67,7 @@ test('My Battles is on the home screen and its dialog counts as busy', () => {
   assert.match(game, /runHand\(handLinked\); if \(screen === 'lobby'\) battlesHome\(\);/);
   assert.match(game, /battlesHome\(\);\s+\/\/ the list follows the player too/);
   // two dares not joined yet can be told apart by their code
-  assert.match(game, /`YOUR DARE \$\{code\}`/);
+  assert.match(game, /`NEW BATTLE \$\{code\}`/);
 });
 
 test('a reminder link on a device without that battle points to the player key', () => {
@@ -103,7 +103,7 @@ test('a new dare reads as a new battle, never as the last dare still waiting', (
 
 test('MY BATTLES shows with even one battle, so the new-dare note always points somewhere real', () => {
   const src = pick('async function battlesHome(force) {', '\n}\n');
-  assert.match(src, /btn\.hidden = !rows\.length;/);
+  assert.match(src, /btn\.hidden = !rows\.length && !asks\.length;/);
   assert.doesNotMatch(src, /others\.length/);
 });
 
@@ -140,7 +140,7 @@ test('a nudge with a notification on its way sends no text; without one, the tex
 test('with My Battles open, a new nudge redraws the list instead of ringing behind it', () => {
   const src = pick('async function battlesHome(force) {', '\n}\n');
   assert.match(src, /if \(\$\('myBattles'\)\.classList\.contains\('show'\)\) \{/);
-  assert.match(src, /if \(sig\(rows\) !== sig\(mbRows\)\) \{ mbRows = rows; renderBattles\(\); \}/);
+  assert.match(src, /if \(sig\(rows\) \+ \(\(typeof Lobby !== 'undefined' && Lobby\) \? Lobby\.sig\(\) : ''\) !== sig\(mbRows\) \+ mbAsks\) \{ mbRows = rows; renderBattles\(\); \}/);
   assert.ok(src.indexOf("classList.contains('show')") < src.indexOf('announceNudges(live)'), 'the banner is skipped while the list is open');
 });
 

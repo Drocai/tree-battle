@@ -277,6 +277,23 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .vstats{font-size:12.5px;font-weight:800;color:var(--muted);margin-top:8px}
 .vbtns{display:grid;gap:12px;padding:14px 26px 8px}
 .vDare{display:grid;gap:5px}.vDare[hidden]{display:none}.vDareSub{font-size:12.5px;font-weight:800;color:var(--muted)}
+#battleSheet{z-index:55}
+.bsWrap{max-width:440px}
+.bsSec{margin:12px 0 0;text-align:left}
+.bsH{font-family:var(--disp);font-size:16px;color:#ffe08a;text-shadow:0 2px 0 #5a3200;margin:0 2px 6px;letter-spacing:.3px}
+.bsFind{width:100%;margin:0 0 8px;text-align:left;font-size:17px}
+.bsList{max-height:min(34vh,300px)}
+.bsOpen{display:flex;gap:9px;align-items:center;margin:9px 2px 0;font-size:14px;font-weight:800;color:#fff;cursor:pointer;line-height:1.25}
+.bsOpen input{width:22px;height:22px;flex:none;accent-color:#3fb950}
+.bsWide{display:block;width:100%;margin:4px 0 0}
+.bsNote{font-size:13px;font-weight:800;color:var(--muted);text-align:center;margin:5px 4px 9px;line-height:1.3}
+.mbAct[disabled]{opacity:.6;cursor:default}
+.chalBan{margin:6px auto 4px;max-width:440px;padding:10px 12px;border-radius:18px;border:2px solid var(--gold);background:linear-gradient(180deg,rgba(52,168,74,.7),rgba(15,74,28,.85));box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 20px rgba(255,214,107,.3);text-align:center;animation:ivPulse 1.6s ease-in-out infinite}
+.chalBan b{display:block;font-family:var(--disp);font-weight:400;font-size:20px;line-height:1.15;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.chalBan .cbRow{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:7px;flex-wrap:wrap}
+.chalBan .pill{font-size:16px;padding:9px 18px}
+@media (prefers-reduced-motion:reduce){.chalBan{animation:none}}
+.ivTheirs{font-size:13.5px;font-weight:800;color:#fff;margin:10px 2px 0;text-align:center}
 #dareName{z-index:60}#dareName .nameIn{margin:12px 0 4px;text-align:center}
 .vic .fire{height:96px;margin-top:4px}
 .vic .fire svg{width:100%;height:100%;display:block}
@@ -1934,9 +1951,9 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="keepTip appTip" id="installTip" hidden><span>Put Tree Battle on your home screen. It opens like an app and Frasty plays even with no signal.</span><br><button class="pill green" id="installGo" type="button">ADD TO HOME SCREEN</button><button class="appNo" id="installNo" type="button">Not now</button></div>
     <div class="keepTip appTip" id="bringTip" hidden><span>Played in your browser first? Bring your player and every battle into the app.</span><br><button class="pill green" id="bringGo" type="button">PASTE MY PLAYER</button><button class="appNo" id="bringNo" type="button">Not now</button></div>
-    <div class="holiPick" id="holiPickHome" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
+    <div class="chalBan" id="chalBan" role="status" aria-live="polite" hidden></div>
     <div class="modes" id="modes">
-      <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>DARE A FRIEND</b><small>Send your tree as a card, gift or snowball</small></span></button>
+      <button class="mode friend" id="btnCreate" type="button"><span class="mArt"><canvas data-art="friend"></canvas></span><span class="mTx"><b>TAKE ME TO BATTLE</b><small>Battle anyone in the game, or send a friend a link</small></span></button>
       <button class="mode solo" id="btnSolo" type="button"><span class="mArt"><canvas data-art="solo"></canvas></span><span class="mTx"><b>BATTLE FRASTY</b><small>The snowman's ready when you are</small></span></button>
       <button class="mode world" id="btnWorld" type="button"><span class="mArt"><canvas data-art="world"></canvas></span><span class="mTx"><b>WORLD TREE</b><small id="wBanSub">Everyone vs one giant tree</small></span><span class="wbHp" id="wBanHpBox" hidden><i id="wBanHp"></i></span></button>
       <button class="mode timed" id="btnTimed" type="button"><span class="mArt"><canvas data-art="timed"></canvas></span><span class="mTx"><b>TIMED BATTLE</b><small>10 seconds a throw</small></span></button>
@@ -2040,7 +2057,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="vbtns">
       <button class="pill green big" id="btnAgain" type="button">REMATCH?</button>
       <button class="pill blue big" id="btnShareResult" type="button">SHARE</button>
-      <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">DARE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
+      <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">BATTLE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
       <button class="linkBtn" id="btnResultLobby" type="button">Back to lobby</button>
     </div>
     <div class="fire" id="vicFire"></div>
@@ -2056,7 +2073,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivSub" id="mbSub">Every friend battle you're in. Tap one to jump back in.</div>
     <div class="mbList" id="mbList"></div>
     <div class="ivBtns">
-      <button class="pill green" id="mbNew" type="button">DARE A FRIEND</button>
+      <button class="pill green" id="mbNew" type="button">NEW BATTLE</button>
       <button class="linkBtn" id="mbClose" type="button">Close</button>
     </div>
   </div>
@@ -2065,7 +2082,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <div class="ivWrap">
     <div class="ivHead" id="rcHead">A Tree Battle was shared with you</div>
     <img class="rcPic" id="rcPic" alt="The shared Tree Battle result" width="1200" height="630">
-    <div class="ivSub">Think you can do better? Decorate your own tree and dare anyone. Free.</div>
+    <div class="ivSub">Think you can do better? Decorate your own tree and battle anyone. Free.</div>
     <div class="ivBtns">
       <button class="pill green big" id="rcDare" type="button">DECORATE &amp; DARE</button>
       <button class="pill blue" id="rcFrasty" type="button">BATTLE FRASTY</button>
@@ -2100,9 +2117,29 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivBtns"><button class="pill green big" id="kitGo" type="button">LET'S BATTLE!</button></div>
   </div>
 </div>
-<div class="overlay" id="dareName" role="dialog" aria-label="Who's the dare from?">
+<div class="overlay" id="battleSheet" role="dialog" aria-modal="true" aria-labelledby="bsHead">
+  <div class="ivWrap bsWrap">
+    <div class="ivHead" id="bsHead">Who do you want to battle?</div>
+    <div class="holiPick" id="holiPickBattle" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">Battle with a</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
+    <div class="bsSec" id="bsInBox" hidden><div class="bsH">Waiting for you</div><div class="mbList bsList" id="bsIn"></div></div>
+    <div class="bsSec" id="bsFindBox">
+      <div class="bsH">Battle a player</div>
+      <input class="nameIn bsFind" id="bsFind" maxlength="16" placeholder="Find a name, like GIGI" autocomplete="off" spellcheck="false" aria-label="Find a player by name">
+      <div class="mbList bsList" id="bsPlayers" aria-live="polite"></div>
+      <label class="bsOpen"><input type="checkbox" id="bsOpenMe"> <span>Let players find me and send me battles</span></label>
+    </div>
+    <div class="bsSec">
+      <div class="bsH">Or</div>
+      <button class="pill red bsWide" id="bsLink" type="button">SEND A FRIEND A LINK</button>
+      <div class="bsNote">For anyone, even if they've never played. Text it, post it, or show the code.</div>
+      <button class="pill blue bsWide" id="bsFrasty" type="button">BATTLE FRASTY</button>
+    </div>
+    <div class="ivBtns"><button class="linkBtn" id="bsClose" type="button">Close</button></div>
+  </div>
+</div>
+<div class="overlay" id="dareName" role="dialog" aria-label="Who's the battle from?">
   <div class="ivWrap">
-    <div class="ivHead">Who's the dare from?</div>
+    <div class="ivHead">Who's the battle from?</div>
     <div class="ivSub">Your friend sees this name on the invite.</div>
     <input class="nameIn" id="dareNameIn" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false" aria-label="Your name">
     <div class="ivBtns">
@@ -2144,7 +2181,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b>Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></div>
       <div class="ivLab">Your name</div>
       <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
-      <div class="holiPick slim" id="holiPickIv" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
+      <div class="ivTheirs" id="ivTheirs" hidden></div><div class="holiPick" id="holiPickIv" role="radiogroup" aria-label="Pick how you battle"><span class="hpQ">Pick how you battle</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
       <div class="ivBtns">
         <button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button>
         <button class="linkBtn" id="ivOpenClose" type="button">Not now</button>
@@ -2210,7 +2247,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #battleSheet.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -4413,8 +4450,11 @@ const Iv2 = (() => {
     let saved = '';
     try { saved = (typeof prefsGet === 'function' ? prefsGet().name : '') || ''; } catch (e) { console.warn('iv2 saved name', e); }
     if (saved.trim().toUpperCase() === 'PLAYER') saved = '';   // the stand-in for "no name yet" is not a saved name
-    if (saved && api.autoAccept !== false) { const go = $id('ivGo'); if (go) go.click(); }
-    else { const n = $id('ivName'); if (n && n.focus) n.focus(); }
+    // The card always shows, even for a player with a saved name, so everyone picks how they battle
+    // (Christmas tree, menorah or kinara) before they play. The friend's pick is shown above it.
+    if (typeof ivShowTheirs === 'function') { try { ivShowTheirs(c.from, c.info && c.info.theme); } catch (e) { console.warn('iv2 pick line', e); } }
+    if (saved && api.autoAccept === true) { const go = $id('ivGo'); if (go) go.click(); }
+    else { const n = saved ? $id('ivGo') : $id('ivName'); if (n && n.focus) n.focus(); }
   }
   const OPEN = { card: openCard, gift: openGift, tree: openTree, snow: openSnow, brag: c => (typeof Studio !== 'undefined' ? Studio.openBrag(c, { toAccept }) : toAccept(c)) };
 
@@ -8891,8 +8931,8 @@ function setRibbon(el, text) { el.textContent = text; el.classList.toggle('long'
 function myName() { const n = ($('nameInput').value || '').trim().toUpperCase().slice(0, 16); return n && !Kind.unkind(n) ? n : 'PLAYER'; }
 // A dare not sent yet has no friend at all: call it a new battle, so it never looks like the last one still waiting.
 const isNewDare = () => !!(game && game.kind === 'online' && game.match && !game.match.code);
-function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || (isNewDare() ? 'New battle' : 'Waiting…')); }
-function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar(isNewDare() ? '+' : (oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
+function oppName() { if (!game) return 'Rival'; return game.kind === 'cpu' ? 'Frasty' : ((game.seat === 'A' ? game.match.b_name : game.match.a_name) || game.vsName || (isNewDare() ? 'New battle' : 'Waiting…')); }
+function oppAvatar() { return game && game.kind !== 'cpu' ? Art.playerAvatar(isNewDare() && !game.vsName ? '+' : (oppName()[0] || '?').toUpperCase(), 'blue') : Art.snowmanAvatar(); }
 function shotsOf(m, seat) { const v = m[seat.toLowerCase() + '_shots']; return Array.isArray(v) ? v : (typeof v === 'string' ? JSON.parse(v) : []); }
 
 /* ---------- state ---------- */
@@ -9685,10 +9725,12 @@ function dareNameGo() {
 $('dareNameGo').onclick = dareNameGo;
 $('dareNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') dareNameGo(); });
 $('dareNameClose').onclick = () => { $('dareName').classList.remove('show'); dareThen = null; if (screen !== 'lobby') goLobby(); };
-async function makeDare(tree) {
+// to: a player picked on the battle screen ({ name, tag } or { name, via }): the battle goes straight to them, not by link.
+async function makeDare(tree, to) {
   if (busy) return; busy = true;
   try {
     const g = new RemoteGame(); attach(g); g.draft(myName());
+    if (to && to.name) { g.challengeTo = to; g.vsName = to.name; }
     pieces = tree && tree.length ? JSON.parse(JSON.stringify(tree)) : ((typeof Studio !== 'undefined' && Studio.startPieces()) || autoPieces());
     selected = 'top'; vert = false;
     goDecorate();
@@ -9697,7 +9739,7 @@ async function makeDare(tree) {
   catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not start the match. Try again.'), 2400); game = null; if (screen !== 'lobby') goLobby(); }
   busy = false;
 }
-$('btnCreate').onclick = () => { if (handOff('dare', null, () => startDare())) return; startDare(); };
+$('btnCreate').onclick = () => { if (handOff('dare', null, () => Lobby.open())) return; Lobby.open(); };
 $('btnJoin').onclick = () => {
   const code = ($('joinCodeInput').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 8) { toast('Type your friend\'s code, like ABCD-1234'); return; }
@@ -9756,8 +9798,8 @@ function renderDecorate() {
     $('decSub').textContent = m.code ? 'Match code ' + m.code : (store.get(LS_ONLINE) ? 'Your other battles stay in MY BATTLES' : 'Not sent yet');
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
     $('btnShare').hidden = !(waiting && m.a_ready);
-    if (sender && !m.a_ready) $('decStatus').textContent += ' Then send your challenge.';
-    else if (waiting) $('decStatus').textContent = m.b_name ? `${m.b_name} accepted! Waiting for them to decorate…` : (game.rematchOf ? `Rematch sent! Waiting for ${game.rematchOf} to tap REMATCH.` : game.inviteSent ? `Challenge sent! Code ${m.code}. It waits here until your friend opens it.` : `Your tree is ready. Send your challenge, code ${m.code}.`);
+    if (sender && !m.a_ready) $('decStatus').textContent += game.challengeTo ? ` Then tap READY to send it to ${game.vsName}.` : ' Then send your challenge.';
+    else if (waiting) $('decStatus').textContent = m.b_name ? `${m.b_name} accepted! Waiting for them to decorate…` : (game.rematchOf ? `Rematch sent! Waiting for ${game.rematchOf} to tap REMATCH.` : game.inviteSent && game.vsName && !game.challengeTo ? `Battle sent to ${game.vsName}! It waits in their game until they take it.` : game.inviteSent ? `Challenge sent! Code ${m.code}. It waits here until your friend opens it.` : `Your tree is ready. Send your challenge, code ${m.code}.`);
   } else { $('decSub').textContent = 'Hide your decorations from Frasty'; $('btnShare').hidden = true; }
   if (typeof MM !== 'undefined') MM.sync();
   if (typeof Defense !== 'undefined') Defense.sync();
@@ -9792,7 +9834,7 @@ $('decBoard').addEventListener('pointerleave', clearGhost);
 $('btnReady').onclick = async () => {
   if (busy) return; busy = true;
   const g = game;
-  try { await g.readyUp(pieces); if (game !== g) { busy = false; return; } if (typeof Defense !== 'undefined') Defense.saveTree(pieces, game); Sound.turn(); renderDecorate(); if (game.kind === 'online' && game.seat === 'A' && !game.match.b_ready && !game.rematchOf && !(typeof MM !== 'undefined' && MM.isRandom())) openMaker(); }
+  try { await g.readyUp(pieces); if (game !== g) { busy = false; return; } if (typeof Defense !== 'undefined') Defense.saveTree(pieces, game); Sound.turn(); renderDecorate(); if (game.kind === 'online' && game.seat === 'A' && !game.match.b_ready && !game.rematchOf && !(typeof MM !== 'undefined' && MM.isRandom())) { if (game.challengeTo) await Lobby.send(game); else openMaker(); } }
   catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not get ready. Try again.'), 1800); }
   busy = false;
   if (game && game.match.a_ready && game.match.b_ready) goBattle();
@@ -10574,7 +10616,14 @@ async function ivMontage(from) {
   }
   $('ivGiftIco').innerHTML = Art.weaponIcon('blaster');
   const nm = myName(); $('ivName').value = nm === 'PLAYER' ? '' : nm;
+  ivShowTheirs(from, info && info.theme);
   $('ivAccept').classList.remove('ivHide');
+}
+// On the accept card: how the friend battles, right above the player's own pick (tree, menorah or kinara).
+function ivShowTheirs(from, th) {
+  const tb = $('ivTheirs'), word = th === 'hanukkah' ? 'a Hanukkah menorah' : th === 'kwanzaa' ? 'a Kwanzaa kinara' : th === 'tree' ? 'a Christmas tree' : '';
+  tb.textContent = word ? `${from} battles with ${word}. You pick yours:` : ''; tb.hidden = !word;
+  paintPickers();
 }
 $('ivOpenClose').onclick = () => { $('ivOpen').classList.remove('show'); ivInfo = null; };
 $('ivGo').onclick = async () => {
@@ -10789,7 +10838,7 @@ function takeHandLink() {
 // After the player has arrived: carry on with what they tapped in itch.io.
 function runHand(h) {
   if (!h || !ONLINE) return;
-  if (h.go === 'dare') startDare(h.t || undefined);
+  if (h.go === 'dare') { if (h.t) startDare(h.t); else Lobby.open(); }
   else if (h.go === 'join' && h.c) { const fmt = h.c.slice(0, 4) + '-' + h.c.slice(4); $('joinCodeInput').value = fmt; openInvite(fmt); }
   else if (h.go === 'world') World.open();
 }
@@ -10909,7 +10958,8 @@ async function battleList(force) {
     catch (e) { console.warn('TB rematch check failed', e); }
   }));
   const keys = new Set(rows.map(r => battleKey(r.s.code)));
-  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m)),
+  const sentTo = new Map(((typeof Lobby !== 'undefined' && Lobby) ? Lobby.outgoing() : []).map(x => [battleKey(x.code), x]));
+  return rows.filter(r => r.m && 'turn' in r.m).map(r => Object.assign(r, battleState(r.s.seat, r.m, inviteWent(r.s, r.m)), { to: sentTo.get(battleKey(r.s.code)) || null },
     { offer: !!(r.m.over && r.m.next_code && r.m.next_by && r.m.next_by !== r.s.seat && !keys.has(battleKey(r.m.next_code))) }))
     .sort((a, b) => battleRank(a) - battleRank(b));
 }
@@ -10921,14 +10971,17 @@ let battlesSeq = 0;
 async function battlesHome(force) {
   const btn = $('btnBattles'), n = ++battlesSeq;
   let rows = [];
+  if ((typeof Lobby !== 'undefined' && Lobby)) await Lobby.refresh();   // battles sent to this player (asks the server at most every 20 seconds)
   try { rows = await battleList(!!force); } catch (e) { console.warn('TB battles check failed', e); }
   if (n !== battlesSeq || screen !== 'lobby') return;
   const live = rows.filter(r => r.k !== 'over'), mine = live.filter(r => r.k === 'mine').length;
   const nudged = live.filter(r => freshNudge(r)), offers = rows.filter(r => r.offer);
   // Shown whenever there is any battle, so "your other battles stay in MY BATTLES" always has somewhere to go.
-  btn.hidden = !rows.length;
-  btn.classList.toggle('resumeTurn', mine > 0 || offers.length > 0);
-  btn.textContent = nudged.length === 1 && nudged[0].opp ? `MY BATTLES: ${nudged[0].opp} NUDGED YOU`
+  const asks = (typeof Lobby !== 'undefined' && Lobby) ? Lobby.incoming() : [];
+  btn.hidden = !rows.length && !asks.length;
+  btn.classList.toggle('resumeTurn', mine > 0 || offers.length > 0 || asks.length > 0);
+  btn.textContent = asks.length === 1 ? `MY BATTLES: ${asks[0].from} WANTS TO BATTLE` : asks.length ? `MY BATTLES: ${asks.length} BATTLES FOR YOU`
+    : nudged.length === 1 && nudged[0].opp ? `MY BATTLES: ${nudged[0].opp} NUDGED YOU`
     : nudged.length ? `MY BATTLES: ${nudged.length} NUDGES`
     : offers.length === 1 && offers[0].opp ? `MY BATTLES: ${offers[0].opp} WANTS A REMATCH` : offers.length ? `MY BATTLES: ${offers.length} REMATCHES`
     : mine ? `MY BATTLES: ${mine} YOUR TURN` : `MY BATTLES (${live.length || rows.length})`;
@@ -10936,7 +10989,7 @@ async function battlesHome(force) {
   // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
   if ($('myBattles').classList.contains('show')) {
     const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}`).join('|');
-    if (sig(rows) !== sig(mbRows)) { mbRows = rows; renderBattles(); }
+    if (sig(rows) + ((typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '') !== sig(mbRows) + mbAsks) { mbRows = rows; renderBattles(); }
     live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
     return;
   }
@@ -10950,7 +11003,7 @@ setInterval(async () => {
   if (typeof Profile === 'undefined' || !Profile.me()) return;
   nudgeWatchBusy = true;
   try {
-    if (screen === 'lobby') { await battlesHome(true); if (screen === 'lobby') lobbyResume(); }   // RESUME stays in step with My Battles
+    if (screen === 'lobby') { await ((typeof Lobby !== 'undefined' && Lobby) && Lobby.refresh(true)); await battlesHome(true); if (screen === 'lobby') lobbyResume(); }   // RESUME stays in step with My Battles
     else announceNudges((await battleList(true)).filter(r => r.k !== 'over'));   // in a battle, solo or online
   } catch (e) { console.warn('TB nudge check failed', e); }
   nudgeWatchBusy = false;
@@ -10961,17 +11014,20 @@ function battleLine(r) {
   if (r.k === 'mine' && freshNudge(r)) return `${o} nudged you. Your move!`;
   if (r.k === 'mine') return r.decorate ? 'Your turn: decorate your tree' : 'Your turn!';
   if (r.k === 'theirs') return `${o}'s turn`;
+  if (r.k === 'waiting' && r.to && r.to.answer === 'no') return `${r.to.to} said not now. Send it to someone else?`;
+  if (r.k === 'waiting' && r.to) return `Sent to ${r.to.to}. Waiting for them to take it`;
   if (r.k === 'waiting') return 'Sent. Waiting for your friend to join';
-  if (r.k === 'draft') return 'Not sent yet. Tap to finish your dare';
+  if (r.k === 'draft') return 'Not sent yet. Tap to finish it';
   return 'Finished. Tap to see the result';
 }
-let mbRows = [];
+let mbRows = [], mbAsks = '';
 function renderBattles() {
   const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const list = $('mbList');
-  if (!mbRows.length) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Dare a friend and it shows up here.</div>'; return; }
-  list.innerHTML = mbRows.map(r => {
-    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : `YOUR DARE ${code}`;
+  const list = $('mbList'), asks = (typeof Lobby !== 'undefined' && Lobby) ? Lobby.rows() : '';
+  mbAsks = (typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '';
+  if (!mbRows.length && !asks) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Tap NEW BATTLE and it shows up here.</div>'; return; }
+  list.innerHTML = asks + mbRows.map(r => {
+    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : r.to ? `VS ${esc(r.to.to)}` : `NEW BATTLE ${code}`;
     const act = r.offer ? `<button class="pill green mbAct" type="button" data-join="${code}">JOIN</button>`
       : r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
@@ -10987,6 +11043,7 @@ async function openBattles() {
   mbBack = document.activeElement;
   $('myBattles').classList.add('show');
   $('mbClose').focus();
+  if ((typeof Lobby !== 'undefined' && Lobby)) await Lobby.refresh(true);
   try { mbRows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); mbRows = []; }
   if ($('myBattles').classList.contains('show')) renderBattles();
 }
@@ -11052,6 +11109,218 @@ $('rcWelcome').addEventListener('keydown', e => {
 $('btnBattles').onclick = () => openBattles();
 $('mbClose').onclick = closeBattles;
 $('mbNew').onclick = () => { $('myBattles').classList.remove('show'); $('btnCreate').click(); };
+$('mbList').addEventListener('click', e => Lobby.click(e));
+
+/* ---------- TAKE ME TO BATTLE: battle anyone already in the game, send a link, or battle Frasty ----------
+   Players who switch on "Let players find me" can be found by name; players you've battled can always be
+   challenged again. A battle sent to a player is an ordinary friend battle (this player decorates and taps
+   READY), handed to them in their game and as a push notification instead of by link. They take it from the
+   home screen, the battle screen or My Battles, and it opens like an invite link. */
+var Lobby = (() => {
+  let asks = [], sent = [], at = 0, found = null, findSeq = 0, findT = null, back = null, working = false, who = null, refSeq = 0;
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const can = () => ONLINE && typeof Profile !== 'undefined' && !!Profile.me();
+  const shown = () => $('battleSheet').classList.contains('show');
+  // Names from other players go through the kindness check, as everywhere else in the game.
+  const nm = v => Kind.name(String(v || ''), '');
+  const lvl = xp => 1 + Math.floor((+xp || 0) / (typeof LEVEL_XP !== 'undefined' ? LEVEL_XP : 500));
+  const ago = t => { const d = (Date.now() - Date.parse(t || '')) / 86400000; return !(d >= 0) ? '' : d < 1 ? 'today' : d < 2 ? 'yesterday' : `${Math.floor(d)} days ago`; };
+
+  // Battles sent to this player, and the ones they sent. Quietly empty on an older database or offline.
+  // Everything here belongs to one player: another player on this phone (USE A CODE) starts clean,
+  // and an answer that comes back after the player changed is dropped.
+  const meId = () => { const m = typeof Profile !== 'undefined' && Profile.me(); return m ? m.id : null; };
+  function forPlayer() { const id = meId(); if (id !== who) { who = id; asks = []; sent = []; at = 0; found = null; paintBanner(); } return id; }
+  async function refresh(force) {
+    if (!can()) return asks;
+    const id = forPlayer();
+    if (!force && Date.now() - at < 20000) return asks;
+    const n = ++refSeq;
+    try {
+      const r = await Profile.call('tree_challenges_mine', {});
+      if (n !== refSeq || meId() !== id) return asks;
+      asks = ((r && r.in) || []).filter(x => x && x.code && nm(x.from)).map(x => Object.assign({}, x, { from: nm(x.from) }));
+      sent = ((r && r.out) || []).filter(x => x && x.code).map(x => Object.assign({}, x, { to: nm(x.to) || 'your friend' }));
+      at = Date.now();
+    } catch (e) { console.warn('TB battles for this player unavailable', e); }
+    paintBanner();
+    if (shown()) render();
+    return asks;
+  }
+  const incoming = () => asks.slice();
+  const outgoing = () => sent.slice();
+  const sig = () => asks.map(x => x.code).join(',');
+
+  // Rows for My Battles and the battle screen: who sent it, and BATTLE or not now.
+  function rows() {
+    return asks.map(x => `<div class="mbRow mbMine"><div class="mbOpen"><b>${esc(x.from)}</b><span>${esc(x.from)} wants to battle you!</span></div>`
+      + `<button class="pill green mbAct" type="button" data-take="${esc(x.code)}">BATTLE</button>`
+      + `<button class="mbDrop" type="button" data-pass="${esc(x.code)}" aria-label="Not now: turn down ${esc(x.from)}'s battle">✕</button></div>`).join('');
+  }
+  // The home screen: the newest battle waiting for this player, front and center.
+  function paintBanner() {
+    const b = $('chalBan');
+    if (!asks.length || screen !== 'lobby') { b.hidden = true; b.innerHTML = ''; return; }
+    const one = asks.length === 1, x = asks[0];
+    const html = one
+      ? `<b>${esc(x.from)} wants to battle you!</b><div class="cbRow"><button class="pill red" type="button" data-take="${esc(x.code)}">BATTLE ${esc(x.from)}</button><button class="linkBtn" type="button" data-pass="${esc(x.code)}">Not now</button></div>`
+      : `<b>${asks.length} players want to battle you!</b><div class="cbRow"><button class="pill red" type="button" data-see="1">SEE THEM</button></div>`;
+    if (b.innerHTML !== html) b.innerHTML = html;
+    b.hidden = false;
+  }
+
+  function open() {
+    if (!ONLINE) { toast('Battling friends needs the internet. Frasty is ready offline!', 2400); return; }
+    back = document.activeElement;
+    $('battleSheet').classList.add('show');
+    paintPickers();
+    $('bsFind').value = '';
+    render(); find('');
+    refresh(true);
+    // On a phone the keyboard would cover the screen, so the search box waits for a tap there.
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    if (touch) $('bsClose').focus({ preventScroll: true }); else $('bsFind').focus();
+  }
+  function close(keepFocus) {
+    $('battleSheet').classList.remove('show');
+    clearTimeout(findT);
+    if (!keepFocus && back && back.isConnected && !back.hidden) back.focus();
+    back = null;
+  }
+  async function find(q) {
+    const n = ++findSeq;
+    if (!can()) { found = { off: true }; render(); return; }
+    const id = forPlayer();
+    try { const r = await Profile.call('tree_lobby_find', { p_q: q || null }); if (n === findSeq && meId() === id) found = r || { off: true }; }
+    catch (e) { console.warn('TB player search failed', e); if (n === findSeq) found = { off: true }; }
+    if (n === findSeq && shown()) render();
+  }
+  function row(p, handle) {
+    const name = nm(p.name); if (!name) return '';
+    const line = handle.via ? `You battled ${ago(p.at) || 'before'}` : `Level ${lvl(p.xp)}${(p.wins | 0) ? ` · ${p.wins | 0} ${(p.wins | 0) === 1 ? 'win' : 'wins'}` : ''}`;
+    const data = handle.via ? `data-via="${esc(handle.via)}"` : `data-tag="${esc(handle.tag)}"`;
+    const act = p.waiting ? `<button class="pill blue mbAct" type="button" disabled>SENT</button>`
+      : `<button class="pill green mbAct" type="button" ${data} data-name="${esc(name)}">BATTLE</button>`;
+    return `<div class="mbRow"><div class="mbOpen"><b>${esc(name)}</b><span>${esc(p.waiting ? `Battle sent. Waiting for ${name}` : line)}</span></div>${act}</div>`;
+  }
+  function render() {
+    $('bsInBox').hidden = !asks.length; $('bsIn').innerHTML = rows();
+    const list = $('bsPlayers'), q = $('bsFind').value.trim();
+    if (!found) { list.innerHTML = '<div class="mbEmpty">Looking for players…</div>'; return; }
+    $('bsFind').hidden = !!found.off;
+    if (found.off) {
+      $('bsOpenMe').closest('.bsOpen').hidden = true;
+      list.innerHTML = '<div class="mbEmpty">Can\'t look for players right now. Send a friend a link instead.</div>';
+      return;
+    }
+    const box = $('bsOpenMe'); box.closest('.bsOpen').hidden = false; if (!box.disabled) box.checked = !!found.open;
+    const html = (found.known || []).map(p => row(p, { via: p.via })).join('') + (found.players || []).map(p => row(p, { tag: p.tag })).join('');
+    list.innerHTML = html || (q
+      ? `<div class="mbEmpty">Nobody named ${esc(q.toUpperCase())} is taking battles yet. Send them a link, or ask them to switch on "Let players find me".</div>`
+      : '<div class="mbEmpty">Nobody is taking battles here yet. Send a friend a link, and switch on "Let players find me" so friends can find you.</div>');
+  }
+
+  // A player was picked: decorate, tap READY, and it goes straight to them.
+  function pick(to) { close(true); withSenderName(() => makeDare(null, to)); }
+  // Called by READY once the battle is saved: hand it to the picked player. If that fails, the link maker opens,
+  // so the decorated battle is never stuck.
+  async function send(g) {
+    const to = g && g.challengeTo; if (!to) return false;
+    try {
+      try { await g.setInvite('card', '', null); } catch (e) { console.warn('TB invite look for a sent battle', e); }
+      const r = await Profile.call('tree_challenge', { p_code: g.match.code, p_seat_token: g.token, p_tag: to.tag || null, p_via: to.via || null });
+      g.challengeTo = null; g.vsName = nm(r && r.to) || to.name;
+      if (game === g) markInviteSent();
+      else {
+        // They left for home while it was sending: still mark this battle sent, so My Battles says it's waiting.
+        g.inviteSent = true;
+        const cur = store.get(LS_ONLINE); if (cur && cur.code === g.match.code && cur.token === g.token) g.save();
+      }
+      Sound.bells();
+      if (game === g) renderDecorate();
+      toast(`Battle sent to ${g.vsName}! You'll hear when they're in.`, 3200);
+      at = 0; refresh(true);
+      return true;
+    } catch (e) {
+      console.warn('TB battle could not be sent to the player', e);
+      g.challengeTo = null; g.vsName = null;
+      toast(plainErr(e, `Couldn't send it to ${to.name}.`) + ' Send them a link instead.', 3400);
+      if (game === g) { renderDecorate(); openMaker(); }
+      return false;
+    }
+  }
+  async function setOpen(on) {
+    const box = $('bsOpenMe'); box.disabled = true;
+    try {
+      let r;
+      try { r = await Profile.call('tree_lobby_set', { p_open: on }); }
+      catch (e) {
+        // A name typed a moment ago may not be on the server yet: save the player, then try once more.
+        if (!/Pick a name/.test(e.message || '')) throw e;
+        await Profile.save().catch(x => console.warn('TB player save before the lobby', x));
+        r = await Profile.call('tree_lobby_set', { p_open: on });
+      }
+      box.checked = !!(r && r.open); if (found) found.open = box.checked;
+      toast(box.checked ? 'Players can find you and send you battles now.' : 'Players can\'t find you now. Friends you\'ve battled still can.', 2600);
+    } catch (e) { console.warn('TB lobby switch failed', e); box.checked = !on; toast(plainErr(e, 'Could not change that. Try again.'), 2400); }
+    box.disabled = false;
+  }
+  // BATTLE on a battle sent to this player: it opens like their invite link.
+  async function take(code) {
+    if (working || busy) return; working = true;
+    const x = asks.find(a => a.code === code);
+    try { await Profile.call('tree_challenge_answer', { p_code: code, p_yes: true }); }
+    catch (e) {
+      console.warn('TB could not take the battle', e); working = false;
+      asks = asks.filter(a => a.code !== code); paintBanner(); if (shown()) render();
+      toast(plainErr(e, 'That battle is gone.'), 2600); return;
+    }
+    working = false;
+    asks = asks.filter(a => a.code !== code); paintBanner();
+    close(true); $('myBattles').classList.remove('show');
+    if (x) toast(`Battle on with ${x.from}!`, 1800);
+    openInvite(code);
+  }
+  async function pass(code) {
+    if (working) return; working = true;
+    const before = asks; asks = asks.filter(a => a.code !== code); paintBanner(); if (shown()) render();
+    if ($('myBattles').classList.contains('show')) renderBattles();
+    try { await Profile.call('tree_challenge_answer', { p_code: code, p_yes: false }); }
+    catch (e) { console.warn('TB could not turn down the battle', e); asks = before; paintBanner(); toast(plainErr(e, 'Could not do that. Try again.'), 2200); }
+    working = false;
+  }
+  // One click handler for every place these buttons show (home, battle screen, My Battles).
+  function click(e) {
+    const b = e.target.closest('button'); if (!b) return false;
+    if (b.dataset.take) { e.stopPropagation(); take(b.dataset.take); return true; }
+    if (b.dataset.pass) { e.stopPropagation(); pass(b.dataset.pass); return true; }
+    if (b.dataset.see) { open(); return true; }
+    if (b.dataset.tag || b.dataset.via) { pick(b.dataset.tag ? { name: b.dataset.name, tag: b.dataset.tag } : { name: b.dataset.name, via: b.dataset.via }); return true; }
+    return false;
+  }
+  $('chalBan').addEventListener('click', click);
+  $('battleSheet').addEventListener('click', click);
+  $('bsFind').addEventListener('input', () => { clearTimeout(findT); const q = $('bsFind').value; findT = setTimeout(() => find(q.trim()), 250); });
+  $('bsOpenMe').addEventListener('change', e => {
+    const on = e.target.checked;
+    if (on && myName() === 'PLAYER') { e.target.checked = false; withSenderName(() => { e.target.checked = true; setOpen(true); }); return; }
+    setOpen(on);
+  });
+  $('bsLink').onclick = () => { close(true); startDare(); };
+  $('bsFrasty').onclick = () => { close(true); $('btnSolo').click(); };
+  $('bsClose').onclick = () => close();
+  $('battleSheet').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;   // Tab stays inside the battle screen while it is open
+    const f = [...$('battleSheet').querySelectorAll('button:not([disabled]), input:not([disabled])')].filter(b => b.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'lobby') refresh(); });
+  return { open, close, refresh, incoming, outgoing, sig, rows, send, paintBanner, click, _state: () => ({ asks, sent, found }) };
+})();
 $('myBattles').addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.stopPropagation(); closeBattles(); return; }
   if (e.key !== 'Tab') return;   // Tab stays inside the list while it is open
@@ -11166,7 +11435,7 @@ function paintModeArt() { for (const cv of document.querySelectorAll('canvas[dat
    The reveal cheers the player's firsts instead: a win, a dare sent to a friend, a hit on the World Tree.
    prefs.seenUnl remembers which ones were shown (it syncs with the saved player). */
 const FIRSTS = [
-  { k: 'win1', done: p => (p.wins | 0) > 0, art: 'solo', kick: 'YOU DID IT!', name: 'WINNER!', line: 'You knocked the ornaments off. Now dare a friend to find yours.', go: 'DARE A FRIEND', btn: 'btnCreate' },
+  { k: 'win1', done: p => (p.wins | 0) > 0, art: 'solo', kick: 'YOU DID IT!', name: 'WINNER!', line: 'You knocked the ornaments off. Now battle a friend and see if they can find yours.', go: 'TAKE ME TO BATTLE', btn: 'btnCreate' },
   { k: 'dare1', done: p => (p.invSent | 0) > 0, art: 'friend', kick: 'DARE SENT!', name: 'YOUR TREE IS ON ITS WAY', line: 'Your friend gets your tree. Their match shows up here when they join.', go: 'NICE!', btn: null },
   { k: 'world1', done: p => (p.wHits | 0) > 0, art: 'world', kick: 'DIRECT HIT!', name: 'WORLD TREE', line: 'You hit the giant tree. Everyone is knocking it down together. One more throw tomorrow.', go: 'NICE!', btn: null },
 ];
@@ -11862,6 +12131,12 @@ var Profile = (() => {
     if (extras) extras.seats = extras.seats.filter(x => seatKey(x.code) !== k);
     return true;
   }
+  // A server function that takes this player's id and device token (the battle screen uses these).
+  async function call(fn, args) {
+    await ready(3000);
+    if (!me || !online()) throw new Error('You are offline right now');
+    return rpc(fn, Object.assign({ p_id: me.id, p_token: me.token }, args || {}));
+  }
   // Bring another player's matches over to the current player (two players met on one browser).
   async function moveSeats(from) {
     if (!from || !from.id || !me || from.id === me.id) return;
@@ -12288,7 +12563,7 @@ var Profile = (() => {
     me: () => (me ? { id: me.id, name: me.name, rev: me.rev, backed: !!me.backed } : null),
     // building blocks, used by the panel and the tests
     getCode, useCode, sendEmailCode, verifyEmailCode, backupWith, listKids, restoreWith, stopBackup,
-    ready, settled, handSupported: () => handOk, seatFor, battles, dropSeat, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
+    ready, settled, handSupported: () => handOk, seatFor, battles, dropSeat, call, makeKey, hasKey, handCode, takeHand, adoptHand, pickSeat,
     _hash: hash,
   };
 })();
@@ -12577,7 +12852,7 @@ Notes = (() => {
   const K = 'TB_NOTES_V1';
   const KINDS = [
     ['turn', 'Your turn and results', 'When it’s your move, and how a battle ended.'],
-    ['dare', 'Dares and rematches', 'When someone takes your dare or wants a rematch.'],
+    ['dare', 'Battle invites and rematches', 'When someone sends you a battle, takes yours, or wants a rematch.'],
     ['nudge', 'Nudges', 'When a friend nudges you to move.'],
     ['advent', 'Advent doors', 'Once a day when a new door is ready.'],
   ];
@@ -15968,7 +16243,7 @@ var Studio = (() => {
     showView('next');
   }
   const GOS = [
-    { id: 'dare', b: 'DARE A FRIEND', s: 'Send this tree as a card, gift or snowball', need: 'online' },
+    { id: 'dare', b: 'BATTLE A FRIEND', s: 'Send this tree as a card, gift or snowball', need: 'online' },
     { id: 'frasty', b: 'BATTLE FRASTY', s: 'The snowman is ready when you are' },
     { id: 'world', b: 'HIT THE WORLD TREE', s: 'Everyone gets one throw a day', need: 'online' },
     { id: 'share', b: 'SHARE MY TREE', s: 'Show it off. The decorations stay hidden.' },
@@ -16241,7 +16516,7 @@ var Studio = (() => {
   }
   function refreshCard() {
     const b = ensureCard(); if (!b) return;
-    b.querySelector('small').textContent = saved() ? 'Your tree is saved. Change it any time.' : 'Make it yours, then dare anyone';
+    b.querySelector('small').textContent = saved() ? 'Your tree is saved. Change it any time.' : 'Make it yours, then battle anyone';
     const cv = b.querySelector('canvas'), C = glob('Cosmetics');
     if (cv && C && C.paintRoom) { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round((r.width || 120) * d); cv.height = Math.round((r.height || 84) * d); try { C.paintRoom(cv); } catch (e) { console.warn('Studio: card art failed', e); } }
   }

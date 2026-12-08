@@ -75,7 +75,7 @@ test('RESUME opens the friend battle it names, labelled from the same state as M
   assert.match(lr, /const st = battleState\(s0\.seat, m, inviteWent\(s0, m\)\)/);
   assert.match(lr, /btn\.dataset\.online = '1';/);
   assert.match(lr, /DECORATE VS \$\{opp\}/);
-  assert.match(game, /if \(screen === 'lobby'\) \{ await battlesHome\(true\); if \(screen === 'lobby'\) lobbyResume\(\); \}/);
+  assert.match(game, /if \(screen === 'lobby'\) \{ await \(\(typeof Lobby !== 'undefined' && Lobby\) && Lobby\.refresh\(true\)\); await battlesHome\(true\); if \(screen === 'lobby'\) lobbyResume\(\); \}/);
 });
 
 test('a live update only asks for a fresh read; reads asked for mid-read run again right after', async () => {
