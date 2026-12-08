@@ -1,5 +1,9 @@
 -- Tests for supabase/migrations/20261213000000_battle_lobby.sql on a throwaway database
 -- (after keep-players, notes and holiday modes). Every check raises, and so fails the run, when it doesn't hold.
+-- Invite columns from the live database that the trimmed base copy leaves out.
+alter table tree_match_secrets add column if not exists invite_style text, add column if not exists invite_note text,
+  add column if not exists a_opening text;
+
 create or replace function pg_temp.expect_error(q text, pat text) returns void language plpgsql as $$
 begin
   execute q;
@@ -179,6 +183,12 @@ begin
   m := pg_temp.dare(gid, gtok, 'GIGI');
   perform pg_temp.expect_error(format('select tree_challenge(%L, %L, %L, %L, %L)', gid, gtok, m->'match'->>'code', m->>'token',
     (select l.tag from tree_lobby l where l.profile_id = rid)), 'lot of battles today');
+
+  -- The invite says how the sender battles, so the friend's card can show it beside their own pick.
+  m := pg_temp.dare(gid, gtok, 'GIGI');
+  update tree_matches set a_theme = 'hanukkah' where code = m->'match'->>'code';
+  x := tree_peek_invite(m->'match'->>'code');
+  assert x->>'theme' = 'hanukkah' and x->>'from' = 'GIGI' and (x->>'open')::boolean, format('peek carries the theme: %s', x);
 
   -- Closed to the browser: tables can't be read, only the functions run.
   assert not has_table_privilege('anon', 'tree_lobby', 'select') and not has_table_privilege('anon', 'tree_challenges', 'select'),

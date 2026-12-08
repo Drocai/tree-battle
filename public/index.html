@@ -293,6 +293,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .chalBan .cbRow{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:7px;flex-wrap:wrap}
 .chalBan .pill{font-size:16px;padding:9px 18px}
 @media (prefers-reduced-motion:reduce){.chalBan{animation:none}}
+.ivTheirs{font-size:13.5px;font-weight:800;color:#fff;margin:10px 2px 0;text-align:center}
 #dareName{z-index:60}#dareName .nameIn{margin:12px 0 4px;text-align:center}
 .vic .fire{height:96px;margin-top:4px}
 .vic .fire svg{width:100%;height:100%;display:block}
@@ -2180,7 +2181,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b>Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></div>
       <div class="ivLab">Your name</div>
       <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
-      <div class="holiPick slim" id="holiPickIv" role="radiogroup" aria-label="How do you want to battle?"><span class="hpQ">How do you want to battle?</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
+      <div class="ivTheirs" id="ivTheirs" hidden></div><div class="holiPick" id="holiPickIv" role="radiogroup" aria-label="Pick how you battle"><span class="hpQ">Pick how you battle</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
       <div class="ivBtns">
         <button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button>
         <button class="linkBtn" id="ivOpenClose" type="button">Not now</button>
@@ -4449,8 +4450,11 @@ const Iv2 = (() => {
     let saved = '';
     try { saved = (typeof prefsGet === 'function' ? prefsGet().name : '') || ''; } catch (e) { console.warn('iv2 saved name', e); }
     if (saved.trim().toUpperCase() === 'PLAYER') saved = '';   // the stand-in for "no name yet" is not a saved name
-    if (saved && api.autoAccept !== false) { const go = $id('ivGo'); if (go) go.click(); }
-    else { const n = $id('ivName'); if (n && n.focus) n.focus(); }
+    // The card always shows, even for a player with a saved name, so everyone picks how they battle
+    // (Christmas tree, menorah or kinara) before they play. The friend's pick is shown above it.
+    if (typeof ivShowTheirs === 'function') { try { ivShowTheirs(c.from, c.info && c.info.theme); } catch (e) { console.warn('iv2 pick line', e); } }
+    if (saved && api.autoAccept === true) { const go = $id('ivGo'); if (go) go.click(); }
+    else { const n = saved ? $id('ivGo') : $id('ivName'); if (n && n.focus) n.focus(); }
   }
   const OPEN = { card: openCard, gift: openGift, tree: openTree, snow: openSnow, brag: c => (typeof Studio !== 'undefined' ? Studio.openBrag(c, { toAccept }) : toAccept(c)) };
 
@@ -10612,7 +10616,14 @@ async function ivMontage(from) {
   }
   $('ivGiftIco').innerHTML = Art.weaponIcon('blaster');
   const nm = myName(); $('ivName').value = nm === 'PLAYER' ? '' : nm;
+  ivShowTheirs(from, info && info.theme);
   $('ivAccept').classList.remove('ivHide');
+}
+// On the accept card: how the friend battles, right above the player's own pick (tree, menorah or kinara).
+function ivShowTheirs(from, th) {
+  const tb = $('ivTheirs'), word = th === 'hanukkah' ? 'a Hanukkah menorah' : th === 'kwanzaa' ? 'a Kwanzaa kinara' : th === 'tree' ? 'a Christmas tree' : '';
+  tb.textContent = word ? `${from} battles with ${word}. You pick yours:` : ''; tb.hidden = !word;
+  paintPickers();
 }
 $('ivOpenClose').onclick = () => { $('ivOpen').classList.remove('show'); ivInfo = null; };
 $('ivGo').onclick = async () => {

@@ -64,3 +64,14 @@ test('the push notification for a battle sent to a player reads right and opens 
   assert.match(swSrc, /case 'challenge': return \{ title: `\$\{who\} wants to battle you!`, body: 'Tap to take them on\.', \.\.\.battles \};/);
   assert.match(swSrc, /case 'dare': return \{ title: `\$\{who\} is in!`/);
 });
+
+test('whoever gets an invite picks how they battle on the accept card, and sees the friend\'s pick', () => {
+  assert.match(game, /<div class="ivTheirs" id="ivTheirs" hidden><\/div><div class="holiPick" id="holiPickIv" role="radiogroup" aria-label="Pick how you battle">/);
+  // No automatic accept for players with a saved name: the card (and its pick) always shows.
+  assert.match(game, /if \(saved && api\.autoAccept === true\)/);
+  assert.match(game, /function ivShowTheirs\(from, th\) \{/);
+  assert.match(game, /ivShowTheirs\(from, info && info\.theme\);\n  \$\('ivAccept'\)\.classList\.remove\('ivHide'\);/, 'the opening show path');
+  assert.match(game, /ivShowTheirs\(c\.from, c\.info && c\.info\.theme\)/, 'the quick path');
+  const mig = readFileSync(new URL('../supabase/migrations/20261213000000_battle_lobby.sql', import.meta.url), 'utf8');
+  assert.match(mig, /'open', m\.b_name is null and m\.over is null, 'theme', m\.a_theme\);/, 'the invite peek carries the sender\'s pick');
+});

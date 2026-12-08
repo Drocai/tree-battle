@@ -11,8 +11,8 @@
 --   * Players you have already battled can be challenged again whether or not they are in the lobby,
 --     found through a match the two of you shared.
 --
--- Additive: two new tables, five new functions, and three notification helpers taught the new kind
--- ('challenge'). Tables are closed to the browser (row level security on, no grants); the browser only
+-- Additive: two new tables, five new functions, three notification helpers taught the new kind
+-- ('challenge'), and the invite peek also tells how the sender battles (tree, Hanukkah or Kwanzaa). Tables are closed to the browser (row level security on, no grants); the browser only
 -- calls these SECURITY DEFINER functions with the player id and device token it already holds.
 -- Safe to run more than once.
 
@@ -235,6 +235,20 @@ begin
   end if;
   delete from tree_note_queue where profile_id = p.id and mkey = 'm:' || v_code and kind = 'challenge';
   return jsonb_build_object('code', v_code, 'yes', coalesce(p_yes, false), 'from', m.a_name);
+end $$;
+
+-- The invite tells the friend how the sender battles (tree, Hanukkah or Kwanzaa), so the card can show it
+-- next to their own pick. Otherwise the same as before.
+create or replace function public.tree_peek_invite(p_code text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_code text := upper(trim(p_code)); m tree_matches; sec tree_match_secrets;
+begin
+  select * into m from tree_matches where code = v_code;
+  if not found then raise exception 'No match with that code'; end if;
+  select * into sec from tree_match_secrets where code = v_code;
+  return jsonb_build_object('code', m.code, 'from', m.a_name, 'style', sec.invite_style, 'note', sec.invite_note,
+                            'loaded', sec.a_opening is not null, 'gift', 'blaster',
+                            'open', m.b_name is null and m.over is null, 'theme', m.a_theme);
 end $$;
 
 revoke all on function public.tree_lobby_set(uuid, uuid, boolean), public.tree_lobby_find(uuid, uuid, text),
