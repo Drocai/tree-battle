@@ -10317,7 +10317,7 @@ function playFx(box, shots, mine, streak) {
     Juice.landShots(box, shots, { mine, streak, lastHits: game && game.match ? shotsOf(game.match, mine ? game.seat : oppOf(game.seat)).filter(x => x.hit).map(x => x.k) : null });
     const close = !hits && mine && soClose(shots);
     const who = mine ? '' : a === 'snowball' || !wName ? oppName() + ' ' : `${oppName()}'s ${wName} `;
-    if (a === 'santa' && hits) banner('DIRECT HIT!', 'red', mine ? `Whole ${pName(shots[0].t, targetTheme)} knocked down` : `${oppName()} knocked your ${pName(shots[0].t, targetTheme)}`);
+    if (a === 'santa' && hits) banner('DIRECT HIT!', 'red', mine ? `Whole ${pName(shots[0].t, targetTheme)} knocked down` : `${who}knocked your ${pName(shots[0].t, targetTheme)}`);
     else if (hits) banner(hits > 1 ? `${hits} HITS!` : 'HIT!', 'hit', mine ? coord(shots[0].k) : `${who}hit your ${boardWord(targetTheme)}`);
     else banner(close ? 'SO CLOSE!' : 'MISS', 'miss', mine ? (close ? `Something is hiding right next to ${coord(shots[0].k)}` : coord(shots[0].k)) : `${who}missed`);
     if (hits && streak > 0 && streak % 3 === 0) banner('3 IN A ROW!', 'green', mine ? throwerCalls.ready : `${oppName()} ${throwerCalls.called}`);
@@ -10665,7 +10665,12 @@ const IvArt = {
     if (s === 'tree') return `<svg viewBox="0 0 100 100"><path d="M50 10 L78 52 H64 L84 84 H16 L36 52 H22 Z" fill="url(#tb-fir)" stroke="#0a2a18" stroke-width="2"/><rect x="45" y="84" width="10" height="10" fill="#7a4a24"/><circle cx="40" cy="62" r="5" fill="url(#tb-red)"/><circle cx="60" cy="70" r="5" fill="url(#tb-gold)"/><circle cx="52" cy="44" r="4" fill="url(#tb-blue)"/>${Art.star(50, 12, 9, false)}</svg>`;
     return Art.weaponIcon('snowball');
   },
-  splat() {
+  // The incoming throw's impact, in the thrower's look: snow, gold gelt or a harvest of corn colours.
+  splat(theme) {
+    const th = typeof Holiday !== 'undefined' ? Holiday.themeOf(theme || 'tree') : 'tree';
+    const C = th === 'hanukkah' ? { fill: '#ffe08a', stroke: '#c9962c', drip: '#ffd66b', drops: ['#ffd66b', '#fff1b0', '#8fc3ff'] }
+      : th === 'kwanzaa' ? { fill: '#f6d36b', stroke: '#c8102e', drip: '#f2b630', drops: ['#f2b630', '#c8102e', '#1f8a3c'] }
+      : { fill: '#f4f8ff', stroke: '#bfe3ff', drip: '#eef5ff', drops: ['#f4f8ff'] };
     const pts = [], n = 22;
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2, r = (i % 3 === 0 ? 128 : 102) + Math.random() * 16;
@@ -10677,9 +10682,9 @@ const IvArt = {
       d += ` Q${q[0].toFixed(1)} ${q[1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
     }
     let drops = '';
-    for (let i = 0; i < 9; i++) { const a = Math.random() * Math.PI * 2, r = 138 + Math.random() * 18; drops += `<circle cx="${(160 + Math.cos(a) * r).toFixed(1)}" cy="${(170 + Math.sin(a) * r * .9).toFixed(1)}" r="${(5 + Math.random() * 9).toFixed(1)}" fill="#f4f8ff"/>`; }
-    for (let i = 0; i < 4; i++) { const x = 90 + i * 45 + Math.random() * 15; drops += `<path d="M${x} 280 q-7 30 0 ${40 + Math.random() * 30} q7 -30 0 -${40}" fill="#eef5ff"/>`; }
-    return `<svg viewBox="0 0 320 340"><path d="${d} Z" fill="#f4f8ff" stroke="#bfe3ff" stroke-width="5"/>${drops}<path d="${d} Z" fill="none" stroke="#fff" stroke-width="2" opacity=".6" transform="translate(-6 -6)"/></svg>`;
+    for (let i = 0; i < 9; i++) { const a = Math.random() * Math.PI * 2, r = 138 + Math.random() * 18; drops += `<circle cx="${(160 + Math.cos(a) * r).toFixed(1)}" cy="${(170 + Math.sin(a) * r * .9).toFixed(1)}" r="${(5 + Math.random() * 9).toFixed(1)}" fill="${C.drops[i % C.drops.length]}"/>`; }
+    for (let i = 0; i < 4; i++) { const x = 90 + i * 45 + Math.random() * 15; drops += `<path d="M${x} 280 q-7 30 0 ${40 + Math.random() * 30} q7 -30 0 -${40}" fill="${C.drip}"/>`; }
+    return `<svg viewBox="0 0 320 340"><path d="${d} Z" fill="${C.fill}" stroke="${C.stroke}" stroke-width="5"/>${drops}<path d="${d} Z" fill="none" stroke="#fff" stroke-width="2" opacity=".6" transform="translate(-6 -6)"/></svg>`;
   },
 };
 function ivTreeSeed(code) { let h = 7; for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; }
@@ -10831,14 +10836,17 @@ async function ivMontage(from) {
   await ivSleep(1400);
   if (info.loaded) {
     const inc = $('ivInc');
-    inc.innerHTML = `<g id="ivBall"><circle cx="200" cy="200" r="40" fill="url(#tb-snowball)"/><path d="M180 186 q8 -12 22 -14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>`;
+    const thTh = Holiday.themeOf(info.theme || 'tree');   // the friend's opening throw flies and lands in the friend's look
+    inc.innerHTML = thTh === 'tree'
+      ? `<g id="ivBall"><circle cx="200" cy="200" r="40" fill="url(#tb-snowball)"/><path d="M180 186 q8 -12 22 -14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>`
+      : `<g id="ivBall">${Art.snowball(thTh).replace('<svg ', '<svg x="160" y="160" width="80" height="80" ')}</g>`;
     mont.querySelector('.inc').style.opacity = 1;
     const b = $('ivBall'); b.style.transformBox = 'fill-box'; b.style.transformOrigin = 'center';
     Sound.throw();
     if (b.animate) await b.animate([{ transform: 'scale(.12)' }, { transform: 'scale(3.4)' }], { duration: 650, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).finished.catch(e => console.warn('TB montage animation cut short', e));
     inc.innerHTML = `<foreignObject x="0" y="0" width="400" height="400"></foreignObject>`;
     const fo = inc.querySelector('foreignObject');
-    fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" style="width:400px;height:400px">${IvArt.splat()}</div>`;
+    fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" style="width:400px;height:400px">${IvArt.splat(info.theme)}</div>`;
     Sound.splat();
     const W = Holiday.weapon('snowball', info.theme);   // the friend's opening throw, in the friend's look
     $('ivOpenHead').textContent = `SPLAT! Incoming ${W.name.toLowerCase()}!`;
