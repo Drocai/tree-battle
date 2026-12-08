@@ -76,3 +76,20 @@ test('the home screen rings once per new turn and offers alerts while a battle i
   const added = game.slice(game.indexOf('const TurnSeen'), game.indexOf("$('btnNudge').onclick")) + game.match(/id="alertTip"[^\n]*/)[0];
   for (const s of [swSrc, added]) assert.doesNotMatch(s, /\bglitch\b|\becho\b|\bvoid\b/i);
 });
+
+test('the 3-hour reminder reads as a nudge from the game, and the stated hours match the server', async () => {
+  const w = bootSw();
+  await w.push({ k: 'turn', r: 1, w: 'GIGI', n: 1, t: 'm0123456789ab' });
+  const s = w.shown.at(-1);
+  assert.equal(s.title, 'Still your move vs GIGI');
+  assert.match(s.body, /GIGI is waiting on you/);
+  assert.equal(s.renotify, true, 'it rings like a turn');
+  assert.equal(w.posted.at(-1).k, 'turn', 'the open game checks its battles');
+  await w.push({ k: 'turn', w: 'GIGI', n: 1, t: 'm0123456789ab' });
+  assert.equal(w.shown.at(-1).title, 'Your turn vs GIGI!', 'no r: a plain turn');
+  assert.doesNotMatch(game, /9 PM|6 a day/, 'no old hours or cap left in the game');
+  assert.match(game, /Never 11 PM to 8 AM, 15 a day at most/);
+  const sql = readFileSync(new URL('../supabase/migrations/20261214000000_turn_reminder.sql', import.meta.url), 'utf8');
+  assert.match(sql, /between 8 and 22/);
+  assert.match(sql, /day_count < 15/);
+});

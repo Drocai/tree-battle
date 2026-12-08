@@ -13168,7 +13168,7 @@ var Install = (() => {
 
 /* ---------------------------------------------------------------- notes (web push)
    Your turn, your dare was taken, a rematch, a nudge, how a battle ended, and a new Advent door.
-   Quiet by design: the server sends at most 6 a day, none from 9 PM to 9 AM on this phone's clock,
+   Quiet by design: the server sends at most 15 a day, none from 11 PM to 8 AM on this phone's clock,
    one per match, and nothing already seen in the game. The game asks only after a moment that
    earns it (a dare sent, a dare joined, a door opened), never on first open, at most twice.
    Each kind has its own switch under the bell. On iPhone, notes work in the home-screen app. */
@@ -13213,7 +13213,7 @@ Notes = (() => {
     if (perm !== 'granted') { put({ on: false }); toast('No problem. Battles still show in MY BATTLES.', 2400); return false; }
     try {
       await save(await subscription(true), st().kinds);
-      toast('Notifications are on. Never at night, 6 a day at most.', 2600);
+      toast('Notifications are on. Never 11 PM to 8 AM, 15 a day at most.', 2600);
       return true;
     } catch (e) {
       console.warn('Notes: could not switch on', e); put({ on: false });
@@ -13344,7 +13344,7 @@ Notes = (() => {
     const home = needsHome();
     const el = card('noteAsk', `<div class="noteKick">${kick}</div><h3>WANT A HEADS-UP?</h3>
       <p class="noteLine">${line}</p>
-      <p class="noteSmall">${home ? 'On iPhone, notifications work once Tree Battle is on your home screen.' : 'Never 9 PM to 9 AM, 6 a day at most. Switch them off any time with the bell.'}</p>
+      <p class="noteSmall">${home ? 'On iPhone, notifications work once Tree Battle is on your home screen.' : 'Never 11 PM to 8 AM, 15 a day at most. Switch them off any time with the bell.'}</p>
       <button class="pill green instDone" id="noteYes" type="button">${home ? 'ADD TO HOME SCREEN' : 'YES, PLEASE'}</button>
       <button class="appNo noteNo" id="noteNo" type="button">Not now</button>`);
     el.querySelector('#noteYes').onclick = () => { el.classList.remove('show'); if (home) Install.sheet(); else enable(); };
@@ -13379,7 +13379,7 @@ Notes = (() => {
       }
       if (!pushOk()) { const p = document.createElement('p'); p.className = 'rd-small'; p.textContent = 'This browser can’t show notifications. Battles still show in MY BATTLES.'; box.append(p); return; }
       const s0 = st();
-      box.append(row('Notifications on this phone', 'Never 9 PM to 9 AM, 6 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
+      box.append(row('Notifications on this phone', 'Never 11 PM to 8 AM, 15 a day at most.', s0.on, async want => { const ok = want ? await enable() : await disable(); setTimeout(paint, 0); return ok; }));
       if (s0.on) for (const [k, label, sub] of KINDS) box.append(row(label, sub, s0.kinds[k] !== false, want => setKind(k, want)));
       if (s0.on) box.append(testRow());
     };
