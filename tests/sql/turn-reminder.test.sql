@@ -9,7 +9,8 @@ declare
   bid uuid := (b->>'id')::uuid; btok uuid := (b->>'token')::uuid;
   m jsonb := tree_create_match('RON'); c text := m->'match'->>'code'; j jsonb;
   -- Tomorrow in New York: 12:00, 22:30, 23:00, 07:30 and 08:00.
-  noon timestamptz := date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 day 17 hours';
+  -- Built on New York's own calendar, so daylight saving never shifts the hours.
+  noon timestamptz := (((now() at time zone 'America/New_York')::date + 1) + time '12:00') at time zone 'America/New_York';
   x jsonb;
 begin
   perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/ron', repeat('B', 87), repeat('A', 22), 'America/New_York', -300, null);
@@ -75,6 +76,27 @@ begin
   assert (select kind from tree_note_queue where profile_id = aid) = 'turn', 'put back as a turn';
   assert (select due_at from tree_note_queue where profile_id = aid) <= now(), 'due now';
   assert (select for_sub from tree_note_queue where profile_id = aid) = (x->0->>'id')::uuid, 'for the phone that missed it';
+  -- That phone is then gone: the retry becomes the reminder for his other phones instead of vanishing.
+  perform tree_note_gone(array[(x->0->>'id')::uuid]);
+  assert (select kind from tree_note_queue where profile_id = aid) = 'remind' and (select for_sub from tree_note_queue where profile_id = aid) is null,
+    'a gone phone leaves the reminder for the rest';
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/ron', repeat('B', 87), repeat('A', 22), 'America/New_York', -300, null);
+  update tree_note_subs set seen_at = now() - interval '1 hour' where profile_id = aid;
+  delete from tree_note_queue where profile_id = aid;
+
+  -- Two phones both miss the same reminder: both retry it.
+  perform tree_note_save(aid, atok, 'https://fcm.googleapis.com/fcm/send/ron2', repeat('B', 87), repeat('A', 22), 'America/New_York', -300, null);
+  update tree_note_subs set seen_at = now() - interval '1 hour' where profile_id = aid;
+  -- (the reminder went out and was deleted; both phones' failures come back)
+  perform tree_note_back(jsonb_build_array(
+    jsonb_build_object('id', (select id from tree_note_subs where endpoint like '%/ron'), 'back', jsonb_build_object('profile', aid, 'items', jsonb_build_array(jsonb_build_object('k', 'remind', 'w', 'SUE', 'm', 'm:' || c, 'c', now() - interval '5 minutes')))),
+    jsonb_build_object('id', (select id from tree_note_subs where endpoint like '%/ron2'), 'back', jsonb_build_object('profile', aid, 'items', jsonb_build_array(jsonb_build_object('k', 'remind', 'w', 'SUE', 'm', 'm:' || c, 'c', now() - interval '5 minutes'))))));
+  assert (select count(*) from tree_note_queue where profile_id = aid) = 1, 'one row';
+  assert (select for_sub from tree_note_queue where profile_id = aid) is null and (select kind from tree_note_queue where profile_id = aid) = 'remind',
+    'a reminder both phones missed goes to both';
+  delete from tree_note_queue where profile_id = aid;
+  delete from tree_note_subs where endpoint like '%/ron2';
+  perform tree_note_put(c, 'A', 'turn', 'SUE', 0);
 
   -- Daily cap is now 15.
   update tree_note_subs set day = ((noon + interval '1 day 1 hour') at time zone 'America/New_York')::date, day_count = 14, last_push_at = null where profile_id = aid;

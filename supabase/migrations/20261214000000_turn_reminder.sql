@@ -131,11 +131,11 @@ begin
       -- The claim already turned a sent turn into its 3-hour reminder: a turn that failed to send goes back
       -- to being a turn for that phone now. Otherwise both phones failed on the same note: both try again.
       on conflict (profile_id, mkey) do update
-        set kind = case when tree_note_queue.kind = 'remind' then excluded.kind else tree_note_queue.kind end,
-            due_at = case when tree_note_queue.kind = 'remind' then excluded.due_at else tree_note_queue.due_at end,
-            for_sub = case when tree_note_queue.kind = 'remind' then excluded.for_sub end
+        set kind = case when tree_note_queue.kind = 'remind' and excluded.kind = 'turn' then 'turn' else tree_note_queue.kind end,
+            due_at = case when tree_note_queue.kind = 'remind' and excluded.kind = 'turn' then excluded.due_at else tree_note_queue.due_at end,
+            for_sub = case when tree_note_queue.kind = 'remind' and excluded.kind = 'turn' then excluded.for_sub end
         where tree_note_queue.created_at = excluded.created_at
-          and (tree_note_queue.kind = 'remind' or tree_note_queue.for_sub is distinct from excluded.for_sub);
+          and ((tree_note_queue.kind = 'remind' and excluded.kind = 'turn') or tree_note_queue.for_sub is distinct from excluded.for_sub);
       -- (a newer event on that match already replaced it: nothing to do)
     end loop;
     n := n + 1;
@@ -145,3 +145,17 @@ exception when foreign_key_violation then
   return jsonb_build_object('back', n, 'note', 'a player was removed');
 end $$;
 
+
+-- A phone the push service says is gone: a turn retry aimed only at it still owes the player's other
+-- phones their 3-hour reminder (they already got the turn), so it becomes that reminder instead of
+-- vanishing with the phone.
+create or replace function public.tree_note_gone(p_ids uuid[]) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare k int;
+begin
+  update tree_note_queue set kind = 'remind', due_at = now() + interval '3 hours', for_sub = null
+   where for_sub = any(p_ids) and kind = 'turn';
+  with d as (delete from tree_note_subs where id = any(p_ids) returning 1) select count(*) into k from d;
+  return jsonb_build_object('removed', k);
+end $$;
+revoke all on function public.tree_note_gone(uuid[]) from public, anon, authenticated;
