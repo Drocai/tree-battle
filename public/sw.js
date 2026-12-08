@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-08.1';
+const VERSION = '2026-12-08.2';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [

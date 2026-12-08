@@ -28,9 +28,9 @@ const Holiday = (() => {
   const THEMES = {
     tree: { name: 'Christmas Tree', short: 'Tree', board: 'Tree', strike: 'Santa Strike',
       pieces: { top: 'Star Topper', lig: 'Lights', gar: 'Garland', orn: 'Ornament' } },
-    hanukkah: { name: 'Hanukkah', short: 'Hanukkah', board: 'Table', strike: 'Super Strike',
+    hanukkah: { name: 'Hanukkah', short: 'Hanukkah', board: 'Table', strike: 'Maccabee Strike',
       pieces: { top: 'Hanukkah Lights', lig: 'Latke Platter', gar: 'Sufganiyot', orn: 'Dreidel' } },
-    kwanzaa: { name: 'Kwanzaa', short: 'Kwanzaa', board: 'Table', strike: 'Super Strike',
+    kwanzaa: { name: 'Kwanzaa', short: 'Kwanzaa', board: 'Table', strike: 'Harambee Strike',
       pieces: { top: 'Kente Garland', lig: 'Fruit Basket', gar: 'Corn', orn: 'Gift' } },
   };
   // Anything that isn't one of the three (an older game, an older database, a typo) is a tree.
@@ -38,6 +38,54 @@ const Holiday = (() => {
   const pieceName = (type, theme) => THEMES[themeOf(theme)].pieces[type] || THEMES.tree.pieces[type] || '';
   const strikeName = theme => THEMES[themeOf(theme)].strike;
   const boardWord = theme => THEMES[themeOf(theme)].board;
+  // Each look brings its own weapons: the same six slots with the same counts, areas and rules, only the
+  // names, words, pictures and sounds change. The move sent to the server is always the key ('snowball',
+  // 'tinsel', ...), never a name, so the server and the fair-play rules never see a look.
+  // one: the plain throw inside a sentence. tip: what it does, in a line. kit: the weapons card.
+  // Hanukkah throws treats (gelt, a dreidel, a jelly donut, latkes), never the menorah or its candles.
+  // Kwanzaa throws the harvest and the celebration (corn, the harvest basket, a kente ribbon, a djembe drum),
+  // never the kinara, its candles or the unity cup.
+  const KIT = {
+    tree: {
+      snowball: { name: 'Snowball', one: 'a snowball', tip: 'One spot.', kit: 'Throw at one spot. You get a few every turn.' },
+      tinsel: { name: 'Tinsel Whip', tip: 'If it hits, it also knocks the decorations touching that spot.', kit: 'If it hits, it also knocks the decorations touching that spot.' },
+      wreath: { name: 'Wreath Toss', tip: 'Hits a plus shape: the spot and the four around it.', kit: 'Hits a plus shape: the spot and the four around it.' },
+      firework: { name: 'Firework', tip: 'Blasts a 3×3 area.', kit: 'Blasts a 3 by 3 square.' },
+      santa: { name: 'Santa Strike', tip: 'Earned with 3 hits in a row. A hit knocks the whole decoration.', kit: 'Land 3 hits in a row to call Santa. A hit knocks off the whole decoration.' },
+      blaster: { name: 'Snowball Blaster', tip: 'Fires 3 snowballs across a row: the spot and one each side.', kit: 'Fires 3 snowballs across a row: the spot and one each side.' },
+    },
+    hanukkah: {
+      snowball: { name: 'Gelt Coin', one: 'a gelt coin', tip: 'One spot.', kit: 'Flip a chocolate gelt coin at one spot. You get a few every turn.' },
+      tinsel: { name: 'Dreidel Spin', tip: 'If it hits, the spinning dreidel also knocks the pieces touching that spot.', kit: 'If it hits, the spinning dreidel also knocks the pieces touching that spot.' },
+      wreath: { name: 'Sufganiyah Splat', tip: 'A jelly donut splats a plus shape: the spot and the four around it.', kit: 'A jelly donut splats a plus shape: the spot and the four around it.' },
+      firework: { name: 'Latke Sizzle', tip: 'A sizzling pan of latkes blasts a 3×3 area.', kit: 'A sizzling pan of latkes blasts a 3 by 3 square.' },
+      santa: { name: 'Maccabee Strike', tip: 'Earned with 3 hits in a row. A hit knocks the whole piece.', kit: 'Land 3 hits in a row for a Maccabee Strike, a hammer of shining light. A hit knocks off the whole piece.' },
+      blaster: { name: 'Gelt Blaster', tip: 'Fires 3 gelt coins across a row: the spot and one each side.', kit: 'Fires 3 gelt coins across a row: the spot and one each side.' },
+    },
+    kwanzaa: {
+      snowball: { name: 'Ear of Corn', one: 'an ear of corn', tip: 'One spot.', kit: 'Toss an ear of corn (muhindi) at one spot. You get a few every turn.' },
+      tinsel: { name: 'Kente Ribbon', tip: 'If it hits, the woven ribbon also knocks the pieces touching that spot.', kit: 'If it hits, the woven ribbon also knocks the pieces touching that spot.' },
+      wreath: { name: 'Harvest Basket', tip: 'The harvest (mazao) tumbles in a plus shape: the spot and the four around it.', kit: 'The harvest (mazao) tumbles in a plus shape: the spot and the four around it.' },
+      firework: { name: 'Djembe Boom', tip: 'One big drum beat blasts a 3×3 area.', kit: 'One big drum beat blasts a 3 by 3 square.' },
+      santa: { name: 'Harambee Strike', tip: 'Earned with 3 hits in a row. A hit knocks the whole piece.', kit: 'Land 3 hits in a row and everyone pulls together: Harambee! A hit knocks off the whole piece.' },
+      blaster: { name: 'Corn Blaster', tip: 'Fires 3 ears of corn across a row: the spot and one each side.', kit: 'Fires 3 ears of corn across a row: the spot and one each side.' },
+    },
+  };
+  // The words around the weapons, in the thrower's look: the strike's cheer, 3 in a row, the loser's title
+  // (named for what hit them) and the line on an invite.
+  const CALLS = {
+    tree: { cry: 'SANTA STRIKE!', crySub: '', ready: 'Santa is ready to fly', called: 'called Santa', need: 'Land 3 hits in a row to call Santa.',
+      lose: 'SNOWED UNDER!', gift: 'Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.' },
+    hanukkah: { cry: 'MACCABEE STRIKE!', crySub: 'A hammer of shining light', ready: 'Maccabee Strike is ready', called: 'has a Maccabee Strike', need: 'Land 3 hits in a row for a Maccabee Strike.',
+      lose: 'OUT-SPUN!', gift: 'Gelt Coins, Dreidel Spins, a Sufganiyah Splat, a Latke Sizzle and a Gelt Blaster each. Land 3 hits in a row for a Maccabee Strike.' },
+    kwanzaa: { cry: 'HARAMBEE!', crySub: 'Everyone pulls together', ready: 'Harambee Strike is ready', called: 'has a Harambee Strike', need: 'Land 3 hits in a row for a Harambee Strike.',
+      lose: 'OUT-DRUMMED!', gift: 'Ears of Corn, Kente Ribbons, a Harvest Basket, a Djembe Boom and a Corn Blaster each. Land 3 hits in a row for a Harambee Strike.' },
+  };
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  // One weapon in a look: { name, tip, kit } (and one for the plain throw). An unknown key reads as blank.
+  const weapon = (w, theme) => { const t = KIT[themeOf(theme)]; return own(t, w) ? t[w] : own(KIT.tree, w) ? KIT.tree[w] : { name: '', tip: '', kit: '' }; };
+  const weaponName = (w, theme) => weapon(w, theme).name;
+  const calls = theme => CALLS[themeOf(theme)];
 
   // Day number of a local calendar date, safe across daylight-saving changes.
   const dayN = (y, m, d) => Math.round(Date.UTC(y, m, d) / 864e5);
@@ -129,7 +177,7 @@ const Holiday = (() => {
   };
   const bits = (theme, type) => { const t = BITS[themeOf(theme)]; return t ? t[type] || null : null; };
 
-  return { LIST, THEMES, themeOf, pieceName, strikeName, boardWord, hanukkahNight, hanukkahDate, kwanzaaDay,
+  return { LIST, THEMES, themeOf, pieceName, strikeName, boardWord, KIT, CALLS, weapon, weaponName, calls, hanukkahNight, hanukkahDate, kwanzaaDay,
     menorahLit, kinaraLit, KINARA_ORDER, KINARA_COLORS, PRINCIPLES, caption, calendar, calendarsOn, REWARDS, bits };
 })();
 /* HOLIDAY:END */
@@ -389,8 +437,15 @@ const Art = (() => {
   function crackMark() {
     return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="40" fill="rgba(255,60,80,.28)"/><path d="M50 50 L22 26 M50 50 L80 34 M50 50 L70 82 M50 50 L26 74 M36 38 L30 50 M66 42 L74 54" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/></svg>`;
   }
-  function snowball() { return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="44" fill="url(#tb-snowball)"/><circle cx="36" cy="34" r="8" fill="#fff" opacity=".9"/></svg>`; }
-  function firework() {
+  // The plain throw in flight, in the thrower's look: a snowball, a gelt coin or an ear of corn.
+  function snowball(theme = 'tree') {
+    const th = Holiday.themeOf(theme);
+    if (th !== 'tree') return holiThrow(th);
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="44" fill="url(#tb-snowball)"/><circle cx="36" cy="34" r="8" fill="#fff" opacity=".9"/></svg>`;
+  }
+  function firework(theme = 'tree') {
+    const th = Holiday.themeOf(theme);
+    if (th !== 'tree') return holiBlast(th);
     let s = `<svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">`;
     const cols = ['#ffd66b', '#ff6b9e', '#8fd3ff', '#9cf0b8', '#ffffff'];
     for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r1 = 30, r2 = 120 + (i % 3) * 18; s += `<path d="M${f(150 + Math.cos(a) * r1)} ${f(150 + Math.sin(a) * r1)} L${f(150 + Math.cos(a) * r2)} ${f(150 + Math.sin(a) * r2)}" stroke="${cols[i % cols.length]}" stroke-width="5" stroke-linecap="round"/><circle cx="${f(150 + Math.cos(a) * (r2 + 8))}" cy="${f(150 + Math.sin(a) * (r2 + 8))}" r="5" fill="${cols[(i + 2) % cols.length]}"/>`; }
@@ -489,7 +544,10 @@ const Art = (() => {
     if (!opts.bare) s += star(200, 18, 22);
     return s + `</svg>`;
   }
-  function weaponIcon(w) {
+  // A weapon's picture in a look (the player's own by default): Christmas, Hanukkah or Kwanzaa.
+  function weaponIcon(w, theme = curTheme) {
+    const th = Holiday.themeOf(theme);
+    if (th !== 'tree') return holiWeapon(th, w);
     let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">`;
     if (w === 'snowball') {
       s += `<circle cx="50" cy="52" r="36" fill="url(#tb-snowball)"/><path d="M26 44 q10 -16 28 -18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>`;
@@ -509,7 +567,7 @@ const Art = (() => {
       s += `<circle cx="50" cy="50" r="15" fill="#1f7a45" stroke="#ffd66b" stroke-width="3"/>`;
       s += star(50, 50, 10, false);
     } else if (w === 'santa') {
-      return curTheme === 'tree' ? santaHead() : superStrike();
+      return santaHead();
     } else if (w === 'blaster') {
       s += `<rect x="14" y="56" width="58" height="18" rx="9" fill="#2a74c9"/><rect x="18" y="60" width="50" height="5" rx="2.5" fill="#8fc3ff" opacity=".8"/><rect x="26" y="72" width="14" height="18" rx="5" fill="#1a4f91"/>`;
       for (let i = 0; i < 3; i++) s += `<circle cx="${62 + i * 3}" cy="${44 - i * 14}" r="${11 - i * 2}" fill="url(#tb-snowball)"/><circle cx="${58 + i * 3}" cy="${40 - i * 14}" r="${3 - i * .6}" fill="#fff" opacity=".9"/>`;
@@ -587,7 +645,9 @@ const Art = (() => {
     for (let i = 0; i < n * 2; i += 3) { const x = (i + .75) / (n * 2) * W; s += `<circle cx="${f(x)}" cy="34" r="6" fill="url(#tb-${i % 2 ? 'gold' : 'red'})"/>`; }
     return s + `</svg>`;
   }
-  function tinselBolt() {
+  function tinselBolt(theme = 'tree') {
+    const th = Holiday.themeOf(theme);
+    if (th !== 'tree') return holiSweep(th);
     let d = 'M0 60'; const R = rng(5); for (let i = 1; i <= 12; i++) d += ` L${i * 25} ${f(60 + (R() * 2 - 1) * 26)}`;
     return `<svg viewBox="0 0 300 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="${d}" fill="none" stroke="#d9ff8a" stroke-width="16" opacity=".35" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#tb-tinsel)" stroke-width="7" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fffde8" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
   }
@@ -598,7 +658,7 @@ const Art = (() => {
   }
   /* ---------- holiday modes: Hanukkah and Kwanzaa art ---------- */
   // The menorah and the kinara are drawn here for their shelf beside a board. They are never drawn on a board.
-  let curTheme = 'tree';   // how this player battles: picks the Super Strike icon
+  let curTheme = 'tree';   // how this player battles: picks the weapon pictures shown by default
   function setTheme(t) { curTheme = Holiday.themeOf(t); }
   function holiDefs() {
     let d = '';
@@ -953,19 +1013,173 @@ const Art = (() => {
     }
     return '';
   }
-  // Super Strike (a Hanukkah or Kwanzaa player's Santa Strike): a comet of a snowball with a gold ring.
-  function superStrike() {
-    let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="54" cy="50" r="44" fill="url(#tb-glow-gold)" opacity=".7"/>`;
-    for (let i = 0; i < 3; i++) s += `<path d="M${10 + i * 4} ${70 - i * 16} Q34 ${62 - i * 12} 46 ${54 - i * 6}" stroke="${['#ffd66b', '#ffffff', '#9fd0ff'][i]}" stroke-width="${6 - i}" fill="none" stroke-linecap="round" opacity=".85"/>`;
-    s += `<circle cx="60" cy="46" r="24" fill="url(#tb-snowball)" stroke="#e8b24a" stroke-width="4"/><circle cx="52" cy="38" r="6" fill="#fff" opacity=".9"/>`;
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4, x = 60 + Math.cos(a) * 34, y = 46 + Math.sin(a) * 34; s += `<path d="M${f(x)} ${f(y - 6)} L${f(x + 1.6)} ${f(y - 1.6)} L${f(x + 6)} ${f(y)} L${f(x + 1.6)} ${f(y + 1.6)} L${f(x)} ${f(y + 6)} L${f(x - 1.6)} ${f(y + 1.6)} L${f(x - 6)} ${f(y)} L${f(x - 1.6)} ${f(y - 1.6)} Z" fill="#fff6c8"/>`; }
+  /* ---------- holiday modes: each look's own weapons ---------- */
+  // Drawn from the same kit as the Hanukkah and Kwanzaa pieces. Nothing here is a menorah, a kinara,
+  // a candle or the unity cup: those stay on their shelf and are never thrown.
+  const KENTE = ['#f2b630', '#1f8a3c', '#c8102e', '#141416'];
+  const svg100 = inner => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  // A four-point sparkle.
+  function glint(x, y, r, fill = '#fff6c8') {
+    return `<path d="M${f(x)} ${f(y - r)} L${f(x + r * .26)} ${f(y - r * .26)} L${f(x + r)} ${f(y)} L${f(x + r * .26)} ${f(y + r * .26)} L${f(x)} ${f(y + r)} L${f(x - r * .26)} ${f(y + r * .26)} L${f(x - r)} ${f(y)} L${f(x - r * .26)} ${f(y - r * .26)} Z" fill="${fill}"/>`;
+  }
+  // A chocolate gelt coin in crimped gold foil, one edge peeled back to show the chocolate.
+  function gelt(x, y, r) {
+    let rim = '';
+    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, rr = i % 2 ? r * .93 : r; rim += (i ? ' L' : 'M') + f(x + Math.cos(a) * rr) + ' ' + f(y + Math.sin(a) * rr); }
+    let s = `<ellipse cx="${f(x + r * .08)}" cy="${f(y + r * 1.02)}" rx="${f(r * .8)}" ry="${f(r * .14)}" fill="#000" opacity=".22"/>`;
+    s += `<path d="${rim} Z" fill="url(#tb-coin)" stroke="#8a5508" stroke-width="${f(r * .05)}" stroke-linejoin="round"/>`;
+    s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * .72)}" fill="none" stroke="#b07a14" stroke-width="${f(r * .06)}" opacity=".8"/>`;
+    // an embossed dreidel in the middle of the coin
+    s += `<path d="M${f(x)} ${f(y - r * .44)} L${f(x + r * .24)} ${f(y - r * .3)} L${f(x + r * .24)} ${f(y + r * .06)} L${f(x)} ${f(y + r * .44)} L${f(x - r * .24)} ${f(y + r * .06)} L${f(x - r * .24)} ${f(y - r * .3)} Z" fill="#e3a72c" stroke="#9a6410" stroke-width="${f(r * .045)}" stroke-linejoin="round"/>`;
+    s += `<path d="M${f(x)} ${f(y - r * .44)} v${f(-r * .14)}" stroke="#9a6410" stroke-width="${f(r * .07)}" stroke-linecap="round"/>`;
+    // the peeled foil and the chocolate under it
+    s += `<path d="M${f(x + r * .52)} ${f(y + r * .74)} Q${f(x + r * .92)} ${f(y + r * .5)} ${f(x + r * .96)} ${f(y + r * .08)} L${f(x + r * .6)} ${f(y + r * .42)} Z" fill="#5a2e10"/>`;
+    s += `<path d="M${f(x + r * .6)} ${f(y + r * .42)} Q${f(x + r * .86)} ${f(y + r * .2)} ${f(x + r * .96)} ${f(y + r * .08)} Q${f(x + r * 1.16)} ${f(y + r * .34)} ${f(x + r * 1.02)} ${f(y + r * .62)} Z" fill="#fff1b0" stroke="#a86a0c" stroke-width="${f(r * .03)}"/>`;
+    return s + `<ellipse cx="${f(x - r * .34)}" cy="${f(y - r * .4)}" rx="${f(r * .26)}" ry="${f(r * .12)}" transform="rotate(-35 ${f(x - r * .34)} ${f(y - r * .4)})" fill="#ffffff" opacity=".7"/>`;
+  }
+  // A ribbon woven in kente colors along a wave from x0 to x1 (thickness th).
+  function kenteBand(x0, x1, y, amp, th, n, phase = 0) {
+    let s = '';
+    const at = t => [x0 + (x1 - x0) * t, y + Math.sin(t * Math.PI * 2 * 1.25 + phase) * amp];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = at(i / n), [bx, by] = at((i + 1) / n), c = KENTE[i % 4], k = KENTE[(i + 2) % 4];
+      s += `<path d="M${f(ax)} ${f(ay - th / 2)} L${f(bx)} ${f(by - th / 2)} L${f(bx)} ${f(by + th / 2)} L${f(ax)} ${f(ay + th / 2)} Z" fill="${c}" stroke="#140808" stroke-width=".6"/>`;
+      s += `<rect x="${f((ax + bx) / 2 - th * .14)}" y="${f((ay + by) / 2 - th * .2)}" width="${f(th * .28)}" height="${f(th * .4)}" fill="${k}"/>`;
+    }
+    const [sx, sy] = at(0), [ex, ey] = at(1);
+    let edge = `M${f(sx)} ${f(sy - th / 2)}`; for (let i = 1; i <= n; i++) { const [px, py] = at(i / n); edge += ` L${f(px)} ${f(py - th / 2)}`; }
+    return s + `<path d="${edge}" fill="none" stroke="#fff3c2" stroke-width="${f(th * .1)}" opacity=".55" stroke-linejoin="round"/><circle cx="${f(sx)}" cy="${f(sy)}" r="${f(th * .18)}" fill="#f2b630"/><circle cx="${f(ex)}" cy="${f(ey)}" r="${f(th * .18)}" fill="#f2b630"/>`;
+  }
+  // A djembe: a goatskin head laced down a carved goblet, with a woven band.
+  function djembe(x, y, h) {
+    const w = h * .62, top = y - h / 2, bot = y + h / 2;
+    let s = `<ellipse cx="${f(x + 2)}" cy="${f(bot + 2)}" rx="${f(w * .42)}" ry="${f(h * .05)}" fill="#000" opacity=".25"/>`;
+    s += `<path d="M${f(x - w / 2)} ${f(top + h * .06)} C${f(x - w * .5)} ${f(top + h * .42)} ${f(x - w * .14)} ${f(top + h * .46)} ${f(x - w * .14)} ${f(top + h * .6)} L${f(x - w * .34)} ${f(bot)} L${f(x + w * .34)} ${f(bot)} L${f(x + w * .14)} ${f(top + h * .6)} C${f(x + w * .14)} ${f(top + h * .46)} ${f(x + w * .5)} ${f(top + h * .42)} ${f(x + w / 2)} ${f(top + h * .06)} Z" fill="url(#tb-kwWoodH)" stroke="#2a1206" stroke-width="1"/>`;
+    for (let i = 0; i < 4; i++) s += `<rect x="${f(x - w * .4 + i * w * .2)}" y="${f(top + h * .2)}" width="${f(w * .2)}" height="${f(h * .08)}" fill="${KENTE[i]}"/>`;
+    for (let i = 0; i < 7; i++) { const xa = x - w * .46 + i * w * .153; s += `<path d="M${f(xa)} ${f(top + h * .08)} L${f(xa + w * .076)} ${f(top + h * .19)} L${f(xa + w * .153)} ${f(top + h * .08)}" stroke="#efe2c0" stroke-width="${f(h * .018)}" fill="none"/>`; }
+    s += `<ellipse cx="${f(x)}" cy="${f(top + h * .06)}" rx="${f(w / 2)}" ry="${f(h * .09)}" fill="#f3dfb4" stroke="#7a4319" stroke-width="${f(h * .03)}"/>`;
+    return s + `<ellipse cx="${f(x - w * .14)}" cy="${f(top + h * .04)}" rx="${f(w * .16)}" ry="${f(h * .03)}" fill="#ffffff" opacity=".55"/>`;
+  }
+  // Three linked rings in red, black and green: everyone pulling together.
+  function harambeeRings(x, y, r) {
+    const ring = (cx, cy, col) => `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="none" stroke="${col}" stroke-width="${f(r * .34)}"/><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="none" stroke="#fff3c2" stroke-width="${f(r * .06)}" opacity=".6"/>`;
+    return ring(x - r * .72, y + r * .42, '#c8102e') + ring(x + r * .72, y + r * .42, '#1f8a3c') + ring(x, y - r * .5, '#141416');
+  }
+  // The Maccabee hammer: a silver head on a blue-wrapped handle, ringed with light.
+  function hammer(x, y, k, rot = -30) {
+    let s = `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(k)})">`;
+    s += `<rect x="-5" y="-6" width="10" height="46" rx="4" fill="#123a80" stroke="#0a1f45" stroke-width="1"/>`;
+    for (let i = 0; i < 5; i++) s += `<path d="M-5 ${f(4 + i * 7)} L5 ${f(8 + i * 7)}" stroke="#8fc3ff" stroke-width="2"/>`;
+    s += `<rect x="-22" y="-24" width="44" height="20" rx="4" fill="url(#tb-hkMetal)" stroke="#3e4a5e" stroke-width="1.4"/>`;
+    s += `<rect x="-24" y="-26" width="8" height="24" rx="2" fill="url(#tb-hkMetalV)" stroke="#3e4a5e" stroke-width="1"/><rect x="16" y="-26" width="8" height="24" rx="2" fill="url(#tb-hkMetalV)" stroke="#3e4a5e" stroke-width="1"/>`;
+    return s + `<rect x="-12" y="-21" width="22" height="4" rx="2" fill="#ffffff" opacity=".7"/></g>`;
+  }
+  // The weapon icons for a Hanukkah or Kwanzaa player, one for every slot.
+  function holiWeapon(th, w) {
+    const R = rng(31);
+    if (th === 'hanukkah') {
+      if (w === 'snowball') return svg100(gelt(50, 50, 36));
+      if (w === 'tinsel') {
+        let s = `<ellipse cx="50" cy="84" rx="30" ry="7" fill="none" stroke="#9fc4f0" stroke-width="3" stroke-dasharray="7 6" opacity=".85"/><ellipse cx="50" cy="84" rx="20" ry="4.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>`;
+        s += `<g transform="rotate(-14 50 52)">${dreidel(50, 50, 66, 'blue')}</g>`;
+        for (let i = 0; i < 3; i++) s += `<path d="M${10 + i * 3} ${36 + i * 12} q8 -4 16 0" stroke="#cfe8ff" stroke-width="3" fill="none" stroke-linecap="round" opacity="${f(.9 - i * .2)}"/>`;
+        return svg100(s + glint(84, 22, 8) + glint(16, 18, 5, '#cfe8ff'));
+      }
+      if (w === 'wreath') {
+        let s = `<path d="M30 70 Q24 86 34 90 Q42 92 40 80 Q46 92 56 90 Q66 88 60 76 Q72 86 76 76 Q78 66 66 66 Z" fill="url(#tb-red)" stroke="#7c0815" stroke-width="1"/>`;
+        s += `<circle cx="22" cy="86" r="4" fill="url(#tb-red)"/><circle cx="82" cy="88" r="3" fill="url(#tb-red)"/><circle cx="70" cy="94" r="2.4" fill="url(#tb-red)"/>`;
+        return svg100(s + doughnut(50, 48, 32, R) + glint(84, 20, 6));
+      }
+      if (w === 'firework') {
+        let s = `<ellipse cx="50" cy="66" rx="42" ry="20" fill="#1c1c22" stroke="#4a4a56" stroke-width="2"/><ellipse cx="50" cy="62" rx="36" ry="15" fill="#3a3a44"/><rect x="88" y="60" width="12" height="7" rx="3" fill="#1c1c22" transform="rotate(-12 90 62)"/>`;
+        s += latke(40, 62, 16, R) + latke(62, 60, 15, R);
+        for (let i = 0; i < 9; i++) { const a = Math.PI + (i + .5) / 9 * Math.PI, r1 = 30, r2 = i % 2 ? 42 : 48; s += `<path d="M${f(50 + Math.cos(a) * r1)} ${f(54 + Math.sin(a) * r1 * .8)} L${f(50 + Math.cos(a) * r2)} ${f(54 + Math.sin(a) * r2 * .8)}" stroke="${['#ffd66b', '#ffffff', '#8fc3ff'][i % 3]}" stroke-width="3" stroke-linecap="round"/>`; }
+        return svg100(s + glint(50, 10, 6));
+      }
+      if (w === 'santa') return superStrike(th);
+      if (w === 'blaster') {
+        let s = `<rect x="12" y="58" width="60" height="18" rx="9" fill="#2f6fd0" stroke="#123a80" stroke-width="1.2"/><rect x="16" y="62" width="52" height="4" rx="2" fill="#cfe8ff" opacity=".8"/><rect x="26" y="74" width="14" height="18" rx="5" fill="#123a80"/>`;
+        for (let i = 0; i < 3; i++) s += gelt(64 + i * 6, 46 - i * 15, 10 - i * 1.6);
+        return svg100(s + `<rect x="66" y="62" width="10" height="10" rx="2" fill="url(#tb-hkMetal)"/>`);
+      }
+    }
+    if (th === 'kwanzaa') {
+      if (w === 'snowball') return svg100(`<g transform="rotate(-32 50 50)">${cornEar(18, 90, 50, 30, R)}</g>`);
+      if (w === 'tinsel') return svg100(kenteBand(8, 92, 52, 14, 18, 10) + glint(86, 20, 7));
+      if (w === 'wreath') {
+        let s = fruit(32, 46, 14, 'apple') + fruit(66, 44, 13, 'orange') + fruit(50, 36, 12, 'grape') + `<g transform="rotate(-20 50 40)">${cornEar(30, 70, 46, 12, R, false)}</g>`;
+        s += `<path d="M10 50 Q50 58 90 50 L82 86 Q50 96 18 86 Z" fill="url(#tb-basket)" stroke="#4a2a10" stroke-width="1.4"/>`;
+        for (let i = 0; i < 4; i++) s += `<path d="M${13 + i * 1.6} ${f(58 + i * 8)} Q50 ${f(66 + i * 8)} ${87 - i * 1.6} ${f(58 + i * 8)}" stroke="#4a2a10" stroke-width="1.4" fill="none" opacity=".6"/>`;
+        for (let i = 0; i < 7; i++) s += `<path d="M${f(20 + i * 10)} ${f(54 + Math.abs(i - 3) * .4)} L${f(22 + i * 9.4)} ${f(88 - Math.abs(i - 3))}" stroke="#4a2a10" stroke-width="1.2" opacity=".45"/>`;
+        return svg100(s + `<path d="M10 50 Q50 58 90 50" stroke="#e0a862" stroke-width="4" fill="none"/>`);
+      }
+      if (w === 'firework') {
+        let s = '';
+        for (let i = 0; i < 3; i++) s += `<path d="M${f(18 - i * 7)} ${f(30 - i * 4)} Q50 ${f(4 - i * 6)} ${f(82 + i * 7)} ${f(30 - i * 4)}" stroke="${['#f2b630', '#c8102e', '#1f8a3c'][i]}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+        return svg100(s + djembe(50, 60, 64));
+      }
+      if (w === 'santa') return superStrike(th);
+      if (w === 'blaster') {
+        let s = `<rect x="12" y="58" width="60" height="18" rx="9" fill="url(#tb-kwWoodH)" stroke="#2a1206" stroke-width="1.2"/>`;
+        for (let i = 0; i < 4; i++) s += `<rect x="${24 + i * 9}" y="58" width="9" height="18" fill="${KENTE[i]}" opacity=".9"/>`;
+        s += `<rect x="26" y="74" width="14" height="18" rx="5" fill="#3a1d0a"/>`;
+        for (let i = 0; i < 3; i++) s += `<g transform="rotate(-40 ${66 + i * 5} ${46 - i * 15})">${cornEar(56 + i * 5, 78 + i * 3, 46 - i * 15, 9 - i, R, false)}</g>`;
+        return svg100(s);
+      }
+    }
+    return svg100('');
+  }
+  // The plain throw in flight for a Hanukkah or Kwanzaa player.
+  function holiThrow(th) {
+    if (th === 'hanukkah') return svg100(gelt(50, 50, 42));
+    return svg100(`<g transform="rotate(-32 50 50)">${cornEar(10, 94, 50, 34, rng(5))}</g>`);
+  }
+  // The 3x3 blast: a burst of latke sizzle, or the boom of a djembe.
+  function holiBlast(th) {
+    let s = `<svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg"><circle cx="150" cy="150" r="140" fill="url(#tb-glow-gold)" opacity=".55"/>`;
+    const cols = th === 'hanukkah' ? ['#ffd66b', '#8fc3ff', '#ffffff', '#2f7fd6', '#fff1b0'] : ['#f2b630', '#c8102e', '#1f8a3c', '#fff3c2', '#141416'];
+    if (th === 'kwanzaa') for (let i = 0; i < 3; i++) s += `<circle cx="150" cy="150" r="${70 + i * 32}" fill="none" stroke="${['#f2b630', '#c8102e', '#1f8a3c'][i]}" stroke-width="${10 - i * 2}" opacity="${f(.85 - i * .2)}"/>`;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r1 = 44, r2 = 110 + (i % 3) * 16; s += `<path d="M${f(150 + Math.cos(a) * r1)} ${f(150 + Math.sin(a) * r1)} L${f(150 + Math.cos(a) * r2)} ${f(150 + Math.sin(a) * r2)}" stroke="${cols[i % cols.length]}" stroke-width="6" stroke-linecap="round"/>`; }
+    if (th === 'hanukkah') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; s += glint(150 + Math.cos(a) * 128, 150 + Math.sin(a) * 128, 10, i % 2 ? '#cfe8ff' : '#fff6c8'); } s += latke(150, 150, 46, rng(9)); }
+    else s += djembe(150, 154, 96);
     return s + `</svg>`;
   }
-  // The Super Strike flying in, in place of Santa's sleigh.
-  function superFly() {
+  // The sweep across a row: a dreidel's spinning trail, or a kente ribbon unrolling.
+  function holiSweep(th) {
+    let s = `<svg viewBox="0 0 300 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">`;
+    if (th === 'kwanzaa') return s + kenteBand(4, 296, 60, 22, 26, 24) + `</svg>`;
+    let d = 'M0 60';
+    for (let i = 1; i <= 72; i++) { const t = i / 72, a = t * Math.PI * 2 * 9; d += ` L${f(t * 270 + Math.sin(a) * 12)} ${f(60 - Math.cos(a) * 24)}`; }
+    s += `<path d="${d}" fill="none" stroke="#8fc3ff" stroke-width="14" opacity=".35" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#tb-hkMetal)" stroke-width="6" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>`;
+    return s + `<g transform="rotate(-16 278 60)">${dreidel(278, 58, 70, 'blue')}</g></svg>`;
+  }
+  // The strike icon in place of Santa's head: the Maccabee hammer, or the Harambee rings.
+  function superStrike(theme = curTheme) {
+    const th = Holiday.themeOf(theme);
+    let s = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="46" fill="url(#tb-glow-gold)" opacity=".75"/>`;
+    if (th === 'kwanzaa') {
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r2 = i % 2 ? 40 : 46; s += `<path d="M${f(50 + Math.cos(a - .1) * 24)} ${f(50 + Math.sin(a - .1) * 24)} L${f(50 + Math.cos(a) * r2)} ${f(50 + Math.sin(a) * r2)} L${f(50 + Math.cos(a + .1) * 24)} ${f(50 + Math.sin(a + .1) * 24)} Z" fill="${['#c8102e', '#141416', '#1f8a3c'][i % 3]}"/>`; }
+      return s + `<circle cx="50" cy="50" r="27" fill="#f2b630" stroke="#6d4a12" stroke-width="2"/>` + harambeeRings(50, 52, 11) + `</svg>`;
+    }
+    for (let i = 0; i < 3; i++) s += `<path d="M${10 + i * 4} ${78 - i * 14} Q30 ${70 - i * 10} 42 ${64 - i * 6}" stroke="${['#8fc3ff', '#ffffff', '#ffd66b'][i]}" stroke-width="${6 - i}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+    s += hammer(58, 50, 1.05);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; s += glint(58 + Math.cos(a) * 36, 46 + Math.sin(a) * 36, 6, i % 2 ? '#cfe8ff' : '#fff6c8'); }
+    return s + `</svg>`;
+  }
+  // The strike flying in, in place of Santa's sleigh.
+  function superFly(theme = curTheme) {
+    const th = Holiday.themeOf(theme);
+    const cols = th === 'kwanzaa' ? ['#f2b630', '#c8102e', '#1f8a3c', '#fff3c2', '#141416'] : ['#8fc3ff', '#ffffff', '#ffd66b', '#2f7fd6', '#ffffff'];
     let s = `<svg viewBox="0 0 300 220" xmlns="http://www.w3.org/2000/svg">`;
-    for (let i = 0; i < 5; i++) s += `<path d="M${10 + i * 6} ${150 - i * 22} Q140 ${120 - i * 14} 210 ${110 - i * 4}" stroke="${['#ffd66b', '#ffffff', '#9fd0ff', '#ffd66b', '#ffffff'][i]}" stroke-width="${10 - i * 1.5}" fill="none" stroke-linecap="round" opacity="${f(.85 - i * .1)}"/>`;
-    s += `<circle cx="226" cy="100" r="62" fill="url(#tb-glow-gold)"/><circle cx="228" cy="100" r="38" fill="url(#tb-snowball)" stroke="#e8b24a" stroke-width="6"/><circle cx="214" cy="86" r="10" fill="#fff" opacity=".9"/>`;
+    for (let i = 0; i < 5; i++) s += `<path d="M${10 + i * 6} ${150 - i * 22} Q140 ${120 - i * 14} 210 ${110 - i * 4}" stroke="${cols[i]}" stroke-width="${10 - i * 1.5}" fill="none" stroke-linecap="round" opacity="${f(.85 - i * .1)}"/>`;
+    s += `<circle cx="226" cy="100" r="66" fill="url(#tb-glow-gold)"/>`;
+    if (th === 'kwanzaa') {
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r2 = i % 2 ? 54 : 62; s += `<path d="M${f(226 + Math.cos(a - .1) * 34)} ${f(100 + Math.sin(a - .1) * 34)} L${f(226 + Math.cos(a) * r2)} ${f(100 + Math.sin(a) * r2)} L${f(226 + Math.cos(a + .1) * 34)} ${f(100 + Math.sin(a + .1) * 34)} Z" fill="${['#c8102e', '#141416', '#1f8a3c'][i % 3]}"/>`; }
+      s += `<circle cx="226" cy="100" r="38" fill="#f2b630" stroke="#6d4a12" stroke-width="3"/>` + harambeeRings(226, 102, 15);
+    } else {
+      s += hammer(228, 100, 1.9);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3; s += glint(228 + Math.cos(a) * 62, 100 + Math.sin(a) * 56, 9, i % 2 ? '#cfe8ff' : '#fff6c8'); }
+    }
     return s + `</svg>`;
   }
   function setPalette(cols) { ORN.splice(0, ORN.length, ...cols); }
