@@ -157,6 +157,6 @@ test('nudge memory is kept per seat, so two players on one browser never hide ea
 test('a finished battle never rings, nudges pulse only without reduced motion, and the watch runs on every screen', () => {
   assert.match(game, /game\.seenNudges = m\.over \? n : /);
   assert.match(game, /@media \(prefers-reduced-motion:reduce\)\{\.mbNudged \.mbOpen\{animation:none\}\}/);
-  assert.match(game, /else announceNudges\(\(await battleList\(true\)\)\.filter\(r => r\.k !== 'over'\)\);/);
+  assert.match(game, /else \{ const live = \(await battleList\(true\)\)\.filter\(r => r\.k !== 'over'\); announceTurns\(live, announceNudges\(live\)\); \}/);
   assert.match(pick('async function openBattle(code, join) {', '\n}\n'), /const fn = freshNudge\(r\); if \(fn\) NudgeSeen\.set\(r\.s\.code, r\.s\.seat, fn\);/);
 });

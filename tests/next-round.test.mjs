@@ -65,7 +65,7 @@ test('the game opens the battle a tapped notification names', () => {
   assert.match(blk, /await openBattles\(\);/);
   assert.match(blk, /if \(!\/\^m\[0-9a-f\]\{12\}\$\/\.test\(t \|\| ''\) \|\| !\$\('myBattles'\)\.classList\.contains\('show'\)\) return;/);
   assert.match(blk, /const r = mbRows\.find\(x => noteKey\(x\.s\.code\) === t\);\n    if \(r\) openBattle\(r\.s\.code\);/);
-  assert.match(game, /go\(d\.go, d\.t\); \} \}\);/);
+  assert.match(game, /go\(d\.go, d\.t\); \} else if \(d\.tb === 'push'/);
   assert.match(game, /const where = q\.get\('go'\), t = q\.get\('t'\);/);
   assert.match(game, /setTimeout\(\(\) => go\(where, t\), 600\)/);
 });

@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-08.2';
+const VERSION = '2026-12-08.3';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -119,7 +119,7 @@ function noteFor(d) {
   const t = /^m[0-9a-f]{12}$/.test(d.t || '') ? d.t : '';
   const battles = { url: '/?from=note&go=battles' + (t ? '&t=' + t : '') };
   switch (d.k) {
-    case 'turn': return { title: `Your turn vs ${who}`, body: 'Your snowballs are ready. Their tree is waiting.', ...battles };
+    case 'turn': return { title: `Your turn vs ${who}!`, body: `${who} made a move. Tap to hit back.`, ...battles };
     case 'over': return d.won
       ? { title: 'You won!', body: `${who} is out of decorations. Tap to see the battle.`, ...battles }
       : { title: `${who} won this one`, body: 'Tap for a rematch.', ...battles };
@@ -132,6 +132,20 @@ function noteFor(d) {
     case 'test': return { title: 'Tree Battle notifications work!', body: 'You’ll hear from us when it’s your move.', url: '/?from=note' };
     default: return null;
   }
+}
+
+// Pushes that mean someone is waiting on this player.
+const LOUD = new Set(['turn', 'challenge', 'dare', 'rematch', 'nudge', 'many']);
+
+// If the game is already open, it shows its own YOUR TURN banner and sound right away.
+async function tellOpenGame(d) {
+  if (!LOUD.has(d.k)) return;
+  try {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const who = typeof d.w === 'string' ? d.w.slice(0, 16) : '';
+    const t = /^m[0-9a-f]{12}$/.test(d.t || '') ? d.t : '';
+    for (const c of list) if (new URL(c.url).origin === self.location.origin) c.postMessage({ tb: 'push', k: d.k, w: who, t });
+  } catch (err) { console.warn('Tree Battle: could not tell the open game', err); }
 }
 
 // The number on the home-screen icon (installed app, where the phone supports it).
@@ -163,11 +177,18 @@ self.addEventListener('push', e => {
   e.waitUntil(Promise.all([
     self.registration.showNotification(note.title, {
       body: note.body,
-      tag: 'tb-' + String(d.t || d.k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24),   // one note per match: a newer one replaces it
-      renotify: false,
+      tag: 'tb-' + String(d.t || d.k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24),   // one per match on screen
+      // A newer push for the same match still pops up, buzzes and plays the sound. Before, it
+      // replaced the old one silently, so players saw a badge but never knew it was their turn.
+      renotify: d.k !== 'test',
+      requireInteraction: LOUD.has(d.k),   // a turn or a new battle stays up on computers until it is seen
+      vibrate: [180, 80, 180],
+      timestamp: Date.now(),
       icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       data: { url: note.url },
     }).catch(err => console.warn('Tree Battle: could not show the note', err)),
+    tellOpenGame(d),
     d.k === 'test' ? null : setBadge(badge),   // a test leaves the app badge as it is
   ]));
 });

@@ -289,6 +289,9 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .bsNote{font-size:13px;font-weight:800;color:var(--muted);text-align:center;margin:5px 4px 9px;line-height:1.3}
 .mbAct[disabled]{opacity:.6;cursor:default}
 .chalBan{margin:6px auto 4px;max-width:440px;padding:10px 12px;border-radius:18px;border:2px solid var(--gold);background:linear-gradient(180deg,rgba(52,168,74,.7),rgba(15,74,28,.85));box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 20px rgba(255,214,107,.3);text-align:center;animation:ivPulse 1.6s ease-in-out infinite}
+.turnPing{animation:turnPing .5s ease-in-out 3}
+@keyframes turnPing{0%,100%{transform:scale(1)}50%{transform:scale(1.08);box-shadow:0 0 22px rgba(255,214,107,.8)}}
+@media (prefers-reduced-motion:reduce){.turnPing{animation:none}}
 .chalBan b{display:block;font-family:var(--disp);font-weight:400;font-size:20px;line-height:1.15;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .chalBan .cbRow{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:7px;flex-wrap:wrap}
 .chalBan .pill{font-size:16px;padding:9px 18px}
@@ -1947,6 +1950,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     </div>
     <button class="pill ghost" id="btnResume" type="button" hidden>RESUME GAME</button>
     <button class="pill blue" id="btnBattles" type="button" hidden>MY BATTLES</button>
+    <div class="keepTip appTip" id="alertTip" hidden><span id="alertTx">Never miss your turn. Get a ping on your phone the moment it’s your move.</span><br><button class="pill green" id="alertGo" type="button">TURN ON ALERTS</button><button class="appNo" id="alertNo" type="button">Not now</button></div>
     <div class="keepTip" id="lobbyKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="keepTip" id="itchHome" hidden><span>Keep your progress: play on the full site.</span><br><a class="pill green" id="itchHomeGo" href="https://tree-battle.netlify.app/" target="_blank" rel="noopener">OPEN THE FULL GAME</a></div>
     <div class="keepTip appTip" id="installTip" hidden><span>Put Tree Battle on your home screen. It opens like an app and Frasty plays even with no signal.</span><br><button class="pill green" id="installGo" type="button">ADD TO HOME SCREEN</button><button class="appNo" id="installNo" type="button">Not now</button></div>
@@ -9603,6 +9607,7 @@ Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 
 lockerLook();
 function goLobby() {
   if (game && game.stop) game.stop();
+  if (game && game.kind === 'online' && game.match && game.match.code) TurnSeen.note(game.match.code, game.seat, !game.match.over && game.match.turn === game.seat ? 'mine' : 'theirs');
   game = null; setScreen('lobby');
   $('btnResume').hidden = !(store.get(LS_LOCAL) && store.get(LS_LOCAL).match && !store.get(LS_LOCAL).match.over) && !store.get(LS_ONLINE);
   renderProfile();
@@ -10922,12 +10927,79 @@ function freshNudge(r) {
 function announceNudges(rows) {
   const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
   const fresh = rows.filter(r => battleKey(r.s.code) !== here && freshNudge(r) > NudgeSeen.told(r.s.code, r.s.seat));
-  if (!fresh.length) return;
+  if (!fresh.length) return new Set();
   fresh.forEach(r => NudgeSeen.tell(r.s.code, r.s.seat, freshNudge(r)));
   Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
   const who = fresh[0].opp || 'Your friend';
   banner('NUDGE!', 'green', fresh.length > 1 ? `${fresh.length} friends say it's your move` : screen === 'lobby' ? `${who} says it's your move` : `${who} says it's your move in your other battle`);
+  return new Set(fresh.map(r => battleKey(r.s.code)));
 }
+// Ring the player once for each new turn that waits on them, when the game opens or while they play
+// something else. This phone remembers whose move each battle was when it last looked (home, My
+// Battles, or the battle itself), and rings when a battle has become this player's move since.
+const TurnSeen = (() => {
+  const K = 'tb_turn_state';
+  const all = () => { const v = store.get(K); return v && typeof v === 'object' ? v : {}; };
+  const id = (code, seat) => battleKey(code) + ':' + (seat === 'B' ? 'B' : 'A');
+  const note = (code, seat, k) => {
+    if (!code || (k !== 'mine' && k !== 'theirs')) return;
+    const o = all(), i = id(code, seat); if (o[i] === k) return;
+    delete o[i]; o[i] = k; const keys = Object.keys(o); if (keys.length > 60) delete o[keys[0]]; store.set(K, o);
+  };
+  return {
+    fresh: r => !!r && r.k === 'mine' && !r.offer && all()[id(r.s.code, r.s.seat)] !== 'mine',
+    note,
+    saw: rows => rows.forEach(r => note(r.s.code, r.s.seat, r.k)),
+  };
+})();
+// rang: the battles whose NUDGE! banner went up in this same check (it already says it's their move).
+function announceTurns(rows, rang) {
+  const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
+  const fresh = rows.filter(r => battleKey(r.s.code) !== here && TurnSeen.fresh(r) && !(rang && rang.has(battleKey(r.s.code))));
+  TurnSeen.saw(rows);   // the open battle counts as seen too: its own YOUR MOVE already rang
+  if (!fresh.length) return;
+  Sound.turn(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  const who = fresh[0].opp || 'your friend';
+  const sub = fresh.length > 1 ? `${fresh.length} battles are waiting on you. Tap MY BATTLES` : screen === 'lobby' ? `vs ${who}. Tap MY BATTLES` : `in your battle with ${who}`;
+  banner('YOUR TURN!', 'green', sub);
+  if (screen === 'lobby') { const b = $('btnBattles'); b.classList.remove('turnPing'); reflow(b); b.classList.add('turnPing'); }
+}
+// A push came in while the game is open: look now instead of waiting for the next 30-second check.
+let pushLookAt = 0;
+async function pushArrived(d) {
+  if (document.visibilityState !== 'visible' || !ONLINE || Date.now() - pushLookAt < 3000) return;
+  pushLookAt = Date.now();
+  try {
+    if (screen === 'lobby') { if (typeof Lobby !== 'undefined' && Lobby) await Lobby.refresh(true); await battlesHome(true); }
+    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceTurns(live, announceNudges(live)); }
+  } catch (e) { console.warn('TB push check failed', e); }
+}
+// The home strip that offers alerts: shown while the player has a battle going and alerts are off.
+function alertTip(live) {
+  const el = $('alertTip'); if (!el) return;
+  const N = typeof Notes !== 'undefined' && Notes;
+  let show = !!(N && Install.ok && live.length && ONLINE && !N._st().on && !N.pending() && !(store.get('tb_alert_tip_off') > Date.now()));
+  let home = false;
+  if (show) {
+    home = N.needsHome();
+    // iPhone outside the home-screen app: with a battle going, this tip takes the place of the plain
+    // add-to-home-screen one (unless the player already opened its steps), because it says why.
+    if (home) { const it = $('installTip'); if (it.classList.contains('instOpen')) show = false; else it.hidden = true; }
+    else show = N.pushOk() && typeof Notification !== 'undefined' && Notification.permission !== 'denied';
+  }
+  if (show) {
+    $('alertTx').textContent = home ? 'Never miss your turn. On iPhone, alerts work once Tree Battle is on your home screen.' : 'Never miss your turn. Get a ping on your phone the moment it’s your move.';
+    $('alertGo').textContent = home ? 'ADD TO HOME SCREEN' : 'TURN ON ALERTS';
+  }
+  el.hidden = !show;
+}
+$('alertGo').onclick = async () => {
+  const N = typeof Notes !== 'undefined' && Notes; if (!N) return;
+  if (N.needsHome()) { Install.sheet(); return; }
+  $('alertGo').disabled = true;
+  try { if (await N.enable()) $('alertTip').hidden = true; } finally { $('alertGo').disabled = false; }
+};
+$('alertNo').onclick = () => { store.set('tb_alert_tip_off', Date.now() + 86400000); $('alertTip').hidden = true; };
 $('btnNudge').onclick = async () => {
   if (!game || game.kind !== 'online' || busy) return; busy = true;
   const g = game;
@@ -11232,9 +11304,11 @@ async function battlesHome(force) {
     const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}`).join('|');
     if (sig(rows) + ((typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '') !== sig(mbRows) + mbAsks) { mbRows = rows; renderBattles(); }
     live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
+    TurnSeen.saw(rows);   // the rows on screen are the alert
     return;
   }
-  announceNudges(live);
+  alertTip(live);
+  announceTurns(live, announceNudges(live));
 }
 // While the game is open, look for nudges every 30 seconds: on the home screen it updates My Battles,
 // anywhere else (a friend battle, Frasty, decorating) it rings for nudges in the player's friend battles.
@@ -11245,7 +11319,7 @@ setInterval(async () => {
   nudgeWatchBusy = true;
   try {
     if (screen === 'lobby') { await ((typeof Lobby !== 'undefined' && Lobby) && Lobby.refresh(true)); await battlesHome(true); if (screen === 'lobby') lobbyResume(); }   // RESUME stays in step with My Battles
-    else announceNudges((await battleList(true)).filter(r => r.k !== 'over'));   // in a battle, solo or online
+    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceTurns(live, announceNudges(live)); }   // in a battle, solo or online
   } catch (e) { console.warn('TB nudge check failed', e); }
   nudgeWatchBusy = false;
 }, 30000);
@@ -11286,7 +11360,7 @@ async function openBattles() {
   $('mbClose').focus();
   if ((typeof Lobby !== 'undefined' && Lobby)) await Lobby.refresh(true);
   try { mbRows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); mbRows = []; }
-  if ($('myBattles').classList.contains('show')) renderBattles();
+  if ($('myBattles').classList.contains('show')) { renderBattles(); TurnSeen.saw(mbRows); }
 }
 let mbBack = null;
 function closeBattles() {
@@ -13357,7 +13431,7 @@ Notes = (() => {
     const r = mbRows.find(x => noteKey(x.s.code) === t);
     if (r) openBattle(r.s.code);
   }
-  if (Install.ok && navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.tb === 'open' && /^(battles|advent)$/.test(d.go || '')) { if (screen !== 'lobby') goLobby(); go(d.go, d.t); } });
+  if (Install.ok && navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.tb === 'open' && /^(battles|advent)$/.test(d.go || '')) { if (screen !== 'lobby') goLobby(); go(d.go, d.t); } else if (d.tb === 'push' && typeof pushArrived === 'function') pushArrived(d); });
   (() => {
     let q = null; try { q = new URLSearchParams(location.search); } catch (e) { return; }
     if (q.get('from') !== 'note') return;
@@ -13369,7 +13443,7 @@ Notes = (() => {
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
-  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk,
+  return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk, needsHome,
     // An ask is on its way (queued for the home screen) or showing now. Eligibility alone doesn't count,
     // so a player with no ask scheduled (Frasty only, or a reload) still gets the home-screen tip.
     pending: () => !!queued || !!document.querySelector('#noteAsk.show') };
