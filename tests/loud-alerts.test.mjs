@@ -59,11 +59,14 @@ test('the open game is told about a waiting turn straight away, with only a name
 test('the home screen rings once per new turn and offers alerts while a battle is going', () => {
   assert.match(game, /const TurnSeen = \(\(\) => \{/);
   assert.match(game, /banner\('YOUR TURN!', 'green', sub\)/);
-  assert.match(game, /alertTip\(live\);\n  announceNudges\(live\);\n  announceTurns\(live\);/);
+  assert.match(game, /alertTip\(live\);\n  announceTurns\(live, announceNudges\(live\)\);/);
   assert.match(game, /if \(TurnSeen\.fresh\(r\)\) TurnSeen\.tell\(r\);/, 'an open My Battles marks turns as seen instead of ringing');
   assert.match(game, /<div class="keepTip appTip" id="alertTip" hidden>/);
   assert.match(game, /store\.set\('tb_alert_tip_off', Date\.now\(\) \+ 86400000\)/, 'Not now waits a day');
   assert.match(game, /Notification\.permission !== 'denied'/, 'never offered when the phone already said no');
+  assert.match(game, /let show = !!\(N && Install\.ok && /, 'never inside itch.io or a portal, where the game cannot be installed');
+  assert.match(game, /if \(rang\) return;/, 'only a NUDGE! banner from this same check stands in for YOUR TURN');
+  assert.match(game, /if \(!fresh\.length\) return false;/);
   assert.match(game, /_st: st, pushOk, needsHome,/);
   const added = game.slice(game.indexOf('const TurnSeen'), game.indexOf("$('btnNudge').onclick")) + game.match(/id="alertTip"[^\n]*/)[0];
   for (const s of [swSrc, added]) assert.doesNotMatch(s, /\bglitch\b|\becho\b|\bvoid\b/i);

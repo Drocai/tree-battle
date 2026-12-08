@@ -10926,11 +10926,12 @@ function freshNudge(r) {
 function announceNudges(rows) {
   const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
   const fresh = rows.filter(r => battleKey(r.s.code) !== here && freshNudge(r) > NudgeSeen.told(r.s.code, r.s.seat));
-  if (!fresh.length) return;
+  if (!fresh.length) return false;
   fresh.forEach(r => NudgeSeen.tell(r.s.code, r.s.seat, freshNudge(r)));
   Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
   const who = fresh[0].opp || 'Your friend';
   banner('NUDGE!', 'green', fresh.length > 1 ? `${fresh.length} friends say it's your move` : screen === 'lobby' ? `${who} says it's your move` : `${who} says it's your move in your other battle`);
+  return true;
 }
 // Ring the player once for each new turn that waits on them, when the game opens or while they play
 // something else. One turn is told once on this phone (the match's move count marks it).
@@ -10944,12 +10945,13 @@ const TurnSeen = (() => {
     tell: r => { const o = all(); o[id(r)] = mark(r); const keys = Object.keys(o); if (keys.length > 60) delete o[keys[0]]; store.set(K, o); },
   };
 })();
-function announceTurns(rows) {
+// rang: the NUDGE! banner went up in this same check, and it already says it's their move.
+function announceTurns(rows, rang) {
   const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
   const fresh = rows.filter(r => battleKey(r.s.code) !== here && TurnSeen.fresh(r));
   if (!fresh.length) return;
   fresh.forEach(r => TurnSeen.tell(r));
-  if (fresh.some(r => freshNudge(r))) return;   // the NUDGE! banner already said it
+  if (rang) return;
   Sound.turn(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   const who = fresh[0].opp || 'your friend';
   const sub = fresh.length > 1 ? `${fresh.length} battles are waiting on you. Tap MY BATTLES` : screen === 'lobby' ? `vs ${who}. Tap MY BATTLES` : `in your battle with ${who}`;
@@ -10963,14 +10965,14 @@ async function pushArrived(d) {
   pushLookAt = Date.now();
   try {
     if (screen === 'lobby') { if (typeof Lobby !== 'undefined' && Lobby) await Lobby.refresh(true); await battlesHome(true); }
-    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceNudges(live); announceTurns(live); }
+    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceTurns(live, announceNudges(live)); }
   } catch (e) { console.warn('TB push check failed', e); }
 }
 // The home strip that offers alerts: shown while the player has a battle going and alerts are off.
 function alertTip(live) {
   const el = $('alertTip'); if (!el) return;
   const N = typeof Notes !== 'undefined' && Notes;
-  let show = !!(N && live.length && ONLINE && !N._st().on && !N.pending() && !(store.get('tb_alert_tip_off') > Date.now()));
+  let show = !!(N && Install.ok && live.length && ONLINE && !N._st().on && !N.pending() && !(store.get('tb_alert_tip_off') > Date.now()));
   let home = false;
   if (show) {
     home = N.needsHome();
@@ -11299,8 +11301,7 @@ async function battlesHome(force) {
     return;
   }
   alertTip(live);
-  announceNudges(live);
-  announceTurns(live);
+  announceTurns(live, announceNudges(live));
 }
 // While the game is open, look for nudges every 30 seconds: on the home screen it updates My Battles,
 // anywhere else (a friend battle, Frasty, decorating) it rings for nudges in the player's friend battles.
@@ -11311,7 +11312,7 @@ setInterval(async () => {
   nudgeWatchBusy = true;
   try {
     if (screen === 'lobby') { await ((typeof Lobby !== 'undefined' && Lobby) && Lobby.refresh(true)); await battlesHome(true); if (screen === 'lobby') lobbyResume(); }   // RESUME stays in step with My Battles
-    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceNudges(live); announceTurns(live); }   // in a battle, solo or online
+    else { const live = (await battleList(true)).filter(r => r.k !== 'over'); announceTurns(live, announceNudges(live)); }   // in a battle, solo or online
   } catch (e) { console.warn('TB nudge check failed', e); }
   nudgeWatchBusy = false;
 }, 30000);
