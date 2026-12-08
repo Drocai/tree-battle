@@ -9607,6 +9607,7 @@ Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 
 lockerLook();
 function goLobby() {
   if (game && game.stop) game.stop();
+  if (game && game.kind === 'online' && game.match && game.match.code) TurnSeen.note(game.match.code, game.seat, !game.match.over && game.match.turn === game.seat ? 'mine' : 'theirs');
   game = null; setScreen('lobby');
   $('btnResume').hidden = !(store.get(LS_LOCAL) && store.get(LS_LOCAL).match && !store.get(LS_LOCAL).match.over) && !store.get(LS_ONLINE);
   renderProfile();
@@ -10926,32 +10927,37 @@ function freshNudge(r) {
 function announceNudges(rows) {
   const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
   const fresh = rows.filter(r => battleKey(r.s.code) !== here && freshNudge(r) > NudgeSeen.told(r.s.code, r.s.seat));
-  if (!fresh.length) return false;
+  if (!fresh.length) return new Set();
   fresh.forEach(r => NudgeSeen.tell(r.s.code, r.s.seat, freshNudge(r)));
   Sound.nudge(); if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
   const who = fresh[0].opp || 'Your friend';
   banner('NUDGE!', 'green', fresh.length > 1 ? `${fresh.length} friends say it's your move` : screen === 'lobby' ? `${who} says it's your move` : `${who} says it's your move in your other battle`);
-  return true;
+  return new Set(fresh.map(r => battleKey(r.s.code)));
 }
 // Ring the player once for each new turn that waits on them, when the game opens or while they play
-// something else. One turn is told once on this phone (the match's move count marks it).
+// something else. This phone remembers whose move each battle was when it last looked (home, My
+// Battles, or the battle itself), and rings when a battle has become this player's move since.
 const TurnSeen = (() => {
-  const K = 'tb_turns_told';
+  const K = 'tb_turn_state';
   const all = () => { const v = store.get(K); return v && typeof v === 'object' ? v : {}; };
-  const mark = r => { const m = r.m || {}; const v = [m.seq, m.rev, m.updated_at].find(x => x != null); return String(v == null ? '' : v); };
-  const id = r => battleKey(r.s.code) + ':' + (r.s.seat === 'B' ? 'B' : 'A');
+  const id = (code, seat) => battleKey(code) + ':' + (seat === 'B' ? 'B' : 'A');
+  const note = (code, seat, k) => {
+    if (!code || (k !== 'mine' && k !== 'theirs')) return;
+    const o = all(), i = id(code, seat); if (o[i] === k) return;
+    delete o[i]; o[i] = k; const keys = Object.keys(o); if (keys.length > 60) delete o[keys[0]]; store.set(K, o);
+  };
   return {
-    fresh: r => r && r.k === 'mine' && !r.offer && all()[id(r)] !== mark(r),
-    tell: r => { const o = all(); o[id(r)] = mark(r); const keys = Object.keys(o); if (keys.length > 60) delete o[keys[0]]; store.set(K, o); },
+    fresh: r => !!r && r.k === 'mine' && !r.offer && all()[id(r.s.code, r.s.seat)] !== 'mine',
+    note,
+    saw: rows => rows.forEach(r => note(r.s.code, r.s.seat, r.k)),
   };
 })();
-// rang: the NUDGE! banner went up in this same check, and it already says it's their move.
+// rang: the battles whose NUDGE! banner went up in this same check (it already says it's their move).
 function announceTurns(rows, rang) {
   const here = game && game.kind === 'online' && game.match ? battleKey(game.match.code) : '';
-  const fresh = rows.filter(r => battleKey(r.s.code) !== here && TurnSeen.fresh(r));
+  const fresh = rows.filter(r => battleKey(r.s.code) !== here && TurnSeen.fresh(r) && !(rang && rang.has(battleKey(r.s.code))));
+  TurnSeen.saw(rows);   // the open battle counts as seen too: its own YOUR MOVE already rang
   if (!fresh.length) return;
-  fresh.forEach(r => TurnSeen.tell(r));
-  if (rang) return;
   Sound.turn(); if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   const who = fresh[0].opp || 'your friend';
   const sub = fresh.length > 1 ? `${fresh.length} battles are waiting on you. Tap MY BATTLES` : screen === 'lobby' ? `vs ${who}. Tap MY BATTLES` : `in your battle with ${who}`;
@@ -11297,7 +11303,8 @@ async function battlesHome(force) {
   if ($('myBattles').classList.contains('show')) {
     const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}`).join('|');
     if (sig(rows) + ((typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '') !== sig(mbRows) + mbAsks) { mbRows = rows; renderBattles(); }
-    live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); if (TurnSeen.fresh(r)) TurnSeen.tell(r); });
+    live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
+    TurnSeen.saw(rows);   // the rows on screen are the alert
     return;
   }
   alertTip(live);
@@ -11353,7 +11360,7 @@ async function openBattles() {
   $('mbClose').focus();
   if ((typeof Lobby !== 'undefined' && Lobby)) await Lobby.refresh(true);
   try { mbRows = await battleList(true); } catch (e) { console.warn('TB battle list failed', e); mbRows = []; }
-  if ($('myBattles').classList.contains('show')) renderBattles();
+  if ($('myBattles').classList.contains('show')) { renderBattles(); TurnSeen.saw(mbRows); }
 }
 let mbBack = null;
 function closeBattles() {
