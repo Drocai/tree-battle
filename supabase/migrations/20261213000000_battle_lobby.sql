@@ -228,12 +228,10 @@ begin
   if not found then raise exception 'That battle is gone'; end if;
   select * into m from tree_matches where code = v_code;
   if coalesce(p_yes, false) and (m.b_name is not null or m.over is not null) then raise exception 'That battle already started'; end if;
-  if c.answer is null then
+  -- While nobody has joined, the newest answer counts: BATTLE then Not now, or Not now then BATTLE.
+  if c.answer is null or (m.b_name is null and m.over is null) then
     update tree_challenges set answer = case when coalesce(p_yes, false) then 'yes' else 'no' end, answered_at = now()
      where code = v_code;
-  elsif c.answer = 'no' and coalesce(p_yes, false) then
-    -- Changed their mind: still fine while nobody else is in it.
-    update tree_challenges set answer = 'yes', answered_at = now() where code = v_code;
   end if;
   delete from tree_note_queue where profile_id = p.id and mkey = 'm:' || v_code and kind = 'challenge';
   return jsonb_build_object('code', v_code, 'yes', coalesce(p_yes, false), 'from', m.a_name);

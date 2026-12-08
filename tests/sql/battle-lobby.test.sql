@@ -73,6 +73,11 @@ begin
   -- Tapping BATTLE doesn't lose it: until she has joined, it stays in her list (she may close the invite first).
   assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 1, 'taken but not joined: still in her list';
   assert (tree_challenge_answer(gid, gtok, c, true)->>'yes')::boolean, 'tapping BATTLE again is fine';
+  -- BATTLE, closed the invite, then Not now: it really leaves her list. BATTLE again brings it back.
+  perform tree_challenge_answer(gid, gtok, c, false);
+  assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 0 and tree_note_badge(gid) = 0, 'Not now after BATTLE counts';
+  perform tree_challenge_answer(gid, gtok, c, true);
+  assert jsonb_array_length(tree_challenges_mine(gid, gtok)->'in') = 1, 'and BATTLE again counts too';
   -- She joins it like an invite link. Then it leaves her list and nobody can take it.
   j := tree_join_match(c, 'GIGI'); shared := c;
   perform tree_profile_seat_put(gid, gtok, c, (j->>'token')::uuid);

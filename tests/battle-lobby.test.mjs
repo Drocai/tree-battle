@@ -30,7 +30,8 @@ test('READY on a battle for a picked player sends it to them; the link maker is 
   assert.match(game, /if \(game\.challengeTo\) await Lobby\.send\(game\); else openMaker\(\);/);
   const send = pick('  async function send(g) {', '\n  }\n');
   assert.match(send, /Profile\.call\('tree_challenge', \{ p_code: g\.match\.code, p_seat_token: g\.token, p_tag: to\.tag \|\| null, p_via: to\.via \|\| null \}\)/);
-  assert.match(send, /markInviteSent\(\)/, 'it counts as sent, so home and RESUME say waiting');
+  assert.match(send, /if \(game === g\) markInviteSent\(\);/, 'it counts as sent, so home and RESUME say waiting');
+  assert.match(send, /g\.inviteSent = true;[\s\S]{0,160}g\.save\(\);/, 'also when the player went home while it was sending');
   assert.match(send, /catch \(e\) \{[\s\S]*openMaker\(\);/, 'a refused send opens the link maker, so the decorated battle is never stuck');
   assert.match(game, /async function makeDare\(tree, to\) \{[\s\S]{0,260}if \(to && to\.name\) \{ g\.challengeTo = to; g\.vsName = to\.name; \}/);
   assert.match(game, /\|\| game\.vsName \|\| \(isNewDare\(\) \? 'New battle' : 'Waiting…'\)/, 'the decorate screen names who it is for');

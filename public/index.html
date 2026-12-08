@@ -11219,7 +11219,13 @@ var Lobby = (() => {
       try { await g.setInvite('card', '', null); } catch (e) { console.warn('TB invite look for a sent battle', e); }
       const r = await Profile.call('tree_challenge', { p_code: g.match.code, p_seat_token: g.token, p_tag: to.tag || null, p_via: to.via || null });
       g.challengeTo = null; g.vsName = nm(r && r.to) || to.name;
-      markInviteSent(); Sound.bells();
+      if (game === g) markInviteSent();
+      else {
+        // They left for home while it was sending: still mark this battle sent, so My Battles says it's waiting.
+        g.inviteSent = true;
+        const cur = store.get(LS_ONLINE); if (cur && cur.code === g.match.code && cur.token === g.token) g.save();
+      }
+      Sound.bells();
       if (game === g) renderDecorate();
       toast(`Battle sent to ${g.vsName}! You'll hear when they're in.`, 3200);
       at = 0; refresh(true);
