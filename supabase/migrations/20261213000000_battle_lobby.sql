@@ -170,6 +170,9 @@ begin
   end if;
   if target is null then raise exception 'That player isn''t taking battles right now'; end if;
   if target = p.id then raise exception 'That''s you! Pick another player'; end if;
+  -- Two sends at once (any codes) must not both slip under the limits: hold both players, always in the same order.
+  perform pg_advisory_xact_lock(hashtext('tree_challenge:' || least(p.id, target)::text));
+  perform pg_advisory_xact_lock(hashtext('tree_challenge:' || greatest(p.id, target)::text));
   select name into tname from tree_profiles where id = target;
   if exists (select 1 from tree_challenges c join tree_matches cm on cm.code = c.code
               where c.from_id = p.id and c.to_id = target and c.answer is distinct from 'no'

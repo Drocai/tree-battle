@@ -11106,7 +11106,7 @@ $('mbList').addEventListener('click', e => Lobby.click(e));
    READY), handed to them in their game and as a push notification instead of by link. They take it from the
    home screen, the battle screen or My Battles, and it opens like an invite link. */
 var Lobby = (() => {
-  let asks = [], sent = [], at = 0, found = null, findSeq = 0, findT = null, back = null, working = false;
+  let asks = [], sent = [], at = 0, found = null, findSeq = 0, findT = null, back = null, working = false, who = null, refSeq = 0;
   const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const can = () => ONLINE && typeof Profile !== 'undefined' && !!Profile.me();
   const shown = () => $('battleSheet').classList.contains('show');
@@ -11116,11 +11116,18 @@ var Lobby = (() => {
   const ago = t => { const d = (Date.now() - Date.parse(t || '')) / 86400000; return !(d >= 0) ? '' : d < 1 ? 'today' : d < 2 ? 'yesterday' : `${Math.floor(d)} days ago`; };
 
   // Battles sent to this player, and the ones they sent. Quietly empty on an older database or offline.
+  // Everything here belongs to one player: another player on this phone (USE A CODE) starts clean,
+  // and an answer that comes back after the player changed is dropped.
+  const meId = () => { const m = typeof Profile !== 'undefined' && Profile.me(); return m ? m.id : null; };
+  function forPlayer() { const id = meId(); if (id !== who) { who = id; asks = []; sent = []; at = 0; found = null; paintBanner(); } return id; }
   async function refresh(force) {
     if (!can()) return asks;
+    const id = forPlayer();
     if (!force && Date.now() - at < 20000) return asks;
+    const n = ++refSeq;
     try {
       const r = await Profile.call('tree_challenges_mine', {});
+      if (n !== refSeq || meId() !== id) return asks;
       asks = ((r && r.in) || []).filter(x => x && x.code && nm(x.from)).map(x => Object.assign({}, x, { from: nm(x.from) }));
       sent = ((r && r.out) || []).filter(x => x && x.code).map(x => Object.assign({}, x, { to: nm(x.to) || 'your friend' }));
       at = Date.now();
@@ -11172,7 +11179,8 @@ var Lobby = (() => {
   async function find(q) {
     const n = ++findSeq;
     if (!can()) { found = { off: true }; render(); return; }
-    try { const r = await Profile.call('tree_lobby_find', { p_q: q || null }); if (n === findSeq) found = r || { off: true }; }
+    const id = forPlayer();
+    try { const r = await Profile.call('tree_lobby_find', { p_q: q || null }); if (n === findSeq && meId() === id) found = r || { off: true }; }
     catch (e) { console.warn('TB player search failed', e); if (n === findSeq) found = { off: true }; }
     if (n === findSeq && shown()) render();
   }
