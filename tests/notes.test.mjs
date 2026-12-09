@@ -162,12 +162,14 @@ test('the game asks only after a moment that earns it, and keeps the badge in st
   assert.match(game, /if \(first && Notes\) Notes\.moment\('dare', true\)/);
   assert.match(game, /if \(Notes\) Notes\.moment\('join', false\)/);
   assert.match(game, /if \(window\.Notes\) Notes\.moment\('advent', false\)/);
-  assert.match(block, /s0\.askN >= 2/, 'at most twice');
-  assert.match(block, /3 \* 86400000/, 'and days apart');
+  // Dec 9: three asks at most, two days apart; players asked before then get a fresh start once.
+  assert.match(block, /const ASK_MAX = 3, ASK_GAP = 2 \* 86400000;/, 'at most three times, days apart');
+  assert.match(block, /s0\.askN >= ASK_MAX \|\| \(s0\.askAt && Date\.now\(\) - s0\.askAt < ASK_GAP\)/);
+  assert.match(block, /if \(!s0\.askR\) put\(\{ askR: 1, askN: Math\.min\(s0\.askN \| 0, 1\), askAt: 0 \}\)/);
   assert.match(block, /Notification\.permission === 'default'/, 'never re-asks after the browser said no');
   assert.doesNotMatch(block.slice(block.indexOf('setTimeout(() => { seen(true)')), /ask\(/, 'nothing asks on load');
   // iPhone in Safari: the ask offers the home-screen app instead.
-  assert.match(block, /On iPhone, notifications work once Tree Battle is on your home screen/);
+  assert.match(block, /On iPhone, alerts need Tree Battle on your home screen\. It takes three taps/);
   // Badge: set on open and while open; cleared when nothing waits.
   assert.match(block, /navigator\.setAppBadge\(total\)/);
   assert.match(block, /navigator\.clearAppBadge\(\)/);
