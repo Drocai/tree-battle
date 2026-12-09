@@ -17740,7 +17740,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
     box.append(switchRow('Frasty visits', 'He sneaks up and throws snowballs now and then. Nothing is ever lost.', !prefs().raidsOff, setVisits));
     if (pushSupported()) box.append(switchRow('Frasty raid notes', 'A heads-up when Frasty raids. Two a day at most, never at night.', prefs().raidPush === 'on', want => (want ? enablePush() : disablePush())));
     const N = win().Notes;
-    if (N && N.mountSettings) { box.append(el('div', 'rd-kick noteHead', 'NOTES')); N.mountSettings(box); }
+    if (N && N.mountSettings) { box.append(el('div', 'rd-kick noteHead', 'NOTIFICATIONS')); N.mountSettings(box); }
     else if (!pushSupported()) box.append(el('p', 'rd-small', 'Notes are not available in this browser. Raids show here in the game.'));
     if (host) host.appendChild(box);
     return box;
