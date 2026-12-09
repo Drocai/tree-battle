@@ -125,6 +125,20 @@ begin
   assert jsonb_array_length(tree_note_claim(300, noon + interval '2 days')) = 1, 'day 3';
   update tree_note_subs set last_push_at = null;
   assert jsonb_array_length(tree_note_claim(300, noon + interval '3 days')) = 0, 'three at most';
+  -- Queued in quiet hours (23:30), sent at 8:00: the next one waits a day from 8:00, not from 23:30.
+  delete from tree_note_quiet; delete from tree_note_queue;
+  update tree_matches set updated_at = noon - interval '13 hours' where code = c;   -- 23:00 the night before
+  update tree_note_subs set last_push_at = null, seen_at = noon - interval '30 hours';
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '11 hours 30 minutes')) = 0, '23:30: queued, not sent';
+  assert (select kind from tree_note_queue where profile_id = bid) = 'quiet', 'waiting for the morning';
+  x := tree_note_claim(300, noon + interval '20 hours');
+  assert jsonb_array_length(x) = 1 and x->0->'payload'->>'k' = 'quiet', format('sent at 8:00: %s', x);
+  assert (select last_at from tree_note_quiet where code = c and profile_id = bid) = noon + interval '20 hours', 'counted from the send';
+  update tree_note_subs set last_push_at = null;
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '1 day 10 hours 30 minutes')) = 0, 'not again at 22:30 the same day';
+  update tree_note_subs set last_push_at = null;
+  assert jsonb_array_length(tree_note_claim(300, noon + interval '1 day 20 hours')) = 1, 'the next morning';
+  update tree_matches set updated_at = noon - interval '25 hours' where code = c;
   -- She opened the game in the last 6 hours: no quiet nudge.
   delete from tree_note_quiet;
   update tree_note_subs set last_push_at = null, seen_at = noon - interval '2 hours';

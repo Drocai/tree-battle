@@ -72,6 +72,7 @@ test('the ask after a hit: only in a friend battle, when the turn passes, and th
   assert.match(game, /ALERTS ON YOUR IPHONE/);
   assert.match(game, /Tap <b>TURN ON ALERTS<\/b> there, then <b>Allow<\/b>\./);
   assert.match(game, /<div class="noteKick">LAST STEP<\/div>/, 'the home-screen app asks for the last tap');
+  assert.match(game, /Profile\.ready\(8000\) : null\)[\s\S]{0,160}setTimeout\(lastStep, 1500\)/, 'and checks for it on the app\'s first open, not only on a later home screen');
   assert.doesNotMatch(game.match(/MOMENTS = \{[\s\S]*?\n  \};/)[0], /\bnotes?\b/i, 'players read "notifications" or "alerts", never "notes"');
 });
 

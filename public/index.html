@@ -13646,6 +13646,10 @@ Notes = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(true); });
   setInterval(() => seen(false), 60000);
   setTimeout(() => { seen(true); recheck(); }, 1500);
+  // The app's first screen came before notifications were set up: check for the LAST STEP card once the player is here.
+  Promise.resolve(typeof Profile !== 'undefined' && Profile.ready ? Profile.ready(8000) : null)
+    .catch(e => console.warn('Notes: player not ready for the last step', e))
+    .then(() => { setTimeout(lastStep, 1500); setTimeout(lastStep, 12000); });   // the second look follows a player brought over by code
   window.addEventListener('online', () => { recheck(); });   // a switch-off that waited for the connection finishes now
   return { enable, disable, setKind, moment, onLobby, mountSettings, seen, badge, ask, recheck, sendTest, testLine, _st: st, pushOk, needsHome, lastStep, canAsk,
     // An ask is on its way (queued for the home screen) or showing now. Eligibility alone doesn't count,

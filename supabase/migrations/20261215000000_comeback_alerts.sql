@@ -364,6 +364,11 @@ begin
   update tree_note_queue q set kind = 'remind', due_at = p_now + interval '3 hours', for_sub = null, hits = 0, lost = 0, best = null, info = null
     from jsonb_array_elements(sent) e
    where q.profile_id = (e->>'p')::uuid and q.mkey = e->>'m' and e->>'k' = 'turn' and q.kind = 'turn' and q.due_at <= p_now;
+  -- A quiet-battle nudge counts its day from when it went out, not when it was queued (one queued in
+  -- quiet hours goes at 8 AM, and the next waits until 8 AM the day after, never the same evening).
+  update tree_note_quiet z set last_at = p_now
+    from jsonb_array_elements(sent) e
+   where e->>'k' = 'quiet' and z.profile_id = (e->>'p')::uuid and 'm:' || z.code = e->>'m';
   -- Only the notes that went into a message leave the queue; a kind no phone took stays for one that wants it.
   delete from tree_note_queue q using jsonb_array_elements(sent) e
    where q.profile_id = (e->>'p')::uuid and q.mkey = e->>'m' and q.due_at <= p_now;
