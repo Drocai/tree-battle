@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 const game = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('nothing is asked before a first battle has finished', () => {
-  assert.match(game, /if \(played\(\) < 1\) return false;   \/\/ a first battle is never interrupted/);
+  // One exception (Dec 9): the moment a first friend battle's turn ends with a hit, the player is waiting on a friend.
+  assert.match(game, /Nothing interrupts a first battle, except the moment its first turn ends with a hit[^\n]*\n    if \(played\(\) < 1 && kind !== 'wait'\) return false;/);
 });
 
 test('the one heads-up ask comes after a finished friend battle, on the next home screen', () => {
@@ -38,5 +39,5 @@ test('the queued ask waits for celebrations and unlocks to close, and only shows
   const fn = game.slice(game.indexOf('  function onLobby() {\n    if (queued) {'), game.indexOf('    seen(false); recheck();', game.indexOf('  function onLobby() {\n    if (queued) {')));
   assert.match(fn, /if \(screen !== 'lobby' \|\| queued !== k\) return;/);
   assert.match(fn, /if \(tbMomentBusy\(\) \|\| document\.querySelector\('\.instSheet\.show'\)\) \{ if \(\+\+tries < 30\) setTimeout\(tryAsk, 1000\); return; \}/);
-  assert.match(fn, /queued = null; ask\(k\);/);
+  assert.match(fn, /queued = null; ask\(k, queuedWho\);/);
 });

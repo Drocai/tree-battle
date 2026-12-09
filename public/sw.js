@@ -12,7 +12,7 @@
 //    Pushes arrive empty on purpose: nothing about the player travels, so the words live here.
 'use strict';
 
-const VERSION = '2026-12-08.4';
+const VERSION = '2026-12-09.1';
 const CACHE = 'tb-shell-' + VERSION;
 const SHELL = '/';   // the game page, kept under one key
 const FILES = [
@@ -113,15 +113,42 @@ const LINES = [
 
 // The words of a note. The server sends only a kind, the other player's name and a couple of
 // numbers (encrypted); everything a player reads is written here.
+// The decorations on a tree, by its look (tree, Hanukkah table, Kwanzaa table), as the game names them.
+const PIECE_WORDS = {
+  tree: { board: 'tree', top: 'your Star Topper', lig: 'your Lights', gar: 'your Garland', orn: 'an Ornament' },
+  hanukkah: { board: 'table', top: 'your Hanukkah Lights', lig: 'your Latke Platter', gar: 'your Sufganiyot', orn: 'a Dreidel' },
+  kwanzaa: { board: 'table', top: 'your Kente Garland', lig: 'your Fruit Basket', gar: 'your Corn', orn: 'a Gift' },
+};
+// What a friend's throws did: "GIGI hit your tree 3 times and knocked off your Star Topper".
+function hitLine(d, who) {
+  const h = Math.max(0, d.h | 0); if (!h) return '';
+  const w = PIECE_WORDS[d.th] || PIECE_WORDS.tree;
+  let s = `${who} hit your ${w.board} ${h === 1 ? 'once' : h + ' times'}`;
+  const l = Math.max(0, d.l | 0);
+  if (l === 1 && w[d.b]) s += ` and knocked off ${w[d.b]}`;
+  else if (l > 1) s += ` and knocked off ${l} decorations` + (w[d.b] && d.b !== 'orn' ? `, including ${w[d.b]}` : '');
+  return s;
+}
 function noteFor(d) {
   const who = typeof d.w === 'string' && d.w ? d.w.slice(0, 16) : 'Your friend';
   // t names the battle (a short tag, not its code), so a tap opens that battle and not just the list.
   const t = /^m[0-9a-f]{12}$/.test(d.t || '') ? d.t : '';
   const battles = { url: '/?from=note&go=battles' + (t ? '&t=' + t : '') };
+  const hits = hitLine(d, who);
   switch (d.k) {
     case 'turn': return d.r   // r: the one reminder when a turn has sat 3 hours unopened
       ? { title: `Still your move vs ${who}`, body: `${who} is waiting on you. Tap to play.`, ...battles }
+      : hits ? { title: `Your turn vs ${who}!`, body: `${hits}. Tap to hit back.`, ...battles }
       : { title: `Your turn vs ${who}!`, body: `${who} made a move. Tap to hit back.`, ...battles };
+    // A friend stopped partway through their turn: what they did so far.
+    case 'hit': return { title: `${who} is attacking your ${(PIECE_WORDS[d.th] || PIECE_WORDS.tree).board}!`, body: `${hits || who + ' landed a hit'}. Tap to watch.`, ...battles };
+    case 'quiet': return { title: `Your battle with ${who} is waiting`, body: 'It’s been quiet for a day, and it’s your move. Tap to throw.', ...battles };
+    case 'pass': {
+      const lv = Math.max(0, d.lv | 0), my = Math.max(0, d.my | 0);
+      return { title: `${who} passed you on the Tinsel Trail!`,
+        body: lv ? `${who} has cleared ${lv} level${lv === 1 ? '' : 's'}, you've cleared ${my}. Tap to catch up.` : 'Tap to catch up.',
+        url: '/?from=note&go=friends' };
+    }
     case 'over': return d.won
       ? { title: 'You won!', body: `${who} is out of decorations. Tap to see the battle.`, ...battles }
       : { title: `${who} won this one`, body: 'Tap for a rematch.', ...battles };
@@ -137,7 +164,7 @@ function noteFor(d) {
 }
 
 // Pushes that mean someone is waiting on this player.
-const LOUD = new Set(['turn', 'challenge', 'dare', 'rematch', 'nudge', 'many']);
+const LOUD = new Set(['turn', 'challenge', 'dare', 'rematch', 'nudge', 'many', 'quiet']);
 
 // If the game is already open, it shows its own YOUR TURN banner and sound right away.
 async function tellOpenGame(d) {
