@@ -9213,7 +9213,7 @@ function shotsOf(m, seat) { const v = m[seat.toLowerCase() + '_shots']; return A
 let screen = 'lobby', game = null;
 let pieces = [], selected = 'top', vert = false, nextAction = 'snowball', busy = false;
 const seen = { A: 0, B: 0 };
-let lastTurn = null, resultShown = false;
+let lastTurn = null, resultShown = false, turnFrom = 0;   // turnFrom: my shots before my current turn began
 
 /* ---------- holiday modes: how each player battles (tree, Hanukkah, Kwanzaa) ---------- */
 // My own boards follow my pick on this device while a battle is being set up. Once both players are
@@ -9661,7 +9661,7 @@ function goLobby() {
   if (typeof Studio !== 'undefined') Studio.refreshCard();
 }
 function attach(g) {
-  game = g; seen.A = 0; seen.B = 0; lastTurn = null; resultShown = false; nextAction = 'snowball';
+  game = g; seen.A = 0; seen.B = 0; lastTurn = null; resultShown = false; turnFrom = 0; nextAction = 'snowball';
   // A game that was left (rematch, back to lobby) can still finish a refresh or hear a broadcast.
   // Only the game on screen may draw, or an old result could land on top of the new match.
   g.onUpdate = m => { if (game === g) onMatch(m); };
@@ -10315,8 +10315,10 @@ function renderBattle(animate = true) {
   if (lastTurn !== null && lastTurn !== m.turn && myTurn) setTimeout(() => { banner('YOUR MOVE!', 'green'); Sound.turn(); }, 900);
   // My turn just ended in a friend battle and at least one of my throws landed: the best moment to offer
   // a ping for when they throw back (the player now waits on someone else).
-  if (lastTurn === me && m.turn !== me && !m.over && game.kind === 'online' && !game.viewOnly && myShots.some(x => x.hit)
+  // Only hits from the turn that just ended count (a battle resumed with old hits, then a missed turn, never asks).
+  if (lastTurn === me && m.turn !== me && !m.over && game.kind === 'online' && !game.viewOnly && myShots.slice(turnFrom).some(x => x.hit)
       && typeof Notes !== 'undefined' && Notes) Notes.moment('wait', true, oppName());
+  if (m.turn === me && lastTurn !== me) turnFrom = myShots.length;   // my turn starts here (or the battle opened on it)
   lastTurn = m.turn;
   if (m.over && !resultShown) {
     resultShown = true;
@@ -11766,7 +11768,16 @@ var Friends = (() => {
       $('fbAll').textContent = `See all ${fs.length}`;
       card.hidden = false;
     }
-    if (shown()) $('fbAllList').innerHTML = fs.length ? fs.map(row).join('') : '<div class="mbEmpty">Battle a friend and they show up here.</div>';
+    if (shown()) {
+      const box = $('fbAllList'), html = fs.length ? fs.map(row).join('') : '<div class="mbEmpty">Battle a friend and they show up here.</div>';
+      if (box.innerHTML !== html) {
+        // A refresh while the board is open keeps the keyboard where it was: on the same friend's button, else on Close.
+        const a = document.activeElement, inBox = !!(a && box.contains && box.contains(a));
+        const key = inBox ? (a.dataset.fbopen ? `[data-fbopen="${a.dataset.fbopen}"]` : a.dataset.fbvia ? `[data-fbvia="${a.dataset.fbvia}"]` : '') : '';
+        box.innerHTML = html;
+        if (inBox) { const b = key && box.querySelector(key); (b || $('fbClose')).focus({ preventScroll: true }); }
+      }
+    }
   }
   async function home() { await refresh(false); if (screen === 'lobby') paint(); }
   async function open() {

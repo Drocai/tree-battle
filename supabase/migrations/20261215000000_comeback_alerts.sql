@@ -439,7 +439,10 @@ begin
           select coalesce(jsonb_agg(jsonb_build_object('code', b.code, 'st', b.st) order by b.updated_at desc), '[]'::jsonb) as battles,
                  count(*) filter (where b.st = 'mine') as mine
             from (select distinct on (m.code) m.code, m.updated_at,
-                         case when not (m.a_ready and m.b_ready) then 'setup' when m.turn = s.seat then 'mine' else 'theirs' end as st
+                         -- whose move, seat by seat: still decorating is your move; waiting on their decorating is theirs
+                         case when (s.seat = 'A' and not m.a_ready) or (s.seat = 'B' and not m.b_ready) then 'mine'
+                              when not (m.a_ready and m.b_ready) then 'theirs'
+                              when m.turn = s.seat then 'mine' else 'theirs' end as st
                     from tree_profile_seats s
                     join tree_profile_seats o on o.code = s.code and o.seat <> s.seat and o.profile_id = f.profile_id
                     join tree_matches m on m.code = s.code

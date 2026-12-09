@@ -64,7 +64,7 @@ test('the database sends only kinds the phone knows, and counts them inside the 
 });
 
 test('the ask after a hit: only in a friend battle, when the turn passes, and the iPhone path shows the walkthrough', () => {
-  assert.match(game, /lastTurn === me && m\.turn !== me && !m\.over && game\.kind === 'online' && !game\.viewOnly && myShots\.some\(x => x\.hit\)/);
+  assert.match(game, /lastTurn === me && m\.turn !== me && !m\.over && game\.kind === 'online' && !game\.viewOnly && myShots\.slice\(turnFrom\)\.some\(x => x\.hit\)/);
   assert.match(game, /Notes\.moment\('wait', true, oppName\(\)\)/);
   assert.match(game, /if \(played\(\) < 1 && kind !== 'wait'\) return false;/, 'the first-battle rule has one exception');
   assert.match(game, /const ASK_MAX = 3, ASK_GAP = 2 \* 86400000;/);
@@ -130,4 +130,12 @@ test('friends board hides itself with no friends or when the server can\'t answe
   b = bootFriends(async () => { throw new Error('function tree_friends does not exist'); });
   await b.F.home();
   assert.equal(b.el('friendsCard').hidden, true, 'older database: no card');
+});
+
+test('NICE HIT counts only the turn that just ended, and the open board keeps keyboard focus through a refresh', () => {
+  assert.match(game, /myShots\.slice\(turnFrom\)\.some\(x => x\.hit\)/);
+  assert.match(game, /if \(m\.turn === me && lastTurn !== me\) turnFrom = myShots\.length;/);
+  assert.match(game, /lastTurn = null; resultShown = false; turnFrom = 0;/, 'a new battle starts counting from zero');
+  assert.match(game, /if \(box\.innerHTML !== html\) \{/, 'an unchanged board is left alone');
+  assert.match(game, /\(b \|\| \$\('fbClose'\)\)\.focus\(\{ preventScroll: true \}\)/);
 });

@@ -151,7 +151,11 @@ begin
   assert not exists (select 1 from jsonb_array_elements(x) e where e->'payload'->>'k' = 'quiet'), format('moved: no quiet nudge: %s', x);
   assert tree_note_group('quiet') = 'turn' and tree_note_group('hit') = 'turn' and tree_note_group('pass') = 'friends';
 
-  -- 7. The friends board.
+  -- 7. The friends board. A joined battle where Sue hasn't readied yet is her move; for Ron it's hers.
+  update tree_matches set b_ready = false, turn = 'A', updated_at = now() where code = c;
+  assert tree_friends(bid, btok)->'friends'->0->'battles'->0->>'st' = 'mine', 'still decorating: your move';
+  assert tree_friends(aid, atok)->'friends'->0->'battles'->0->>'st' = 'theirs', 'waiting on her decorating: their move';
+  update tree_matches set b_ready = true where code = c;
   update tree_matches set turn = 'B', updated_at = now() where code = c;
   update tree_profiles set data = jsonb_set(data, '{prefs,trail}', '"21|0"') where id = aid;
   f := tree_friends(bid, btok);
@@ -179,9 +183,13 @@ begin
   assert not has_function_privilege('anon', 'public.tree_friend_ids(uuid)', 'execute'), 'anon can''t list anyone''s friends';
   assert not has_table_privilege('anon', 'public.tree_note_quiet', 'select'), 'quiet table closed';
 end $$;
-do $$ begin
-  perform tree_friends(gen_random_uuid(), gen_random_uuid());
-  raise exception 'expected Player not found';
-exception when others then
-  if sqlerrm not like '%not found%' then raise; end if;
+do $$
+declare refused boolean := false;
+begin
+  begin
+    perform tree_friends(gen_random_uuid(), gen_random_uuid());
+  exception when others then
+    refused := sqlerrm like '%not found%';
+  end;
+  assert refused, 'a made-up player and key get nothing';
 end $$;
