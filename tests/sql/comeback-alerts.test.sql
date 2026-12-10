@@ -25,7 +25,9 @@ begin
   j := tree_join_match(c, 'SUE');
   perform tree_profile_seat_put(bid, btok, c, (j->>'token')::uuid);
   update tree_match_secrets set b_pieces = sue_pieces where code = c;
-  update tree_matches set a_ready = true, b_ready = true, turn = 'A', a_shots = '[]', b_shots = '[]' where code = c;
+  -- The battle's last move is at the test's noon, so the quiet-battle check (24 hours) never fires in parts 1 to 5,
+  -- whatever time of day the test runs. Part 6 sets its own times.
+  update tree_matches set a_ready = true, b_ready = true, turn = 'A', a_shots = '[]', b_shots = '[]', updated_at = noon where code = c;
   delete from tree_note_queue;
 
   -- 1. Ron's turn: his first throw knocks Sue's ornament off. She gets a 'hit' row, 3 minutes out.
