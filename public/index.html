@@ -1821,6 +1821,21 @@ html.sg-lock,html.sg-lock body{overflow:hidden;overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){
   .dfCard,.dfCoins,.dfLights i,.mode.dfMode.dfHot{animation:none!important}
 }
+
+/* Tactical presentation: quiet texture, high-contrast shape-coded results, and visible keyboard focus. */
+:is(#decBox,#oppBox,#mineBox) { border-width:2px; border-radius:10px; background:linear-gradient(#142d36,#142d36) padding-box,linear-gradient(145deg,#e8c680,#786444) border-box; box-shadow:0 5px 14px #07141b99; }
+:is(#decBox,#oppBox,#mineBox) .cell { border:1px solid #d6ece530; }
+#oppBox.frost .art { filter:brightness(.76) saturate(.8); }
+#oppBox.frost .cell.open { background:#dceeea0d; border-color:#d6ece545; box-shadow:none; }
+#batBoard.aim .cell.open:hover,#batBoard.aim .cell.open:focus-visible { background:#e8c68042; outline:2px solid #ffe5a1; outline-offset:-3px; box-shadow:none; }
+#batBoard .cell.miss { background:#081e2d85; }
+#batBoard .cell.miss .spr { inset:13%; opacity:.78; }
+#batBoard .cell.hit { background:#ad472e55; box-shadow:inset 0 0 0 2px #ffd58b; }
+#batBoard .cell.hit .spr { inset:0; }
+#batBoard .cell.hit::after { content:""; position:absolute; width:18%; aspect-ratio:1; right:6%; top:6%; border-radius:2px; background:#ffe4a2; transform:rotate(45deg); box-shadow:0 0 0 1px #6d3020; pointer-events:none; }
+#mineBoard .piece.sunk { opacity:.34; filter:grayscale(.85); }
+#batBoard .cell:focus-visible { outline:2px solid #fff; outline-offset:-3px; z-index:4; }
+@media (hover:none) { #batBoard.aim .cell.open:hover:not(:focus-visible) { background:#dceeea0d; outline:none; } }
 </style>
 <style id="studioCss">
 /* Studio: decorate my tree, what's next, brag opening. Every class starts with st- */
@@ -7809,17 +7824,25 @@ const pickOne = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------------- CPU opponent ---------------- */
+// Frasty may reason from shot history, never from the player's hidden board.
+function cpuHuntHits(shots) {
+  const counts = new Map();
+  for (const s of shots) if (s.hit && PIECES[s.t]) counts.set(s.t, (counts.get(s.t) || 0) + 1);
+  return new Map(shots.filter(s => s.hit && PIECES[s.t] && PIECES[s.t].len > 1 &&
+    (counts.get(s.t) || 0) < PIECES[s.t].len * PIECES[s.t].count).map(s => [s.k, s.t]));
+}
 function cpuMove(m) {
   const shots = m.b_shots, shot = new Set(shots.map(s => s.k));
-  const hits = new Set(shots.filter(s => s.hit).map(s => s.k));
+  const hits = cpuHuntHits(shots);
   const open = [];
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (!shot.has(key(r, c))) open.push(key(r, c));
+  if (!open.length) return { k: '0,0', action: 'endturn' };
   const cands = new Map();
-  for (const h of hits) {
+  for (const [h, type] of hits) {
     const [r, c] = parseKey(h);
     for (const [a, b] of nb4(r, c)) {
       const k = key(a, b); if (shot.has(k)) continue;
-      let w = 1; if (hits.has(key(2 * r - a, 2 * c - b))) w += 4;
+      let w = 1; if (hits.get(key(2 * r - a, 2 * c - b)) === type) w += 4;
       cands.set(k, (cands.get(k) || 0) + w);
     }
   }
@@ -8712,12 +8735,36 @@ const Art = (() => {
     s += `<path d="M0 ${top} H400" stroke="#e8c27a" stroke-width="2.4"/>`;
     return s + `</svg>`;
   }
-  // The board backdrop for a theme. A tree keeps the painted fir.
+  // Tactical art: an overhead canopy fills every legal square. Deliberately quieter than the lobby
+  // illustration, so ornaments and shot markers remain the dominant visual elements.
+  function battleCanopy(seed = 7) {
+    const R = rng(seed + 907);
+    let out = '<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><rect width="400" height="400" fill="#102b29"/>';
+    const tones = ['#193e36','#214b3d','#295a45','#34684e'];
+    for (let row = -1; row < 9; row++) {
+      for (const side of [-1, 1]) {
+        const y = row * 49 + 8, x = 200 + side * 14;
+        const tip = 200 + side * (185 + R() * 44);
+        const end = y + 28 + R() * 18;
+        out += '<path d="M'+x+' '+y+' Q'+(200+side*110)+' '+(y-24)+' '+tip+' '+end+' Q'+(200+side*84)+' '+(end+14)+' '+x+' '+(y+16)+'Z" fill="'+tones[(row+9)%tones.length]+'"/>';
+        out += '<path d="M'+x+' '+(y+8)+' Q'+(200+side*105)+' '+(y+1)+' '+tip+' '+end+'" stroke="#6a9277" stroke-opacity=".28" stroke-width="2" fill="none"/>';
+        for (let j=1;j<7;j++) {
+          const px=x+(tip-x)*j/7, py=y+8+(end-y-8)*j/7;
+          const dx=side*(10+R()*10), dy=8+R()*8;
+          out += '<path d="M'+px+' '+py+' l'+dx+' '+(-dy)+' M'+px+' '+py+' l'+dx+' '+dy+'" stroke="#8fb79a" stroke-opacity=".13" stroke-width="1.5" stroke-linecap="round"/>';
+        }
+      }
+    }
+    out += '<path d="M200 0 Q194 200 200 400" stroke="#b49962" stroke-opacity=".2" stroke-width="8" fill="none"/>';
+    for(let i=0;i<24;i++){const x=R()*400,y=R()*400;out+='<circle cx="'+x+'" cy="'+y+'" r="'+(1+R()*2)+'" fill="#dce9dc" opacity=".22"/>';}
+    return out+'</svg>';
+  }
+  // Holiday-specific assets stay intact; only the Christmas tactical canopy changes.
   function backdrop(theme, seed = 7) {
     theme = Holiday.themeOf(theme);
     if (theme === 'hanukkah') return hanukkahRoom(seed);
     if (theme === 'kwanzaa') return kwanzaaRoom(seed);
-    return richTree(seed, { bare: true });
+    return battleCanopy(seed);
   }
   const HK_ORN = ['blue', 'silver', 'gold', 'blue', 'silver'];
   const KW_GIFT = [['#c8102e', '#efb42c', '#1f8a3c', '#141416'], ['#1f8a3c', '#efb42c', '#c8102e', '#141416'], ['#141416', '#c8102e', '#efb42c', '#1f8a3c'], ['#efb42c', '#141416', '#1f8a3c', '#c8102e']];
@@ -10325,7 +10372,8 @@ $('weapons').addEventListener('click', e => {
 });
 function renderBattle(animate = true) {
   if (!game || screen !== 'battle') return;
-  const m = game.match, me = game.seat, op = oppOf(me);
+  const g0 = game, m = game.match, me = game.seat, op = oppOf(me);
+  const sameBattle = () => game === g0 && screen === 'battle';
   const myShots = shotsOf(m, me), theirShots = shotsOf(m, op);
   const b = $('batBoard'), ot = oppTheme(m), mt = myTheme();
   // The friend switched how they battle (or we just learned it): redraw their board in it. The loop below marks every throw again.
@@ -10385,13 +10433,14 @@ function renderBattle(animate = true) {
     if (fresh.length) playFx($('oppBox'), fresh, true, m[s + '_streak']);
     if (theirFresh.length) {
       setTimeout(() => {
+        if (!sameBattle()) return;
         playFx($('mineBox'), theirFresh, false, m[o + '_streak']);
         const h = theirFresh.filter(x => x.hit).length;
         if (h) { const box = $('mineBox'); box.classList.remove('shake', 'attacked'); reflow(box); box.classList.add('shake', 'attacked'); }
       }, fresh.length ? 700 : 0);
     }
   }
-  if (lastTurn !== null && lastTurn !== m.turn && myTurn) setTimeout(() => { banner('YOUR MOVE!', 'green'); Sound.turn(); }, 900);
+  if (lastTurn !== null && lastTurn !== m.turn && myTurn) setTimeout(() => { if (sameBattle() && game.match.turn === me && !game.match.over) { banner('YOUR MOVE!', 'green'); Sound.turn(); } }, 900);
   // My turn just ended in a friend battle and at least one of my throws landed: the best moment to offer
   // a ping for when they throw back (the player now waits on someone else).
   // Only hits from the turn that just ended count (a battle resumed with old hits, then a missed turn, never asks).
@@ -10402,12 +10451,14 @@ function renderBattle(animate = true) {
   if (m.over && !resultShown) {
     resultShown = true;
     const g = game;   // left the match during the last-hit animation: no result over the next screen
-    if (!g.viewOnly && m.over.winner === me) setTimeout(() => Juice.restore($('mineBoard')), 600);
-    setTimeout(() => { if (game === g) showResult(m); }, g.viewOnly ? 250 : 1900);
+    if (!g.viewOnly && m.over.winner === me) setTimeout(() => { if (sameBattle()) Juice.restore($('mineBoard')); }, 600);
+    setTimeout(() => { if (game === g && screen === 'battle') showResult(m); }, g.viewOnly ? 250 : 1900);
   }
 }
 // Fly the right weapon at the board, then call the result.
 function playFx(box, shots, mine, streak) {
+  const owner = game;
+  const later = (fn, ms) => setTimeout(() => { if (game === owner && screen === 'battle') fn(); }, ms);
   const rect = box.getBoundingClientRect(), cw = rect.width / SIZE;
   const a = shots[0].a, hits = shots.filter(x => x.hit).length;
   const ks = shots.map(x => parseKey(x.k)), rr = ks.map(k => k[0]), cc = ks.map(k => k[1]);
@@ -10420,7 +10471,7 @@ function playFx(box, shots, mine, streak) {
     const sw = Math.min(innerWidth * .8, 340), sh = sw * 220 / 300;
     const from = mine ? -sw : innerWidth;
     fxEl(throwerTheme === 'tree' ? Art.santaFly() : Art.superFly(throwerTheme), tx - sw * .85, ty - sh * .55, sw, sh, [{ transform: `translate(${from - tx}px,-120px) scaleX(${mine ? 1 : -1})` }, { transform: `translate(0,0) scaleX(${mine ? 1 : -1})`, offset: .55 }, { transform: `translate(${mine ? innerWidth : -innerWidth}px,-160px) scaleX(${mine ? 1 : -1})`, opacity: .9 }], 1500, 'linear');
-    setTimeout(() => { const bs = cw * 3.2; fxEl(Art.burst(), tx - bs / 2, ty - bs / 2, bs, bs, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], 700); }, 800);
+    later(() => { const bs = cw * 3.2; fxEl(Art.burst(), tx - bs / 2, ty - bs / 2, bs, bs, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.2)', opacity: 0 }], 700); }, 800);
     if (throwerTheme === 'hanukkah') Sound.maccabee(); else if (throwerTheme === 'kwanzaa') Sound.harambee(); else Sound.santa(); delay = 850;
   } else if (a === 'firework') {
     const size = cw * 4.2;
@@ -10432,8 +10483,8 @@ function playFx(box, shots, mine, streak) {
     Sound.throw(); delay = 560;
   } else if (a === 'blaster') {
     const size = cw * .8;
-    [-1, 0, 1].forEach((d, i) => { const x = tx + d * cw; setTimeout(() => fxEl(Art.snowball(throwerTheme), x - size / 2, ty - size / 2, size, size, [{ transform: `translate(${innerWidth / 2 - x}px,${innerHeight - ty}px) scale(1.6)` }, { transform: 'translate(0,0) scale(.8)' }], 360), i * 90); });
-    Sound.throw(); setTimeout(() => Sound.throw(), 90); setTimeout(() => Sound.throw(), 180); delay = 560;
+    [-1, 0, 1].forEach((d, i) => { const x = tx + d * cw; later(() => fxEl(Art.snowball(throwerTheme), x - size / 2, ty - size / 2, size, size, [{ transform: `translate(${innerWidth / 2 - x}px,${innerHeight - ty}px) scale(1.6)` }, { transform: 'translate(0,0) scale(.8)' }], 360), i * 90); });
+    Sound.throw(); later(() => Sound.throw(), 90); later(() => Sound.throw(), 180); delay = 560;
   } else if (a === 'tinsel') {
     const bw = rect.width, bh = cw * 1.6;
     fxEl(Art.tinselBolt(throwerTheme), rect.left, ty - bh / 2, bw, bh, [{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .5 }, { clipPath: 'inset(0 0 0 0)', opacity: 0 }], 700);
@@ -10446,7 +10497,7 @@ function playFx(box, shots, mine, streak) {
   // Names follow whoever threw: my look for my throws, theirs for theirs.
   const throwerCalls = Holiday.calls(throwerTheme), wName = Holiday.weaponName(a, throwerTheme);
   if (mine && a !== 'snowball') banner(a === 'santa' ? throwerCalls.cry : wName + '!', 'green', a === 'santa' ? throwerCalls.crySub : '');
-  setTimeout(() => {
+  later(() => {
     const types = shots.filter(x => x.hit).map(x => x.t), best = ['top', 'lig', 'gar', 'orn'].find(t => types.includes(t));
     if (hits && navigator.vibrate) navigator.vibrate(best === 'top' ? [30, 40, 60] : 30);
     Juice.landShots(box, shots, { mine, streak, lastHits: game && game.match ? shotsOf(game.match, mine ? game.seat : oppOf(game.seat)).filter(x => x.hit).map(x => x.k) : null });
@@ -15279,14 +15330,14 @@ var Saga = (function (root) {
 
   /* ------------------------------------------------------------------ the trail */
   // per: snowballs Frasty throws in a turn before he ends it (the game gives everyone 5).
-  // wild: share of throws that go anywhere. eye: share of fresh throws aimed by his sharp eye.
+  // wild: share of throws that go anywhere. density: use public shot history to estimate remaining placements.
   const FROSTY = {
     cozy: { name: 'Sleepy Frasty', line: 'Throws 3 snowballs a turn, then naps. No power-ups.', per: 3, wild: .3, bare: true },
     drowsy: { name: 'Drowsy Frasty', line: 'Throws 4 snowballs a turn. No power-ups.', per: 4, wild: .15, bare: true },
     awake: { name: 'Wide-awake Frasty', line: 'Throws 4 snowballs a turn and uses his power-ups.', per: 4 },
     bold: { name: 'Fired-up Frasty', line: 'All 5 snowballs a turn, like a normal battle.', per: 5 },
-    sharp: { name: 'Sharp-eyed Frasty', line: 'All 5 snowballs, and a sharp eye for where decorations hide.', per: 5, eye: .1 },
-    master: { name: 'Snow Master Frasty', line: 'A sharp eye and extra power-ups of his own.', per: 5, eye: .14 },
+    sharp: { name: 'Sharp-eyed Frasty', line: 'All 5 snowballs, and smart guesses based on previous throws.', per: 5, density: true },
+    master: { name: 'Snow Master Frasty', line: 'Smart guesses and extra power-ups of his own.', per: 5, density: true },
   };
   const HIDES = {
     any: '',
@@ -15479,21 +15530,23 @@ var Saga = (function (root) {
   // True while a hit of Frasty's still has an untried spot next to it (Frasty is chasing it).
   function hunting(m) {
     const SIZE = G('SIZE') || 8, shot = new Set(m.b_shots.map(x => x.k));
+    const hunt = G('cpuHuntHits');
+    const unresolved = hunt ? hunt(m.b_shots) : new Map();
     return m.b_shots.some(x => {
-      if (!x.hit) return false;
+      if (!unresolved.has(x.k)) return false;
       const [r, c] = x.k.split(',').map(Number);
       return [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([a, b]) => a >= 0 && a < SIZE && b >= 0 && b < SIZE && !shot.has(a + ',' + b));
     });
   }
-  // Frasty's next move for a mood. 'awake' is the game's own Frasty. mine: Map of the player's
-  // decorated spots (boardMap of the player's tree), used only by the sharp moods' eye.
-  function frostyMove(m, mood, mine) {
+  // Frasty's next move for a mood. Only public shot history is available to the strategy.
+  function frostyMove(m, mood) {
     const cpuMove = G('cpuMove'), F = FROSTY[mood] || FROSTY.awake, per = G('TURN_AMMO') || 5;
     if (F.per < per && per - m.ammo >= F.per) return { k: '0,0', action: 'endturn' };
-    if (F.wild && rnd() < F.wild) { const o = openCells(m); return { k: o[Math.floor(rnd() * o.length)], action: 'snowball' }; }
-    if (F.eye) {
+    const o = openCells(m);
+    if (!o.length) return { k: '0,0', action: 'endturn' };
+    if (F.wild && rnd() < F.wild) return { k: o[Math.floor(rnd() * o.length)], action: 'snowball' };
+    if (F.density) {
       if (!hunting(m)) {
-        if (mine && rnd() < F.eye) { const hid = openCells(m).filter(k => mine.has(k)); if (hid.length) return { k: hid[Math.floor(rnd() * hid.length)], action: 'snowball' }; }
         const k = densityPick(m);
         if (k) { const mv = cpuMove(m); return AREA.includes(mv.action) ? mv : { k, action: 'snowball' }; }
       }
@@ -15555,7 +15608,7 @@ var Saga = (function (root) {
       await wait(1000);
       while (!this.stopped && this.match && this.match.turn === 'B' && !this.match.over) {
         let mv = null;
-        try { mv = frostyMove(this.match, mood, boardMap(this.pieces)); this.match = this.host(applyTurn(this.match, 'B', boardMap(this.pieces), mv.k, mv.action)); }
+        try { mv = frostyMove(this.match, mood); this.match = this.host(applyTurn(this.match, 'B', boardMap(this.pieces), mv.k, mv.action)); }
         catch (e) { console.warn('Saga: Frasty move failed, ending its turn', e); this.match = applyTurn(this.match, 'B', boardMap(this.pieces), '0,0', 'endturn'); }
         this.save(); this.emit();
         await wait(((mv && mv.action === 'firework') ? 1300 : 800) * (this.timed ? .7 : 1));
