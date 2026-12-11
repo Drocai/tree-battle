@@ -1287,6 +1287,74 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
   .mmBubble,.mmBubble.show{transform:translate(-50%,0)}
   .mmBubble.up,.mmBubble.up.show{transform:translate(-50%,-100%)}
 }
+/* ---------- quick reacts: set holiday stickers and lines between the two players (no typing) ---------- */
+.rxBtn svg{width:20px;height:20px}
+.rxBtn{position:relative;flex:none}
+.rxAva{width:26px;height:26px;margin:36px -7px 0 -27px;z-index:2;align-self:center;background:radial-gradient(circle at 35% 30%,#2f8a55,#0f4a2b 70%) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;border:2px solid transparent;color:#ffe9a8;box-shadow:0 2px 5px rgba(0,0,0,.5);animation:rxHi 2.6s ease-in-out 1s 2}
+.rxAva svg{width:16px;height:16px}
+#batAva.rxCan{cursor:pointer}
+@keyframes rxHi{0%,80%,100%{transform:none}88%{transform:scale(1.25) rotate(-10deg)}94%{transform:scale(1.1) rotate(8deg)}}
+.rxBtn.cool{opacity:.55}
+.rxBtn.cool::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:3px solid transparent;border-top-color:var(--gold);animation:mmSpin .9s linear infinite}
+.rxBtn[hidden]{display:none}
+.rxOv{position:fixed;inset:0;z-index:74;display:flex;align-items:flex-end;justify-content:center;padding:12px 10px max(14px,calc(env(safe-area-inset-bottom) + 10px));background:rgba(2,8,22,.5);opacity:0;pointer-events:none;transition:opacity .18s}
+.rxOv.show{opacity:1;pointer-events:auto}
+.rxOv[hidden]{display:none}
+.rxTray{width:min(96vw,430px);padding:10px 10px 8px;border-radius:22px;transform:translateY(24px) scale(.96);transition:transform .26s cubic-bezier(.2,1.4,.4,1)}
+.rxOv.show .rxTray{transform:none}
+.rxHead{display:flex;align-items:center;gap:8px;margin:0 2px 8px}
+.rxHead b{flex:1;font-family:var(--disp);font-weight:400;font-size:18px;color:var(--gold);text-shadow:0 2px 0 #2a1200;letter-spacing:.3px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxEmo{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rxTile{border:2px solid rgba(255,214,107,.45);border-radius:16px;background:radial-gradient(circle at 50% 38%,rgba(255,240,190,.2),rgba(8,22,48,.75) 70%);padding:6px 2px 5px;cursor:pointer;display:grid;justify-items:center;gap:2px;color:#fff;touch-action:manipulation;transition:transform .08s}
+.rxTile svg{width:min(15vw,58px);height:min(15vw,58px);filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+.rxTile span{font-family:var(--disp);font-size:13px;letter-spacing:.3px;text-shadow:0 2px 0 rgba(0,0,0,.45);white-space:nowrap}
+.rxTile:active,.rxLine:active{transform:scale(.93)}
+.rxLines{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.rxLine{font-family:var(--disp);font-size:14px;line-height:1.05;letter-spacing:.2px;color:#fff;padding:9px 3px;border-radius:14px;cursor:pointer;touch-action:manipulation;text-shadow:0 2px 0 rgba(0,0,0,.4);border:2px solid transparent;
+  background:linear-gradient(180deg,#c8233a,#7c0a1a) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 3px 0 #3a0410}
+.rxLine.g{background:linear-gradient(180deg,#34a84a,#14602a) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 3px 0 #0b3a17}
+.rxTile[disabled],.rxLine[disabled]{opacity:.45;cursor:default;transform:none}
+.rxFoot{display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,214,107,.28);font-size:12.5px;font-weight:800;color:var(--muted);text-align:left}
+.rxFoot span{flex:1}
+.rxFoot .pill{font-size:13px;padding:6px 11px;flex:none}
+.rxX{width:32px;height:32px;flex:none;font-family:var(--disp);font-size:17px}
+/* the sticker or line itself, popping out under the friend's name (or over your own tree) */
+.rxBub{position:fixed;z-index:96;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:22px;pointer-events:none;max-width:min(92vw,360px);
+  color:#3a1600;border:3px solid transparent;background:linear-gradient(180deg,#fffaf0,#ffe9b8) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;
+  box-shadow:0 10px 22px rgba(0,0,0,.5);transform:translate(-50%,0) scale(.35);opacity:0;transition:transform .34s cubic-bezier(.2,1.7,.4,1),opacity .2s}
+.rxBub::before{content:'';position:absolute;left:var(--tail,50%);top:-10px;margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom:10px solid #e2ad3a}
+.rxBub.show{transform:translate(-50%,0) scale(1);opacity:1}
+.rxBub.up{transform:translate(-50%,-100%) scale(.35)}
+.rxBub.up.show{transform:translate(-50%,-100%) scale(1)}
+.rxBub.up::before{top:auto;bottom:-10px;border-bottom:0;border-top:10px solid #e2ad3a}
+.rxBub.me{background:linear-gradient(180deg,#effff4,#b6f5cb) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box}
+.rxBub .rxArt{width:58px;height:58px;flex:none}
+.rxBub .rxArt svg{width:100%;height:100%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.rxBub .rxTx{display:grid;line-height:1;text-align:left}
+.rxBub .rxWho{font-weight:900;font-size:11.5px;letter-spacing:.6px;color:#8a5a12;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+.rxBub .rxSay{font-family:var(--disp);font-size:25px;letter-spacing:.3px;color:#b3172f;text-shadow:0 2px 0 rgba(255,255,255,.7);white-space:nowrap}
+.rxBub.line{padding:8px 16px}
+.rxBub.line .rxSay{font-size:28px}
+.rxBub.show .rxArt.wob{animation:rxWob .5s ease-in-out .25s 3}
+.rxBub.show .rxArt.spin{animation:rxSpin 1s cubic-bezier(.3,.8,.4,1) .2s 1}
+.rxBub.show .rxArt.hop{animation:rxHop .45s ease-out .2s 3}
+.rxBub.show .rxArt.pulse{animation:rxPulse .6s ease-in-out .2s 2}
+@keyframes rxWob{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg) scale(1.05)}75%{transform:rotate(12deg) scale(1.05)}}
+@keyframes rxSpin{from{transform:rotate(-360deg) scale(.6)}to{transform:none}}
+@keyframes rxHop{0%,100%{transform:translateY(0)}45%{transform:translateY(-10px)}}
+@keyframes rxPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+/* the result screen: a quick GOOD GAME! for the friend */
+.vReact{display:flex;gap:8px;justify-content:center;align-items:center}
+.vReact[hidden]{display:none}
+.vReact .pill{font-size:15px;padding:8px 14px}
+.vReact .mini-btn{width:42px;height:42px}
+@media (prefers-reduced-motion:reduce){
+  .rxTray,.rxBub{transition:opacity .2s}
+  .rxBub,.rxBub.show{transform:translate(-50%,0)}
+  .rxBub.up,.rxBub.up.show{transform:translate(-50%,-100%)}
+  .rxBub .rxArt{animation:none!important}
+  .rxBtn.cool::after,.rxAva{animation:none}
+}
 /* ---------- juice: feel and sound for every action (modules/juice) ---------- */
 /* Tree Battle juice: effects layer, floating words, cracks, slot reels, marquee lights.
    Everything moves with transform and opacity. Class names start with jc-. */
@@ -2038,7 +2106,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
   <!-- BATTLE -->
   <section class="screen" id="battle" hidden>
     <div class="bar gframe">
-      <div class="ava" id="batAva"></div>
+      <div class="ava" id="batAva"></div><button class="mini-btn rxBtn rxAva" id="btnReact" type="button" aria-label="Send a quick react" title="Send a quick react" hidden></button>
       <div class="who"><div class="nm"><span class="heart">&#10084;</span><span id="batOpp">Frasty</span></div><div class="sub score" id="batSub" role="img"></div></div>
       <div class="shotClock" id="shotClock" hidden role="timer" aria-live="off"><span id="shotN">10</span></div>
       <div class="turnPill" id="turnPill">Your Move!</div>
@@ -2096,6 +2164,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="pill green big" id="btnAgain" type="button">REMATCH?</button>
       <button class="pill blue big" id="btnShareResult" type="button">SHARE</button>
       <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">BATTLE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
+      <div class="vReact" id="vReact" hidden><button class="pill green" id="vReactGG" type="button">GOOD GAME!</button><button class="mini-btn rxBtn" id="vReactMore" type="button" aria-label="More quick reacts" title="More quick reacts"></button></div>
       <button class="linkBtn" id="btnResultLobby" type="button">Back to lobby</button>
     </div>
     <div class="fire" id="vicFire"></div>
@@ -2296,7 +2365,7 @@ function kindScrub(d, depth = 0) {
    before they put something up by themselves (Christmas greeting, first-time cheers, Frasty's idle visit). */
 function tbMomentBusy() {
   if (typeof document === 'undefined') return false;
-  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #battleSheet.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl, #friendsBoard.show')) return true;
+  if (document.querySelector('#overlay.show, #unlockOv.show, #dareName.show, #battleSheet.show, #myBattles.show, #lightsOv.show, #rcWelcome.show, #shareChoice.show, #kitOv.show, #ivOpen.show, #ivMaker.show, .pfOv.pfShow, .lk-ov.show, .lk-rv.show, .shWrap:not([hidden]), .mmOv.show, .st-ov.show, .st-pickOv, .sg-map.sg-show, .sa-ov.show, .dfOv.show, .rd-ov.show, .jc-lvl, #friendsBoard.show, #rxOv.show')) return true;
   return !!(window.Reveal && typeof window.Reveal.isOpen === 'function' && window.Reveal.isOpen());
 }
 </script>
@@ -9046,6 +9115,9 @@ const Sound = (() => {
     santa() { [1319, 1568, 1760, 2093].forEach((fq, i) => tone(fq, .35, 'sine', .09, i * .07)); noise(.9, .16, 1800, .1); tone(220, .5, 'triangle', .1, .75, 90); },
     jingle() { const E = 659, G = 784, C = 523, D = 587, q = .17; [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, .5], [E, 4]].reduce((t, [fq, n]) => { tone(fq, n * q * 1.4, 'triangle', .11, t); tone(fq * 2, n * q, 'sine', .04, t); if (n >= 1) noise(.06, .05, 9000, t); return t + n * q; }, 0); },
     pop(i = 0) { tone(900 + (i % 6) * 140, .09, 'sine', .1, 0, 1500 + (i % 6) * 160); },
+    // quick reacts: a light pop when you send one, a little sleigh-bell when one arrives
+    reactOut() { tone(1046, .08, 'triangle', .09); tone(1568, .12, 'sine', .07, .05); },
+    reactIn() { [1568, 1976, 2349].forEach((fq, i) => tone(fq, .22, 'sine', .07, i * .06)); noise(.12, .05, 7000, .02); },
     splat() { noise(.35, .32, 900); tone(160, .25, 'sine', .18, 0, 60); },
     nudge() { tone(1046, .12, 'triangle', .1); tone(1318, .18, 'triangle', .1, .1); noise(.15, .08, 3000, .02); },
     hitType(t) {
@@ -9652,6 +9724,7 @@ Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 
 lockerLook();
 function goLobby() {
   if (game && game.stop) game.stop();
+  if (typeof Reacts !== 'undefined') Reacts.leave();
   noteOpenTurn();
   game = null; setScreen('lobby');
   $('btnResume').hidden = !(store.get(LS_LOCAL) && store.get(LS_LOCAL).match && !store.get(LS_LOCAL).match.over) && !store.get(LS_ONLINE);
@@ -10295,6 +10368,7 @@ function renderBattle(animate = true) {
   const mine = myName(), mw = Holiday.boardWord(mt); setRibbon($('mineRibbon'), !myTurn && !m.over ? 'Under Attack!' : (mine === 'PLAYER' ? 'Your ' + mw : `${mine}'s ${mw}`));
   setRibbon($('oppRibbon'), `${oppName()}'s ${Holiday.boardWord(ot)}`);
   $('btnNudge').hidden = !(game.kind === 'online' && !myTurn && !m.over);
+  if (typeof Reacts !== 'undefined') Reacts.sync();
   b.classList.toggle('teach', myTurn && myShots.length === 0 && game.kind === 'cpu' && !(REC_MODE && !game.timed) && !(prefsGet().taught));
   if (myShots.length && !prefsGet().taught) prefsSet({ taught: true });
   checkNudges(m);
@@ -10507,6 +10581,7 @@ function showResult(m) {
   }
   $('overlay').classList.add('show');
   rematchState(m);
+  if (typeof Reacts !== 'undefined') Reacts.onResult(m);
 }
 // kind 'tree': your own finished tree with the hits it took. kind 'battle': both trees side by side.
 // The tall picture to post or save. The 1200x630 link-preview picture is drawn by our server from the
@@ -11079,6 +11154,319 @@ function noteOpenTurn() {
   TurnSeen.note(g.match.code, g.seat, battleState(g.seat, g.match, true).k === 'mine' ? 'mine' : 'theirs');   // same rule as the My Battles rows
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) noteOpenTurn(); });
+
+/* ---------- quick reacts: set holiday stickers and set lines between the two players ----------
+   No typing anywhere: a player picks one of a fixed set (the server refuses anything else), so nothing
+   anyone writes ever reaches another player. Friend battles send through tree_react, which also holds the
+   limits (one every 3 seconds, 5 a minute, 40 a day per battle); the battle's own update carries the newest
+   few back, so a react sent while the friend's game was closed shows when they next open that battle.
+   Reacts never send a push notification. Frasty answers in solo battles, all on this phone.
+   Each player can hide one friend's reacts (kept on this phone), or switch reacts off in settings. */
+var Reacts = (() => {
+  const COOL_MS = 3000, PER_MIN = 5, SHOW_MS = 2800, FRESH_MS = 86400000;
+  const LS_SEEN = 'tb_reacts_seen', LS_MUTE = 'tb_reacts_mute';
+  // [key, words, color]. The same 8 lines in every look.
+  const LINES = [['gg', 'GOOD GAME!', 'g'], ['nice', 'NICE SHOT!', 'g'], ['luck', 'GOOD LUCK!', 'g'], ['wow', 'WHOA!', 'g'],
+    ['haha', 'HA HA!', ''], ['missed', 'MISSED ME!', ''], ['close', 'SO CLOSE!', ''], ['oops', 'OOPS!', '']];
+  // key: [name, what it says, how it moves]. Four for each look; a friend sees whichever look you battle in.
+  const STICK = {
+    x_flake: ['Snowflake', 'CHILL!', 'spin'], x_elf: ['Laughing elf', 'HEE HEE!', 'wob'], x_deer: ['Reindeer', 'ZOOM!', 'hop'], x_frasty: ['Frasty', 'BRRR!', 'wob'],
+    h_dreidel: ['Dreidel', 'SPUN YA!', 'spin'], h_gelt: ['Gelt', 'SCORE!', 'pulse'], h_donut: ['Sufganiyah', 'SWEET!', 'hop'], h_latke: ['Latkes', 'SIZZLE!', 'wob'],
+    k_drum: ['Djembe', 'BOOM!', 'hop'], k_corn: ['Ear of corn', 'POP!', 'pulse'], k_kente: ['Kente ribbon', 'STYLE!', 'wob'], k_basket: ['Harvest basket', 'BIG HAUL!', 'hop'],
+  };
+  const SET = { tree: ['x_flake', 'x_elf', 'x_deer', 'x_frasty'], hanukkah: ['h_dreidel', 'h_gelt', 'h_donut', 'h_latke'], kwanzaa: ['k_drum', 'k_corn', 'k_kente', 'k_basket'] };
+  // Hanukkah and Kwanzaa stickers are drawn from the same kit as their weapons (never a menorah, kinara or candle).
+  const HOLI = { h_gelt: ['snowball', 'hanukkah'], h_dreidel: ['tinsel', 'hanukkah'], h_donut: ['wreath', 'hanukkah'], h_latke: ['firework', 'hanukkah'],
+    k_corn: ['snowball', 'kwanzaa'], k_kente: ['tinsel', 'kwanzaa'], k_basket: ['wreath', 'kwanzaa'], k_drum: ['firework', 'kwanzaa'] };
+  const KEYS = [...LINES.map(l => l[0]), ...Object.keys(STICK)];
+  // What Frasty says back. He's a snowman, so he answers in Christmas stickers.
+  const FRASTY = { gg: 'gg', nice: 'oops', luck: 'x_frasty', wow: 'x_flake', haha: 'missed', missed: 'haha', close: 'wow', oops: 'x_elf' };
+
+  let last = 0, recent = [], frastyAt = 0, queue = [], showing = false, coolT = null, hideT = null, told = false, cur = null, curT = null;
+  const on = () => !prefsGet().reactsOff;
+  const lineOf = k => LINES.find(l => l[0] === k);
+  const words = k => (STICK[k] ? STICK[k][1] : (lineOf(k) || [k, ''])[1]);
+  const label = k => (STICK[k] ? `${STICK[k][0]}: ${STICK[k][1]}` : words(k));
+  const isRandom = g => typeof MM !== 'undefined' && MM && MM.isRandom && MM.isRandom(g);
+  const resultUp = () => $('overlay').classList.contains('show');
+
+  /* ----- art: drawn in the game's own glossy kit (no emoji) ----- */
+  const DEFS = '<radialGradient id="rx-fawn" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#e3a870"/><stop offset=".55" stop-color="#a8642e"/><stop offset="1" stop-color="#5e3110"/></radialGradient>' +
+    '<linearGradient id="rx-elfHat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be88a"/><stop offset=".5" stop-color="#22a35a"/><stop offset="1" stop-color="#0b3d22"/></linearGradient>' +
+    '<linearGradient id="rx-antler" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2d9a6"/><stop offset="1" stop-color="#a87a3e"/></linearGradient>' +
+    '<radialGradient id="rx-ice" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e8f6ff" stop-opacity=".95"/><stop offset=".55" stop-color="#8fd0ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fd0ff" stop-opacity="0"/></radialGradient>';
+  const svg = inner => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${inner}</svg>`;
+  const glint = (x, y, r) => `<path d="M${x} ${y - r} L${x + r * .26} ${y - r * .26} L${x + r} ${y} L${x + r * .26} ${y + r * .26} L${x} ${y + r} L${x - r * .26} ${y + r * .26} L${x - r} ${y} L${x - r * .26} ${y - r * .26} Z" fill="#fffbe6"/>`;
+  function flake() {
+    let s = `<circle cx="50" cy="50" r="46" fill="url(#rx-ice)"/>`, arm = '';
+    arm += `<path d="M50 50 V9 M50 33 L39 22 M50 33 L61 22 M50 20 L43 13 M50 20 L57 13" stroke="#5aa8e6" stroke-width="11" stroke-linecap="round" fill="none"/>`;
+    arm += `<path d="M50 50 V9 M50 33 L39 22 M50 33 L61 22 M50 20 L43 13 M50 20 L57 13" stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+    for (let i = 0; i < 6; i++) s += `<g transform="rotate(${i * 60} 50 50)">${arm}</g>`;
+    s += `<path d="M50 38 L60 44 L60 56 L50 62 L40 56 L40 44 Z" fill="#e8f6ff" stroke="#5aa8e6" stroke-width="3" stroke-linejoin="round"/>`;
+    s += `<path d="M44 46 L50 42 L56 46" stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    return svg(s + glint(80, 18, 7) + glint(18, 80, 5));
+  }
+  function elf() {
+    let s = '';
+    // pointed ears, then the face
+    s += `<path d="M27 58 L6 44 L24 70 Z" fill="url(#tb-skin)" stroke="#b86a4e" stroke-width="1.4" stroke-linejoin="round"/><path d="M73 58 L94 44 L76 70 Z" fill="url(#tb-skin)" stroke="#b86a4e" stroke-width="1.4" stroke-linejoin="round"/>`;
+    s += `<circle cx="50" cy="62" r="27" fill="url(#tb-skin)" stroke="#b86a4e" stroke-width="1.4"/>`;
+    // hat with a striped band and a bell on the curled tip
+    s += `<path d="M22 46 Q28 18 50 12 Q72 6 88 20 Q78 22 74 30 L78 46 Z" fill="url(#rx-elfHat)" stroke="#0b3d22" stroke-width="1.6" stroke-linejoin="round"/>`;
+    s += `<rect x="20" y="40" width="60" height="11" rx="5.5" fill="url(#tb-red)" stroke="#5c0a17" stroke-width="1.2"/>`;
+    for (let i = 0; i < 5; i++) s += `<path d="M${27 + i * 11} 41 l5 9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".85"/>`;
+    s += `<circle cx="89" cy="22" r="7" fill="url(#tb-gold)" stroke="#6f4300" stroke-width="1.2"/><path d="M85 24 h8" stroke="#6f4300" stroke-width="1.4"/>`;
+    // laughing: eyes squeezed shut, cheeks up, mouth wide open, a happy tear
+    s += `<path d="M36 61 q5 -7 11 0 M53 61 q5 -7 11 0" stroke="#3a1a10" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+    s += `<circle cx="34" cy="70" r="5.5" fill="#ff8a8a" opacity=".65"/><circle cx="66" cy="70" r="5.5" fill="#ff8a8a" opacity=".65"/>`;
+    s += `<path d="M38 70 Q50 92 62 70 Z" fill="#7a1420" stroke="#3a0a10" stroke-width="1.6" stroke-linejoin="round"/><path d="M41 71 H59 L57 74 H43 Z" fill="#fff"/><ellipse cx="50" cy="83" rx="6" ry="3.5" fill="#ff7a8a"/>`;
+    s += `<path d="M30 64 q-4 6 -1 9 q3 2 4 -2 Z" fill="#9fd8ff" stroke="#3a7ac0" stroke-width=".8"/>`;
+    return svg(s);
+  }
+  function deer() {
+    let s = '';
+    // antlers
+    const ant = `<path d="M38 34 Q30 22 32 8 M33 20 Q22 18 18 10 M32 26 Q24 28 16 24" stroke="url(#rx-antler)" stroke-width="5.5" stroke-linecap="round" fill="none"/>`;
+    s += ant + `<g transform="translate(100 0) scale(-1 1)">${ant}</g>`;
+    // ears and head
+    s += `<ellipse cx="22" cy="44" rx="12" ry="6" transform="rotate(-25 22 44)" fill="url(#rx-fawn)" stroke="#4a2408" stroke-width="1.2"/><ellipse cx="78" cy="44" rx="12" ry="6" transform="rotate(25 78 44)" fill="url(#rx-fawn)" stroke="#4a2408" stroke-width="1.2"/>`;
+    s += `<ellipse cx="22" cy="44" rx="6" ry="2.6" transform="rotate(-25 22 44)" fill="#f3c9a0"/><ellipse cx="78" cy="44" rx="6" ry="2.6" transform="rotate(25 78 44)" fill="#f3c9a0"/>`;
+    s += `<path d="M28 46 Q28 28 50 28 Q72 28 72 46 L70 70 Q66 90 50 90 Q34 90 30 70 Z" fill="url(#rx-fawn)" stroke="#4a2408" stroke-width="1.4" stroke-linejoin="round"/>`;
+    s += `<ellipse cx="50" cy="76" rx="15" ry="12" fill="#f3d2a8"/>`;
+    // eyes with shine, happy brows
+    s += `<ellipse cx="40" cy="52" rx="4.6" ry="5.6" fill="#24140a"/><ellipse cx="60" cy="52" rx="4.6" ry="5.6" fill="#24140a"/><circle cx="41.6" cy="50" r="1.7" fill="#fff"/><circle cx="61.6" cy="50" r="1.7" fill="#fff"/>`;
+    s += `<path d="M34 43 q6 -4 11 0 M55 43 q6 -4 11 0" stroke="#4a2408" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    // the glowing red nose and a grin
+    s += `<circle cx="50" cy="68" r="13" fill="url(#tb-glow-red)"/><circle cx="50" cy="68" r="7.5" fill="url(#tb-red)" stroke="#5c0a17" stroke-width="1"/><ellipse cx="47.5" cy="65.5" rx="2.4" ry="1.5" fill="#fff" opacity=".8"/>`;
+    s += `<path d="M42 79 Q50 86 58 79" stroke="#4a2408" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    return svg(s + glint(86, 16, 6));
+  }
+  function frasty() {
+    let s = `<circle cx="50" cy="58" r="32" fill="url(#tb-snowball)" stroke="#9db1cb" stroke-width="1.4"/>`;
+    // top hat with a red band
+    s += `<rect x="26" y="26" width="48" height="8" rx="3" fill="#1b1b28"/><rect x="34" y="4" width="32" height="25" rx="3" fill="#1b1b28"/><rect x="34" y="21" width="32" height="5" fill="#d7263d"/><path d="M38 8 v14" stroke="#fff" stroke-width="2" opacity=".25" stroke-linecap="round"/>`;
+    // a wink, a coal grin and a carrot nose
+    s += `<circle cx="39" cy="52" r="4" fill="#1b1b28"/><circle cx="40.2" cy="50.8" r="1.2" fill="#fff"/><path d="M56 53 q5 -5 10 0" stroke="#1b1b28" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+    s += `<path d="M50 60 L72 64 L50 67 Z" fill="#ff8a2a" stroke="#b8520e" stroke-width="1" stroke-linejoin="round"/>`;
+    for (let i = 0; i < 6; i++) { const a = Math.PI * (.18 + i * .128); s += `<circle cx="${(50 - Math.cos(a) * 17).toFixed(1)}" cy="${(70 + Math.sin(a) * 8).toFixed(1)}" r="2.3" fill="#1b1b28"/>`; }
+    s += `<circle cx="30" cy="66" r="5" fill="#ff9aa6" opacity=".55"/>`;
+    s += `<path d="M22 84 Q50 96 78 84 L80 92 Q50 104 20 92 Z" fill="url(#tb-red)"/>`;
+    return svg(s + glint(84, 40, 6));
+  }
+  const DRAW = { x_flake: flake, x_elf: elf, x_deer: deer, x_frasty: frasty };
+  const cache = {};
+  function art(k) {
+    if (cache[k]) return cache[k];
+    let s = '';
+    if (DRAW[k]) s = DRAW[k]();
+    else if (HOLI[k]) s = Art.weaponIcon(HOLI[k][0], HOLI[k][1]);
+    return (cache[k] = s);
+  }
+  // The button: a speech bubble with a smile.
+  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3C6.5 3 2.5 6.6 2.5 11c0 2.4 1.2 4.5 3.1 6L4.8 21l4.1-2.3c1 .3 2 .4 3.1.4 5.5 0 9.5-3.6 9.5-8.1S17.5 3 12 3z" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.6" cy="9.8" r="1.3" fill="currentColor"/><circle cx="15.4" cy="9.8" r="1.3" fill="currentColor"/><path d="M8 13.2q4 3.4 8 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
+
+  /* ----- who may react, and what this phone has shown ----- */
+  function fresh(m) { return !m.over || !m.updated_at || Date.now() - Date.parse(m.updated_at) < FRESH_MS; }
+  function can(g = game) {
+    if (!on() || !g || !g.match || REC_MODE || isRandom(g)) return false;
+    const m = g.match;
+    if (g.kind === 'cpu') return !!m.a_ready;
+    if (g.kind !== 'online' || g._rxOff || !m.code || !g.token || !m.a_name || !m.b_name || !(m.a_ready && m.b_ready)) return false;
+    return fresh(m);
+  }
+  const seenAll = () => { const v = store.get(LS_SEEN); return v && typeof v === 'object' ? v : {}; };
+  const seenId = g => battleKey(g.match.code) + ':' + (g.seat === 'B' ? 'B' : 'A');
+  function seenSet(g, i) { const o = seenAll(); o[seenId(g)] = i; const ks = Object.keys(o); if (ks.length > 60) delete o[ks[0]]; store.set(LS_SEEN, o); }
+  const muted = () => { const v = store.get(LS_MUTE); return Array.isArray(v) ? v : []; };
+  const isMuted = name => muted().includes(String(name || '').toUpperCase());
+  function setMuted(name, yes) {
+    const n = String(name || '').toUpperCase(); if (!n) return;
+    const list = muted().filter(x => x !== n); if (yes) list.push(n);
+    store.set(LS_MUTE, list.slice(-50));
+  }
+
+  /* ----- showing a react ----- */
+  function anchor(who) {
+    if (resultUp()) return who === 'them' ? $('resultTitle') : $('vReact');
+    return who === 'them' ? $('batAva') : $('mineRibbon');
+  }
+  function show(k, who, name, earlier) {
+    if (!KEYS.includes(k)) return;
+    queue.push({ k, who, name, earlier, g: game });
+    if (queue.length > 3) queue.splice(0, queue.length - 3);
+    if (!showing) next();
+  }
+  function next() {
+    let q = queue.shift();
+    while (q && q.g !== game) q = queue.shift();   // left that battle: its reacts are dropped, never shown over another screen
+    if (!q) { showing = false; return; }
+    showing = true;
+    const { k, who, name, earlier } = q, st = STICK[k];
+    const b = document.createElement('div');
+    b.className = 'rxBub ' + who + (st ? '' : ' line'); b.setAttribute('role', 'status');
+    const whoTx = who === 'me' ? 'You' : (earlier ? `${name} sent you` : name);
+    b.setAttribute('aria-label', `${whoTx}: ${label(k)}`);
+    if (st) { const a = document.createElement('div'); a.className = 'rxArt ' + st[2]; a.innerHTML = art(k); b.appendChild(a); }
+    const tx = document.createElement('div'); tx.className = 'rxTx';
+    const w = document.createElement('span'); w.className = 'rxWho'; w.textContent = whoTx;
+    const s = document.createElement('span'); s.className = 'rxSay'; s.textContent = words(k);
+    tx.append(w, s); b.appendChild(tx); document.body.appendChild(b);
+    const a = anchor(who), r = a && a.getBoundingClientRect ? a.getBoundingClientRect() : null, vw = innerWidth || 390;
+    const bw = b.offsetWidth || 200, cx = r && r.width ? r.left + r.width / 2 : vw / 2, x = Math.min(vw - bw / 2 - 8, Math.max(bw / 2 + 8, cx));
+    b.style.left = x + 'px';
+    b.style.setProperty('--tail', Math.max(18, Math.min(bw - 18, bw / 2 + (cx - x))) + 'px');
+    if (who === 'them') b.style.top = ((r ? r.bottom : 60) + 12) + 'px';
+    else { b.style.top = ((r ? r.top : innerHeight * .6) - 12) + 'px'; b.classList.add('up'); }
+    reflow(b); b.classList.add('show'); cur = b;
+    if (who === 'them') { Sound.reactIn(); if (navigator.vibrate) navigator.vibrate(15); } else Sound.reactOut();
+    curT = setTimeout(() => { b.classList.remove('show'); curT = setTimeout(() => { b.remove(); cur = null; next(); }, 260); }, SHOW_MS);
+  }
+
+  /* ----- reacts that came in with the battle ----- */
+  // On opening a battle: the newest react from the friend this phone hasn't shown (from the last day).
+  // While it's open: each new one. Your own count as seen. Nothing shows while reacts are off or the friend is hidden.
+  function take(m) {
+    const g = game;
+    // Only while the battle (or its result) is on screen and the page is in view: one that arrives in a
+    // background tab waits, unseen, and shows when the player comes back.
+    if (!g || g.kind !== 'online' || !m || !m.code || !g.seat || (screen !== 'battle' && !resultUp()) || document.hidden) return;
+    const list = (Array.isArray(m.reacts) ? m.reacts : []).filter(x => x && Number.isFinite(+x.i));
+    const top = list.reduce((n, x) => Math.max(n, +x.i), 0);
+    const opening = g.rxSeen === undefined;
+    if (opening) { const v = seenAll()[seenId(g)]; g.rxSeen = typeof v === 'number' ? v : 0; }
+    const op = oppOf(g.seat), name = oppName();
+    let theirs = list.filter(x => +x.i > g.rxSeen && x.s === op && KEYS.includes(x.k));
+    if (opening) theirs = theirs.filter(x => !x.at || Date.now() - Date.parse(x.at) < FRESH_MS).slice(-1);
+    if (top > g.rxSeen) { g.rxSeen = top; seenSet(g, top); }
+    if (!on() || isMuted(name) || isRandom(g)) return;
+    const shown = theirs.slice(-2);
+    const delay = opening ? 900 : 0;
+    shown.forEach(x => setTimeout(() => { if (game === g) show(x.k, 'them', name, opening && x.at && Date.now() - Date.parse(x.at) > 120000); }, delay));
+  }
+
+  /* ----- sending ----- */
+  function cooling() { return Date.now() - last < COOL_MS; }
+  function paintCool() {
+    const left = COOL_MS - (Date.now() - last);
+    for (const id of ['btnReact', 'vReactMore']) { const b = $(id); if (b) b.classList.toggle('cool', left > 0); }
+    const gg = $('vReactGG'); if (gg) gg.disabled = left > 0;
+    document.querySelectorAll('#rxOv .rxTile, #rxOv .rxLine').forEach(b => { b.disabled = left > 0; });
+    clearTimeout(coolT); if (left > 0) coolT = setTimeout(paintCool, left + 30);
+  }
+  async function send(k) {
+    const g = game;
+    if (!KEYS.includes(k) || !can(g)) return;
+    if (cooling()) { toast('One react every few seconds.'); return; }
+    const now = Date.now(); recent = recent.filter(t => now - t < 60000);
+    if (recent.length >= PER_MIN) { toast('That is a lot of reacts. Take a breather.', 2000); return; }
+    last = now; recent.push(now); close(); paintCool();
+    show(k, 'me');
+    if (g.kind === 'cpu') { frastyAnswer(g, k); return; }
+    try {
+      const r = await g.rpc('tree_react', { p_code: g.match.code, p_token: g.token, p_react: k });
+      if (game === g && r && r.code && g.accept(r)) g.emit();
+    } catch (e) {
+      console.warn('TB react failed', e);
+      // An older database without quick reacts: hide the button for this battle instead of failing every time.
+      if (/tree_react|schema cache|could not find/i.test(String(e && e.message))) { g._rxOff = true; sync(); toast('Quick reacts are not ready yet.', 2000); return; }
+      toast(plainErr(e, 'That react did not go through. Try again soon.'), 2200);
+    }
+  }
+  function frastyAnswer(g, k) {
+    if (Date.now() - frastyAt < 4000) return;
+    frastyAt = Date.now();
+    let a = FRASTY[k];
+    if (!a) { const pool = SET.tree.filter(x => x !== k); a = pool[Math.floor(Math.random() * pool.length)]; }
+    setTimeout(() => { if (game === g && (screen === 'battle' || resultUp())) show(a, 'them', 'Frasty'); }, 1100 + Math.random() * 600);
+  }
+
+  /* ----- the tray ----- */
+  function trayEl() {
+    let ov = $('rxOv'); if (ov) return ov;
+    ov = document.createElement('div'); ov.id = 'rxOv'; ov.className = 'rxOv';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'rxHeadTx');
+    ov.innerHTML = '<div class="rxTray gframe"><div class="rxHead"><b id="rxHeadTx"></b><button class="mini-btn rxX" type="button" data-rx-close aria-label="Close">&#x2715;</button></div><div class="rxEmo"></div><div class="rxLines"></div><div class="rxFoot" hidden><span></span><button class="pill ghost" type="button" data-rx-mute></button></div></div>';
+    ov.addEventListener('click', e => {
+      const t = e.target.closest('[data-rx]');
+      if (t) { if (!t.disabled) send(t.dataset.rx); return; }
+      if (e.target.closest('[data-rx-mute]')) { const n = oppName(); setMuted(n, !isMuted(n)); paintFoot(); return; }
+      if (e.target === ov || e.target.closest('[data-rx-close]')) close();
+    });
+    ov.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); close(); } else trapTab(e, ov); });
+    ov.hidden = true;   // closed means hidden, so other parts of the game never take it for an open sheet
+    document.body.appendChild(ov);
+    return ov;
+  }
+  function paintFoot() {
+    const ov = $('rxOv'); if (!ov) return;
+    const foot = ov.querySelector('.rxFoot'), g = game, online = g && g.kind === 'online';
+    foot.hidden = !online; if (!online) return;
+    const n = oppName(), hid = isMuted(n);
+    foot.querySelector('span').textContent = hid ? `${n}'s reacts are hidden on this phone.` : `Don't want ${n}'s reacts?`;
+    const b = foot.querySelector('[data-rx-mute]'); b.textContent = hid ? 'SHOW THEM' : 'HIDE THEM';
+    b.setAttribute('aria-label', hid ? `Show ${n}'s reacts` : `Hide ${n}'s reacts`);
+  }
+  function open() {
+    if (!can()) return;
+    const ov = trayEl(), th = Holiday.themeOf(myTheme());
+    $('rxHeadTx').textContent = `REACT TO ${oppName()}`.toUpperCase();
+    ov.querySelector('.rxEmo').innerHTML = (SET[th] || SET.tree).map(k => `<button class="rxTile" type="button" data-rx="${k}" aria-label="Send ${label(k)}">${art(k)}<span>${words(k)}</span></button>`).join('');
+    ov.querySelector('.rxLines').innerHTML = LINES.map(([k, w, c]) => `<button class="rxLine ${c}" type="button" data-rx="${k}">${w}</button>`).join('');
+    paintFoot(); paintCool();
+    clearTimeout(hideT); ov.hidden = false; reflow(ov);
+    ov.classList.add('show');
+    const first = ov.querySelector('.rxTile:not([disabled])') || ov.querySelector('[data-rx-close]');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+  }
+  function close() {
+    const ov = $('rxOv'); if (!ov || !ov.classList.contains('show')) return;
+    ov.classList.remove('show');
+    clearTimeout(hideT); hideT = setTimeout(() => { if (!ov.classList.contains('show')) ov.hidden = true; }, 220);
+    const b = $(resultUp() ? 'vReactMore' : 'btnReact'); if (b && !b.hidden) b.focus({ preventScroll: true });
+  }
+
+  /* ----- hooks the game calls ----- */
+  // Leaving a battle: close the tray and take down any react on screen or waiting, with its timers.
+  function leave() {
+    close(); queue = []; clearTimeout(curT); curT = null;
+    if (cur) cur.remove(); cur = null; showing = false;
+  }
+  function sync() {
+    const b = $('btnReact'); if (!b) return;
+    if (!b.innerHTML) b.innerHTML = ICON;
+    b.hidden = !can();
+    $('batAva').classList.toggle('rxCan', !b.hidden);
+    if (b.hidden) close();
+    // Once: point a player at the new button the first time it shows.
+    if (!b.hidden && !told && !prefsGet().rxTold) {
+      told = true;
+      setTimeout(() => {
+        if ($('btnReact').hidden || screen !== 'battle' || tbMomentBusy()) { told = false; return; }
+        prefsSet({ rxTold: true }); toast(`New: tap ${oppName()}'s picture to send a quick react.`, 3400);
+      }, 2600);
+    }
+    if (game && game.match) take(game.match);
+  }
+  function onResult(m) {
+    const row = $('vReact'); if (!row) return;
+    if (!$('vReactMore').innerHTML) $('vReactMore').innerHTML = ICON;
+    row.hidden = !can();
+    paintCool();
+    take(m);
+  }
+  function init() {
+    const d = $('artDefs'); if (d && !d.querySelector('#rx-fawn')) d.insertAdjacentHTML('beforeend', DEFS);
+    $('btnReact').onclick = open;
+    $('batAva').addEventListener('click', () => { if (can()) open(); });
+    $('vReactMore').onclick = open;
+    $('vReactGG').onclick = () => send('gg');
+    const prev = onMatch;
+    onMatch = m => { prev(m); take(m); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && game && game.match) take(game.match); });
+  }
+  init();
+  return { KEYS, sync, onResult, open, close, leave, send, can, art, setMuted, isMuted, _take: take };
+})();
 
 /* ---------- result as text: travels well in group chats ---------- */
 // The tree you threw at as an 8x8 emoji grid, one row per line, like a Wordle share:
@@ -17753,6 +18141,7 @@ Studio.install({ setPieces: p => { pieces = p; selected = 'top'; vert = false; }
   function mountSettings(host) {
     const box = el('div', 'rd-settings');
     box.append(switchRow('Frasty visits', 'He sneaks up and throws snowballs now and then. Nothing is ever lost.', !prefs().raidsOff, setVisits));
+    if (win().Reacts) box.append(switchRow('Quick reacts', 'Cheer and tease in friend battles with set holiday stickers and lines. Nobody can type anything.', !prefs().reactsOff, want => { setPrefs({ reactsOff: !want }); if (win().Reacts) win().Reacts.sync(); return true; }));
     if (pushSupported()) box.append(switchRow('Frasty raid notes', 'A heads-up when Frasty raids. Two a day at most, never at night.', prefs().raidPush === 'on', want => (want ? enablePush() : disablePush())));
     const N = win().Notes;
     if (N && N.mountSettings) { box.append(el('div', 'rd-kick noteHead', 'NOTIFICATIONS')); N.mountSettings(box); }
