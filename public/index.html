@@ -572,6 +572,9 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .xp .tr{height:8px;border-radius:9px;background:rgba(0,0,0,.4);overflow:hidden}
 .xp .tr i{display:block;height:100%;background:linear-gradient(90deg,#ffe28a,#f0a93b);border-radius:9px}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+/* A first-time player sees the two ways to start and the Advent door; the rest waits behind MORE WAYS TO PLAY until a first battle is done. */
+.modes.fresh #btnWorld,.modes.fresh #btnTimed,.modes.fresh #btnTrail,.modes.fresh #btnLights,.modes.fresh #btnLocker{display:none}
+.moreModes{display:block;width:100%;margin-top:10px}.moreModes[hidden]{display:none}
 .mode{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;padding:0 0 10px;border:0;border-radius:20px;color:#fff;cursor:pointer;font:inherit;text-align:center;overflow:hidden;min-width:0;
   background:linear-gradient(180deg,#173a70,#0b1f44);box-shadow:inset 0 0 0 2px rgba(255,224,138,.6),0 5px 0 rgba(0,0,0,.4),0 10px 18px rgba(0,0,0,.3);touch-action:manipulation;transition:transform .08s}
 .mode:active{transform:translateY(3px)}
@@ -2068,6 +2071,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="mode advent lights" id="btnLights" type="button" hidden><span class="mArt" id="lightsArt" aria-hidden="true"></span><span class="mTx"><b id="lightsHead">HANUKKAH LIGHTS</b><small id="lightsSmall">Light tonight's candle</small></span><span class="advBadge" id="lightsBadge" hidden>1</span></button>
       <button class="mode locker" id="btnLocker" type="button"><span class="mArt"><canvas id="lkCardCv"></canvas></span><span class="mTx"><b>MY LOCKER</b><small>Rooms, toppers, lights and ornaments</small></span><span class="advBadge" id="lkBadge" hidden>0</span></button>
     </div>
+    <button class="pill ghost moreModes" id="btnMore" type="button" hidden>MORE WAYS TO PLAY</button>
     <details class="codeBox" id="friendBox" hidden>
       <summary>Got a code from a friend?</summary>
       <div class="joinRow">
@@ -9231,6 +9235,7 @@ LANDSCAPE.addEventListener('change', () => sizeBoards());
 /* ---------- helpers ---------- */
 function setScreen(which) {
   for (const id of ['lobby', 'decorate', 'battle', 'world']) $(id).hidden = id !== which;
+  if (which === 'lobby') focusModes();
   document.body.dataset.screen = which;
   if (which !== 'world' && typeof World !== 'undefined') World.leave();
   screen = which; sizeBoards();
@@ -12332,6 +12337,17 @@ function seedFirsts() {
   prefsSet({ fx1: 1, seenUnl: [...seen, ...FIRSTS.filter(f => f.done(p) && !seen.includes(f.k)).map(f => f.k)] });
 }
 function renderModes() { worldBanner(); }
+// First visit: two big ways to start (TAKE ME TO BATTLE, BATTLE FRASTY) and the Advent door, nothing else.
+// Everything else shows after the first finished battle, or when the player taps MORE WAYS TO PLAY.
+function focusModes() {
+  try {
+    const box = $('modes'), more = $('btnMore'); if (!box || !more) return;
+    const fresh = played() < 1 && !prefsGet().allModes;
+    box.classList.toggle('fresh', fresh); more.hidden = !fresh;
+  } catch (e) { console.warn('TB focusModes', e); }
+}
+$('btnMore').onclick = () => { prefsSet({ allModes: 1 }); focusModes(); };
+focusModes();
 // The full-screen cheer, one at a time, only on the home screen.
 function revealNext() {
   if ($('unlockOv').classList.contains('show') || screen !== 'lobby') return;
