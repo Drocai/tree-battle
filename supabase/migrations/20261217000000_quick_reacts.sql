@@ -1,25 +1,18 @@
 -- Quick reacts: in a friend battle, each player can send the other a set holiday sticker (a snowflake,
 -- a laughing elf, a dreidel, a djembe...) or a set line (GOOD GAME!, NICE SHOT!, HA HA!). Never typed words:
 -- the server keeps a short list of keys and refuses anything else, so nothing anyone writes reaches a kid.
---   * tree_matches.reacts holds the battle's last 6 reacts as [{i, s, k, at}] (id, seat, key, time). The battle's
---     own update (the live broadcast and the 5-second read) carries them, so no new reading path is needed.
---   * tree_reacts keeps each react for 2 days only to hold the limits: one every 3 seconds, 5 a minute and
---     40 a day for each player in each battle. Only tree_react touches it.
+--   * tree_matches.reacts holds the battle's newest 12 reacts as [{i, s, k, at}] (number, seat, key, time).
+--     Nothing else is kept: they go when the battle goes. The battle's own update (the live broadcast and the
+--     5-second read) carries them, so no new reading path is needed.
+--   * The limits are read from that list and two counters per seat on tree_match_secrets: one react every
+--     3 seconds, 5 a minute and 40 a day for each player in each battle.
 --   * A react bumps rev (so phones take the update) but never updated_at, so it never reorders My Battles,
 --     never resets the quiet-battle nudge and never sends a push notification.
 -- Safe to run more than once.
 
 alter table public.tree_matches add column if not exists reacts jsonb not null default '[]'::jsonb;
-
-create table if not exists public.tree_reacts (
-  id bigint generated always as identity primary key,
-  code text not null references public.tree_matches(code) on delete cascade,
-  seat text not null check (seat in ('A', 'B')),
-  k text not null,
-  at timestamptz not null default now());
-create index if not exists tree_reacts_code_seat_at on public.tree_reacts (code, seat, at desc);
-alter table public.tree_reacts enable row level security;
-revoke all on public.tree_reacts from anon, authenticated;
+alter table public.tree_match_secrets add column if not exists a_react_day date, add column if not exists a_react_n int not null default 0,
+  add column if not exists b_react_day date, add column if not exists b_react_n int not null default 0;
 
 -- The whole set. The game draws each key; nothing else can be sent.
 create or replace function public.tree_react_keys()
@@ -37,30 +30,44 @@ $$;
 
 create or replace function public.tree_react(p_code text, p_token uuid, p_react text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_code text := upper(trim(p_code)); v_seat text; v_k text := lower(trim(coalesce(p_react, ''))); m tree_matches; n int;
+declare
+  v_code text := upper(trim(p_code)); v_seat text; v_k text := lower(trim(coalesce(p_react, ''))); m tree_matches; sec tree_match_secrets;
+  mine jsonb; n int; v_day date; v_n int;
 begin
   v_seat := tree_seat(v_code, p_token);
   if not (v_k = any (tree_react_keys())) then raise exception 'That react is not in the set'; end if;
   select * into m from tree_matches where code = v_code for update;
+  select * into sec from tree_match_secrets where code = v_code;
   if m.b_name is null then raise exception 'Your friend has not opened the challenge yet'; end if;
   -- GOOD GAME! still fits right after the end, but an old battle stays quiet.
   if m.over is not null and m.updated_at < now() - interval '1 day' then raise exception 'This battle ended a while ago'; end if;
-  if exists (select 1 from tree_reacts r where r.code = v_code and r.seat = v_seat and r.at > now() - interval '3 seconds') then
+  select coalesce(jsonb_agg(x), '[]'::jsonb) into mine from jsonb_array_elements(coalesce(m.reacts, '[]'::jsonb)) x where x->>'s' = v_seat;
+  if exists (select 1 from jsonb_array_elements(mine) x where (x->>'at')::timestamptz > now() - interval '3 seconds') then
     raise exception 'One react every few seconds';
   end if;
-  select count(*) into n from tree_reacts r where r.code = v_code and r.seat = v_seat and r.at > now() - interval '1 minute';
+  select count(*) into n from jsonb_array_elements(mine) x where (x->>'at')::timestamptz > now() - interval '1 minute';
   if n >= 5 then raise exception 'That is a lot of reacts. Take a breather'; end if;
-  select count(*) into n from tree_reacts r where r.code = v_code and r.seat = v_seat and r.at > now() - interval '1 day';
-  if n >= 40 then raise exception 'That is all the reacts for today in this battle'; end if;
-  insert into tree_reacts (code, seat, k) values (v_code, v_seat, v_k);
-  delete from tree_reacts r where r.code = v_code and r.at < now() - interval '2 days';
+  if v_seat = 'A' then v_day := sec.a_react_day; v_n := sec.a_react_n; else v_day := sec.b_react_day; v_n := sec.b_react_n; end if;
+  if v_day is distinct from current_date then v_n := 0; end if;
+  if v_n >= 40 then raise exception 'That is all the reacts for today in this battle'; end if;
+  if v_seat = 'A' then
+    update tree_match_secrets set a_react_day = current_date, a_react_n = v_n + 1 where code = v_code;
+  else
+    update tree_match_secrets set b_react_day = current_date, b_react_n = v_n + 1 where code = v_code;
+  end if;
+  -- Add this one and keep the newest 12, oldest first. Each gets the next number in this battle.
   update tree_matches set rev = rev + 1, reacts = (
-      select coalesce(jsonb_agg(jsonb_build_object('i', x.id, 's', x.seat, 'k', x.k, 'at', x.at) order by x.id), '[]'::jsonb)
-        from (select r.id, r.seat, r.k, r.at from tree_reacts r where r.code = v_code order by r.id desc limit 6) x)
+      select coalesce(jsonb_agg(y.x order by (y.x->>'i')::bigint), '[]'::jsonb) from (
+        select a.x from (
+          select e.x from jsonb_array_elements(coalesce(m.reacts, '[]'::jsonb)) e(x)
+          union all
+          select jsonb_build_object('i', coalesce((select max((z->>'i')::bigint) from jsonb_array_elements(coalesce(m.reacts, '[]'::jsonb)) z), 0) + 1,
+                                    's', v_seat, 'k', v_k, 'at', now())) a(x)
+        order by (a.x->>'i')::bigint desc limit 12) y)
     where code = v_code returning * into m;
   return to_jsonb(m);
 end $$;
 
--- Only through the game: anyone may call tree_react with their seat's token; nobody reads the table.
+-- Only through the game: anyone may call tree_react with their seat's token.
 revoke all on function public.tree_react_keys() from public, anon, authenticated;
 grant execute on function public.tree_react(text, uuid, text) to anon, authenticated;

@@ -42,8 +42,9 @@ test('nothing typed can be sent or shown', () => {
 test('limits on both sides, and no push notification', () => {
   assert.match(mod, /const COOL_MS = 3000, PER_MIN = 5,/);
   assert.match(sql, /interval '3 seconds'/);
+  assert.match(sql, /order by \(a\.x->>'i'\)::bigint desc limit 12/, 'only the newest 12 are kept');
   assert.match(sql, /if n >= 5 then/);
-  assert.match(sql, /if n >= 40 then/);
+  assert.match(sql, /if v_n >= 40 then/);
   assert.doesNotMatch(sql, /tree_note_put|tree_note_queue/, 'reacts never queue a push');
   assert.doesNotMatch(sql.match(/update tree_matches set[\s\S]*?returning/)[0], /updated_at/, 'My Battles order and the quiet nudge stay as they were');
 });

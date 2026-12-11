@@ -8,6 +8,12 @@ begin
   return to_jsonb(m);
 end $$;
 
+-- Test helper: make a battle's reacts older, as if time had passed.
+create or replace function pg_temp.age_reacts(c text, d interval) returns void language sql as $$
+  update tree_matches set reacts = (select coalesce(jsonb_agg(x || jsonb_build_object('at', (x->>'at')::timestamptz - d) order by (x->>'i')::bigint), '[]'::jsonb)
+    from jsonb_array_elements(reacts) x) where code = c
+$$;
+
 do $$
 declare
   a jsonb := tree_profile_create('ALEX'); b jsonb := tree_profile_create('BEA');
@@ -73,10 +79,10 @@ begin
   assert r->'reacts'->1->>'s' = 'B', 'Bea answers straight away';
 
   -- Five a minute.
-  update tree_reacts set at = at - interval '5 seconds' where code = c;
+  perform pg_temp.age_reacts(c, interval '5 seconds');
   for q0 in 1..4 loop
     perform tree_react(c, ta, 'nice');
-    update tree_reacts set at = at - interval '4 seconds' where code = c;
+    perform pg_temp.age_reacts(c, interval '4 seconds');
   end loop;
   begin
     perform tree_react(c, ta, 'nice');
@@ -85,14 +91,23 @@ begin
     if sqlerrm !~ 'Take a breather' then raise; end if;
   end;
 
-  -- The battle only carries the newest 6, oldest first.
+  -- Numbered in order, oldest first.
   r := tree_get_match(c, ta);
-  assert jsonb_array_length(r->'reacts') = 6, format('six kept: %s', r->'reacts');
-  assert (r->'reacts'->0->>'i')::bigint < (r->'reacts'->5->>'i')::bigint, 'oldest first';
+  assert jsonb_array_length(r->'reacts') = 6, format('six so far: %s', r->'reacts');
+  assert (select array_agg((x->>'i')::int) from jsonb_array_elements(r->'reacts') x) = array[1,2,3,4,5,6], format('numbered 1 to 6: %s', r->'reacts');
+  -- The battle keeps only the newest 12; the numbers keep counting.
+  perform pg_temp.age_reacts(c, interval '2 minutes');
+  for q0 in 1..4 loop perform tree_react(c, ta, 'wow'); perform pg_temp.age_reacts(c, interval '20 seconds'); end loop;
+  perform pg_temp.age_reacts(c, interval '2 minutes');
+  for q0 in 1..4 loop perform tree_react(c, tb, 'wow'); perform pg_temp.age_reacts(c, interval '20 seconds'); end loop;
+  r := tree_get_match(c, ta);
+  assert jsonb_array_length(r->'reacts') = 12, format('twelve kept: %s', jsonb_array_length(r->'reacts'));
+  assert (r->'reacts'->0->>'i')::int = 3 and (r->'reacts'->11->>'i')::int = 14, format('the oldest two went: %s', r->'reacts');
 
-  -- Forty a day.
-  delete from tree_reacts where code = c;
-  insert into tree_reacts (code, seat, k, at) select c, 'A', 'gg', now() - interval '2 hours' - g * interval '1 minute' from generate_series(1, 40) g;
+  -- Forty a day (Alex has sent 4 + 4 + 1 so far today).
+  assert (select a_react_n from tree_match_secrets where code = c) = 9, 'the day count keeps up';
+  perform pg_temp.age_reacts(c, interval '2 minutes');
+  update tree_match_secrets set a_react_n = 40 where code = c;
   begin
     perform tree_react(c, ta, 'gg');
     raise exception 'a 41st react in a day went out';
@@ -101,21 +116,20 @@ begin
   end;
   r := tree_react(c, tb, 'gg');   -- Bea has her own count
   assert r->'reacts'->-1->>'s' = 'B';
-
-  -- Reacts older than 2 days are cleared.
-  insert into tree_reacts (code, seat, k, at) values (c, 'B', 'wow', now() - interval '3 days');
-  update tree_reacts set at = at - interval '10 seconds' where code = c and seat = 'B' and at > now() - interval '1 hour';
-  perform tree_react(c, tb, 'wow');
-  assert not exists (select 1 from tree_reacts where code = c and at < now() - interval '2 days'), 'old reacts go';
+  -- A new day starts a new count.
+  update tree_match_secrets set a_react_day = current_date - 1 where code = c;
+  perform pg_temp.age_reacts(c, interval '2 minutes');
+  r := tree_react(c, ta, 'luck');
+  assert (select a_react_n from tree_match_secrets where code = c) = 1, 'yesterday''s count is gone';
 
   -- GOOD GAME! right after the end is fine; a battle that ended over a day ago stays quiet.
   update tree_matches set over = '{"winner":"A"}', updated_at = now() where code = c;
   delete from tree_note_queue;   -- the end of the battle has its own notification; only reacts are checked below
-  update tree_reacts set at = at - interval '1 hour' where code = c;
+  perform pg_temp.age_reacts(c, interval '1 hour');
   r := tree_react(c, tb, 'gg');
   assert r->'reacts'->-1->>'k' = 'gg';
   update tree_matches set updated_at = now() - interval '25 hours' where code = c;
-  update tree_reacts set at = at - interval '1 hour' where code = c;
+  perform pg_temp.age_reacts(c, interval '1 hour');
   begin
     perform tree_react(c, ta, 'gg');
     raise exception 'a react went out on an old battle';
@@ -124,16 +138,11 @@ begin
   end;
   assert not exists (select 1 from tree_note_queue), 'still no push notifications';
 
-  -- Deleting a battle takes its reacts with it.
-  delete from tree_matches where code = c;
-  assert not exists (select 1 from tree_reacts where code = c), 'reacts go with the battle';
+  assert to_regclass('public.tree_reacts') is null, 'no react history is kept anywhere else';
 end $$;
 
--- Browsers can call tree_react and nothing else new: the table and the key list stay closed.
+-- Browsers can call tree_react; the key list is not an endpoint.
 do $$ begin
   assert has_function_privilege('anon', 'public.tree_react(text, uuid, text)', 'execute'), 'the game can send reacts';
   assert not has_function_privilege('anon', 'public.tree_react_keys()', 'execute'), 'the key list is not an endpoint';
-  assert not has_table_privilege('anon', 'public.tree_reacts', 'select'), 'nobody reads the react table';
-  assert not has_table_privilege('anon', 'public.tree_reacts', 'insert'), 'nobody writes the react table directly';
-  assert not has_table_privilege('authenticated', 'public.tree_reacts', 'select');
 end $$;

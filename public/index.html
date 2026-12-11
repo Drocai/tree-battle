@@ -1299,6 +1299,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .rxBtn[hidden]{display:none}
 .rxOv{position:fixed;inset:0;z-index:74;display:flex;align-items:flex-end;justify-content:center;padding:12px 10px max(14px,calc(env(safe-area-inset-bottom) + 10px));background:rgba(2,8,22,.5);opacity:0;pointer-events:none;transition:opacity .18s}
 .rxOv.show{opacity:1;pointer-events:auto}
+.rxOv[hidden]{display:none}
 .rxTray{width:min(96vw,430px);padding:10px 10px 8px;border-radius:22px;transform:translateY(24px) scale(.96);transition:transform .26s cubic-bezier(.2,1.4,.4,1)}
 .rxOv.show .rxTray{transform:none}
 .rxHead{display:flex;align-items:center;gap:8px;margin:0 2px 8px}
@@ -11181,7 +11182,7 @@ var Reacts = (() => {
   // What Frasty says back. He's a snowman, so he answers in Christmas stickers.
   const FRASTY = { gg: 'gg', nice: 'oops', luck: 'x_frasty', wow: 'x_flake', haha: 'missed', missed: 'haha', close: 'wow', oops: 'x_elf' };
 
-  let last = 0, recent = [], frastyAt = 0, queue = [], showing = false, coolT = null, told = false;
+  let last = 0, recent = [], frastyAt = 0, queue = [], showing = false, coolT = null, hideT = null, told = false;
   const on = () => !prefsGet().reactsOff;
   const lineOf = k => LINES.find(l => l[0] === k);
   const words = k => (STICK[k] ? STICK[k][1] : (lineOf(k) || [k, ''])[1]);
@@ -11324,7 +11325,9 @@ var Reacts = (() => {
   // While it's open: each new one. Your own count as seen. Nothing shows while reacts are off or the friend is hidden.
   function take(m) {
     const g = game;
-    if (!g || g.kind !== 'online' || !m || !m.code || !g.seat || (screen !== 'battle' && !resultUp())) return;
+    // Only while the battle (or its result) is on screen and the page is in view: one that arrives in a
+    // background tab waits, unseen, and shows when the player comes back.
+    if (!g || g.kind !== 'online' || !m || !m.code || !g.seat || (screen !== 'battle' && !resultUp()) || document.hidden) return;
     const list = (Array.isArray(m.reacts) ? m.reacts : []).filter(x => x && Number.isFinite(+x.i));
     const top = list.reduce((n, x) => Math.max(n, +x.i), 0);
     const opening = g.rxSeen === undefined;
@@ -11388,6 +11391,7 @@ var Reacts = (() => {
       if (e.target === ov || e.target.closest('[data-rx-close]')) close();
     });
     ov.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); close(); } });
+    ov.hidden = true;   // closed means hidden, so other parts of the game never take it for an open sheet
     document.body.appendChild(ov);
     return ov;
   }
@@ -11407,11 +11411,17 @@ var Reacts = (() => {
     ov.querySelector('.rxEmo').innerHTML = (SET[th] || SET.tree).map(k => `<button class="rxTile" type="button" data-rx="${k}" aria-label="Send ${label(k)}">${art(k)}<span>${words(k)}</span></button>`).join('');
     ov.querySelector('.rxLines').innerHTML = LINES.map(([k, w, c]) => `<button class="rxLine ${c}" type="button" data-rx="${k}">${w}</button>`).join('');
     paintFoot(); paintCool();
+    clearTimeout(hideT); ov.hidden = false; reflow(ov);
     ov.classList.add('show');
     const first = ov.querySelector('.rxTile:not([disabled])') || ov.querySelector('[data-rx-close]');
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
-  function close() { const ov = $('rxOv'); if (ov && ov.classList.contains('show')) { ov.classList.remove('show'); const b = $(resultUp() ? 'vReactMore' : 'btnReact'); if (b && !b.hidden) b.focus({ preventScroll: true }); } }
+  function close() {
+    const ov = $('rxOv'); if (!ov || !ov.classList.contains('show')) return;
+    ov.classList.remove('show');
+    clearTimeout(hideT); hideT = setTimeout(() => { if (!ov.classList.contains('show')) ov.hidden = true; }, 220);
+    const b = $(resultUp() ? 'vReactMore' : 'btnReact'); if (b && !b.hidden) b.focus({ preventScroll: true });
+  }
 
   /* ----- hooks the game calls ----- */
   function sync() {
@@ -11445,6 +11455,7 @@ var Reacts = (() => {
     $('vReactGG').onclick = () => send('gg');
     const prev = onMatch;
     onMatch = m => { prev(m); take(m); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && game && game.match) take(game.match); });
   }
   init();
   return { KEYS, sync, onResult, open, close, send, can, art, setMuted, isMuted, _take: take };
