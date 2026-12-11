@@ -9724,7 +9724,7 @@ Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 
 lockerLook();
 function goLobby() {
   if (game && game.stop) game.stop();
-  if (typeof Reacts !== 'undefined') Reacts.close();
+  if (typeof Reacts !== 'undefined') Reacts.leave();
   noteOpenTurn();
   game = null; setScreen('lobby');
   $('btnResume').hidden = !(store.get(LS_LOCAL) && store.get(LS_LOCAL).match && !store.get(LS_LOCAL).match.over) && !store.get(LS_ONLINE);
@@ -11182,7 +11182,7 @@ var Reacts = (() => {
   // What Frasty says back. He's a snowman, so he answers in Christmas stickers.
   const FRASTY = { gg: 'gg', nice: 'oops', luck: 'x_frasty', wow: 'x_flake', haha: 'missed', missed: 'haha', close: 'wow', oops: 'x_elf' };
 
-  let last = 0, recent = [], frastyAt = 0, queue = [], showing = false, coolT = null, hideT = null, told = false;
+  let last = 0, recent = [], frastyAt = 0, queue = [], showing = false, coolT = null, hideT = null, told = false, cur = null, curT = null;
   const on = () => !prefsGet().reactsOff;
   const lineOf = k => LINES.find(l => l[0] === k);
   const words = k => (STICK[k] ? STICK[k][1] : (lineOf(k) || [k, ''])[1]);
@@ -11292,12 +11292,14 @@ var Reacts = (() => {
   }
   function show(k, who, name, earlier) {
     if (!KEYS.includes(k)) return;
-    queue.push({ k, who, name, earlier });
+    queue.push({ k, who, name, earlier, g: game });
     if (queue.length > 3) queue.splice(0, queue.length - 3);
     if (!showing) next();
   }
   function next() {
-    const q = queue.shift(); if (!q) { showing = false; return; }
+    let q = queue.shift();
+    while (q && q.g !== game) q = queue.shift();   // left that battle: its reacts are dropped, never shown over another screen
+    if (!q) { showing = false; return; }
     showing = true;
     const { k, who, name, earlier } = q, st = STICK[k];
     const b = document.createElement('div');
@@ -11315,9 +11317,9 @@ var Reacts = (() => {
     b.style.setProperty('--tail', Math.max(18, Math.min(bw - 18, bw / 2 + (cx - x))) + 'px');
     if (who === 'them') b.style.top = ((r ? r.bottom : 60) + 12) + 'px';
     else { b.style.top = ((r ? r.top : innerHeight * .6) - 12) + 'px'; b.classList.add('up'); }
-    reflow(b); b.classList.add('show');
+    reflow(b); b.classList.add('show'); cur = b;
     if (who === 'them') { Sound.reactIn(); if (navigator.vibrate) navigator.vibrate(15); } else Sound.reactOut();
-    setTimeout(() => { b.classList.remove('show'); setTimeout(() => { b.remove(); next(); }, 260); }, SHOW_MS);
+    curT = setTimeout(() => { b.classList.remove('show'); curT = setTimeout(() => { b.remove(); cur = null; next(); }, 260); }, SHOW_MS);
   }
 
   /* ----- reacts that came in with the battle ----- */
@@ -11390,7 +11392,7 @@ var Reacts = (() => {
       if (e.target.closest('[data-rx-mute]')) { const n = oppName(); setMuted(n, !isMuted(n)); paintFoot(); return; }
       if (e.target === ov || e.target.closest('[data-rx-close]')) close();
     });
-    ov.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); close(); } });
+    ov.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); close(); } else trapTab(e, ov); });
     ov.hidden = true;   // closed means hidden, so other parts of the game never take it for an open sheet
     document.body.appendChild(ov);
     return ov;
@@ -11424,6 +11426,11 @@ var Reacts = (() => {
   }
 
   /* ----- hooks the game calls ----- */
+  // Leaving a battle: close the tray and take down any react on screen or waiting, with its timers.
+  function leave() {
+    close(); queue = []; clearTimeout(curT); curT = null;
+    if (cur) cur.remove(); cur = null; showing = false;
+  }
   function sync() {
     const b = $('btnReact'); if (!b) return;
     if (!b.innerHTML) b.innerHTML = ICON;
@@ -11458,7 +11465,7 @@ var Reacts = (() => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && game && game.match) take(game.match); });
   }
   init();
-  return { KEYS, sync, onResult, open, close, send, can, art, setMuted, isMuted, _take: take };
+  return { KEYS, sync, onResult, open, close, leave, send, can, art, setMuted, isMuted, _take: take };
 })();
 
 /* ---------- result as text: travels well in group chats ---------- */

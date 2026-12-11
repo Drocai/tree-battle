@@ -58,7 +58,7 @@ test('players can hide one friend or switch reacts off', () => {
 test('the game hooks are in place', () => {
   assert.match(game, /if \(typeof Reacts !== 'undefined'\) Reacts\.sync\(\);/, 'battle screen');
   assert.match(game, /if \(typeof Reacts !== 'undefined'\) Reacts\.onResult\(m\);/, 'result screen');
-  assert.match(game, /if \(typeof Reacts !== 'undefined'\) Reacts\.close\(\);/, 'leaving a battle');
+  assert.match(game, /if \(typeof Reacts !== 'undefined'\) Reacts\.leave\(\);/, 'leaving a battle');
   assert.match(game, /id="btnReact"/);
   assert.match(game, /id="vReactGG"/);
   assert.match(readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8'), /quick reacts you send in a match/);
