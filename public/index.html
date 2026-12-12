@@ -8011,8 +8011,12 @@ class RemoteGame {
   // Dare tracker: who the dare is for, that it went out, and how. who: '' clears the name, null leaves it.
   // It never holds up a send: when the server can't take it, the dare still goes and this is only logged.
   async trackSent(who, via, again) {
-    try { return await this.rpc('tree_invite_sent', { p_code: this.match.code, p_token: this.token, p_for: who == null ? null : String(who), p_via: via || null, p_resend: !!again }); }
-    catch (e) { console.warn('TB dare tracker: the send was not saved', e); return null; }
+    const go = (async () => {
+      try { return await this.rpc('tree_invite_sent', { p_code: this.match.code, p_token: this.token, p_for: who == null ? null : String(who), p_via: via || null, p_resend: !!again }); }
+      catch (e) { console.warn('TB dare tracker: the send was not saved', e); return null; }
+    })();
+    this.trackP = Promise.all([this.trackP, go]);   // a read of the dare's name waits for every save from this phone to land first
+    return go;
   }
   // Dare tracker: this invite opened on this phone. Told to the server once per invite here, and never waited on.
   // It is remembered only once the server has it, so a report that got lost goes again the next time.
@@ -10920,6 +10924,7 @@ function openMaker() {
   $('ivKeep').hidden = !FRAMED;
   ivMk.style = p.s || 'card'; ivMk.aim = null;
   $('ivFor').value = game.forName || ''; ivForEdited = false;
+  ivForFromServer(game);
   $('ivNote').value = typeof p.n === 'string' && p.n !== IV_NOTE_OLD ? p.n : '';
   $('ivCount').textContent = `${$('ivNote').value.length}/140`;
   $('ivAimArt').innerHTML = Art.richTree(ivTreeSeed(m.code + 'x'), {});
@@ -10937,6 +10942,17 @@ $('ivAimGrid').addEventListener('click', e => {
 $('ivStyles').addEventListener('click', e => { if (!Iv2.pick(ivMk, e)) return; ivRenderStyles(); ivHonest(); Sound.place(); });
 $('ivNote').addEventListener('input', () => { $('ivCount').textContent = `${$('ivNote').value.length}/140`; });
 let ivForEdited = false;   // the player changed the name on this visit to the send screen
+// The name the dare has on the server may be newer than this phone's copy: set, changed or wiped on another phone.
+// The box takes it unless the player has already started typing. Never waited on.
+function ivForFromServer(g) {
+  if (!g || !g.match || !g.match.code) return;
+  Promise.resolve(g.trackP).then(() => RemoteGame.peek(g.match.code)).then(info => {   // after this phone's own saves, so it never reads a name it is still sending
+    if (game !== g || ivForEdited || !$('ivMaker').classList.contains('show')) return;
+    const n = info && typeof info.for === 'string' ? info.for : '';
+    if (n === ($('ivFor').value || '')) return;
+    $('ivFor').value = n; g.forName = n; ivHonest();
+  }).catch(e => console.warn('TB dare tracker: could not read the name this dare has', e));
+}
 $('ivFor').addEventListener('input', () => { ivForEdited = true; ivHonest(); });
 $('ivMakeClose').onclick = () => $('ivMaker').classList.remove('show');
 // Inside TikTok, Instagram or Facebook a match is saved in that app only, so say how to open a real browser.
@@ -11883,10 +11899,14 @@ function dareVia(g) {
     g.trackSent(null, via, false);
   };
 }
-// What is known about a dare. The server's row wins; this phone's own copy fills in a dare sent a moment ago.
+// What is known about a dare. The server's row is the truth, and that includes "no name" after the name was
+// wiped on another phone. This phone's own copy only speaks while it is the newer one: a dare sent from here a
+// moment ago, before the server's row has caught up, or a row the server has not described at all.
 function dareFacts(r) {
-  const m = (r && r.m) || {}, s = (r && r.s) || {}, name = String(m.for || s.for || '');
-  return { who: name && !Kind.unkind(name) ? name : '', sent: m.sent_at || s.sentAt || '', via: m.sent_via || s.via || '', opened: m.opened_at || '', made: m.created_at || '' };
+  const m = (r && r.m) || {}, s = (r && r.s) || {};
+  const mine = !('for' in m) || !!(s.sentAt && (!m.sent_at || Date.parse(s.sentAt) > Date.parse(m.sent_at)));
+  const name = String((mine ? s.for || m.for : m.for) || '');
+  return { who: name && !Kind.unkind(name) ? name : '', sent: (mine && s.sentAt) || m.sent_at || '', via: (mine && s.via) || m.sent_via || '', opened: m.opened_at || '', made: m.created_at || '' };
 }
 // "today", "yesterday", a weekday inside the last week, otherwise "Dec 4". Words anyone reads at a glance.
 function dareWhen(iso, now) {

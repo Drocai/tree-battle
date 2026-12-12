@@ -68,14 +68,45 @@ test('a dare from before the tracker, and one not sent yet, still say when they 
   assert.equal(lib.dareLine({ who: '', sent: '', via: '', opened: '', made: '' }, 'draft', NOW), 'Not sent yet. Tap to finish it');
 });
 
-test("the server's row wins, this phone's copy fills in, and an unkind name never shows", () => {
+test("the server's row is the truth about a dare, and this phone's copy only speaks while it is newer", () => {
   const server = { for: 'MOM', sent_at: at(2), sent_via: 'email', opened_at: at(1), created_at: at(3) };
   assert.deepEqual(lib.dareFacts({ m: server, s: { for: 'OLD', sentAt: at(9), via: 'copy' } }),
     { who: 'MOM', sent: at(2), via: 'email', opened: at(1), made: at(3) });
+  // a row the server has not described (read from the match itself) is filled in from this phone
   assert.deepEqual(lib.dareFacts({ m: { created_at: at(0) }, s: { for: 'COACH', sentAt: at(0), via: 'text' } }),
-    { who: 'COACH', sent: at(0), via: 'text', opened: '', made: at(0) }, 'a dare sent a moment ago, before the server has answered');
-  assert.equal(lib.dareFacts({ m: { for: 'MEAN' }, s: {} }).who, '');
+    { who: 'COACH', sent: at(0), via: 'text', opened: '', made: at(0) });
+  // sent from here a moment ago: the server's row was read before the send landed
+  assert.deepEqual(lib.dareFacts({ m: { for: null, sent_at: null, sent_via: null, opened_at: null, created_at: at(0) }, s: { for: 'COACH', sentAt: at(0), via: 'text' } }),
+    { who: 'COACH', sent: at(0), via: 'text', opened: '', made: at(0) });
+  // sent again from here a moment ago, by another button: this phone's newer send shows, the server's name stays when this phone has none
+  assert.deepEqual(lib.dareFacts({ m: { ...server, sent_at: at(2) }, s: { sentAt: at(0), via: 'qr' } }),
+    { who: 'MOM', sent: at(0), via: 'qr', opened: at(1), made: at(3) });
+  // the name was wiped on another phone after this one last sent it: "no name" is the truth, the old name does not come back
+  assert.deepEqual(lib.dareFacts({ m: { for: null, sent_at: at(1), sent_via: 'text', opened_at: null, created_at: at(5) }, s: { for: 'OLD NAME', sentAt: at(3), via: 'copy' } }),
+    { who: '', sent: at(1), via: 'text', opened: '', made: at(5) });
+  assert.equal(lib.dareFacts({ m: { for: 'MEAN' }, s: {} }).who, '', 'an unkind name never shows');
   assert.equal(lib.dareFacts({ m: null, s: null }).who, '');
+});
+
+test('the send screen shows the name the dare has on the server, unless the player is already typing', async () => {
+  const box = { value: 'OLD NAME' }; let shown = true, info = { for: 'MOM' }, honest = 0;
+  const $ = id => (id === 'ivFor' ? box : { classList: { contains: () => shown } });
+  const g = { match: { code: 'AAAA-1111' }, forName: 'OLD NAME' };
+  const env = { game: g, edited: false };
+  const make = () => new Function('RemoteGame', '$', 'ivHonest', 'console', 'env',
+    'let game = env.game, ivForEdited = env.edited;\n' + pick('function ivForFromServer(g) {', '\n}\n') + 'return ivForFromServer;')(
+    { peek: async () => info }, $, () => { honest++; }, { warn() {} }, env);
+  make()(g); await tick();
+  assert.equal(box.value, 'MOM'); assert.equal(g.forName, 'MOM'); assert.equal(honest, 1);
+  info = { for: null }; make()(g); await tick();
+  assert.equal(box.value, '', 'a name wiped on another phone is wiped here too'); assert.equal(g.forName, '');
+  box.value = 'TYPING'; env.edited = true; info = { for: 'MOM' }; make()(g); await tick();
+  assert.equal(box.value, 'TYPING', 'what the player is typing is never replaced');
+  env.edited = false; shown = false; make()(g); await tick();
+  assert.equal(box.value, 'TYPING', 'nor is anything changed once the send screen has closed');
+  env.game = { match: { code: 'BBBB-2222' } }; shown = true; make()(g); await tick();
+  assert.equal(box.value, 'TYPING', 'or once another dare is the one on screen');
+  assert.match(game, /\$\('ivFor'\)\.value = game\.forName \|\| ''; ivForEdited = false;\n  ivForFromServer\(game\);/);
 });
 
 test('My Battles names a dare for the friend, and keeps the code only when there is no name', () => {
@@ -170,8 +201,22 @@ test('SEND AGAIN counts when a share button is tapped, not when its menu opens',
   paintDare({ isConnected: false, querySelector() { throw new Error('a row that left the screen is not touched'); } }, {});
 });
 
-test('saving a send never holds up the dare', () => {
+test('saving a send never holds up the dare, and a read of the name waits for it', async () => {
   const fn = pick('  async trackSent(who, via, again) {', '\n  }\n');
+  // every save from this phone is remembered until it lands, so the send screen never reads a name it is still sending
+  assert.match(fn, /this\.trackP = Promise\.all\(\[this\.trackP, go\]\);/);
+  assert.match(game, /Promise\.resolve\(g\.trackP\)\.then\(\(\) => RemoteGame\.peek\(g\.match\.code\)\)\.then\(info => \{/);
+  const order = []; let land;
+  const G = new Function('return class { ' + fn.trim() + ' }')();
+  const g = Object.assign(new G(), { match: { code: 'AAAA-1111' }, token: 't', rpc: () => new Promise(r => { land = () => { order.push('saved'); r({}); }; }) });
+  g.trackSent('MOM', null, false);
+  Promise.resolve(g.trackP).then(() => order.push('read'));
+  await tick(); assert.deepEqual(order, [], 'nothing is read while the save is on its way');
+  land(); await tick(); assert.deepEqual(order, ['saved', 'read']);
+  // a save that fails is logged, never thrown, and never blocks the read
+  const bad = Object.assign(new G(), { match: { code: 'AAAA-1111' }, token: 't', rpc: () => Promise.reject(new Error('offline')) });
+  const warn = console.warn; console.warn = () => {};
+  try { assert.equal(await bad.trackSent('MOM', null, false), null); await bad.trackP; } finally { console.warn = warn; }
   assert.match(fn, /try \{ return await this\.rpc\('tree_invite_sent', \{ p_code: this\.match\.code, p_token: this\.token, p_for: who == null \? null : String\(who\), p_via: via \|\| null, p_resend: !!again \}\); \}/);
   assert.match(fn, /catch \(e\) \{ console\.warn\('TB dare tracker: the send was not saved', e\); return null; \}/);
 });
