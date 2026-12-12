@@ -487,12 +487,21 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 @media (prefers-reduced-motion:reduce){#overlay.show .vic h2,#overlay.show .stars span,.slot.try{animation:none}}
 .pill.resumeTurn{animation:ivPulse 1.2s ease-in-out infinite}
 .rcPic{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:14px;margin:4px 0 10px;background:#0b1a2e;box-shadow:0 4px 0 rgba(0,0,0,.3)}
-.mbList{display:grid;gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
+.mbList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
 .mbRow{display:flex;gap:8px;align-items:stretch}
 .mbOpen{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;padding:9px 12px;min-height:58px;border-radius:16px;border:2px solid rgba(255,214,107,.4);background:rgba(4,14,34,.6);color:#fff;font:inherit;cursor:pointer}
-.mbOpen b{font-family:var(--disp);font-weight:400;font-size:19px;letter-spacing:.3px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbOpen span{font-size:13.5px;font-weight:800;color:var(--muted);line-height:1.25}
+.mbOpen b{font-family:var(--disp);font-weight:400;font-size:19px;letter-spacing:.3px;line-height:1.12;overflow-wrap:anywhere}
+.mbOpen span{font-size:13.5px;font-weight:800;color:var(--muted);line-height:1.25;overflow-wrap:anywhere}
 .mbOpen:focus-visible,.mbAct:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mbWaiting{flex-direction:column;gap:0;border-radius:16px;border:2px solid rgba(255,214,107,.4);background:rgba(4,14,34,.6)}
+.mbWaiting .mbOpen{flex:none;min-height:0;padding:9px 12px 6px;border:0;border-radius:14px 14px 0 0;background:none}
+.mbFoot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:0 8px 8px 12px}
+.mbFoot .mbAct{font-size:14px;padding:8px 12px}
+.mbSeen{flex:1 1 5.6em;min-width:5.6em;display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800;line-height:1.25;color:var(--muted);cursor:pointer}
+.mbSeen::before{content:"";flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+.mbSeen.on{color:var(--gold)}
+.mbSeen.on::before{background:currentColor}
+.mbSeen:empty::before{content:none}
 .mbMine .mbOpen{border-color:var(--gold);background:linear-gradient(180deg,rgba(52,168,74,.6),rgba(15,74,28,.75))}
 .mbMine .mbOpen span{color:#fff}
 .mbNudged .mbOpen{animation:ivPulse 1.2s ease-in-out infinite}
@@ -2302,12 +2311,15 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivCode" id="ivMakeCode">----</div>
     <div class="keepTip" id="ivKeep" hidden><span>Your browser may forget this match when it closes. Open it in its own tab to keep it safe.</span><br><a class="pill green keepGo" href="#" target="_blank" rel="noopener">KEEP MY MATCH</a></div>
     <div class="iabTip" hidden>This match stays saved in this app, so come back here to play it. For your next one, tap ••• then Open in browser.</div>
-    <div class="ivLab" id="ivLoadLab">1. Load your opening snowball</div>
+    <div class="ivLab"><label for="ivFor">1. Who's it for?</label></div>
+    <input class="nameIn" id="ivFor" maxlength="16" placeholder="MOM, COACH, A NICKNAME" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <div class="ivFine" id="ivForFine">They see this name on the card. In MY BATTLES it tells this dare from your others.</div>
+    <div class="ivLab" id="ivLoadLab">2. Load your opening snowball</div>
     <div class="ivSub" style="margin:0 0 6px">Tap their tree. It lands after they decorate, so they can't dodge it.</div>
     <div class="ivAim"><div class="art" id="ivAimArt"></div><div class="grid" id="ivAimGrid"></div></div>
-    <div class="ivLab">2. Wrap it</div>
+    <div class="ivLab">3. Wrap it</div>
     <div class="ivStyles" id="ivStyles"></div>
-    <div class="ivLab">3. Write a note</div>
+    <div class="ivLab">4. Write a note</div>
     <textarea class="ivNote" id="ivNote" maxlength="140" rows="3"></textarea>
     <div class="ivCount" id="ivCount">0/140</div>
     <div class="ivFine" id="ivHonest"></div>
@@ -2383,7 +2395,7 @@ function kindScrub(d, depth = 0) {
   if (Array.isArray(d)) { for (const x of d) kindScrub(x, depth + 1); return d; }
   for (const k of Object.keys(d)) {
     const v = d[k];
-    if (typeof v === 'string') { if (k === 'note') d[k] = Kind.note(v); else if (KIND_NAME_KEYS.has(k)) d[k] = Kind.name(v, 'A FRIEND'); }
+    if (typeof v === 'string') { if (k === 'note') d[k] = Kind.note(v); else if (KIND_NAME_KEYS.has(k)) d[k] = Kind.name(v, 'A FRIEND'); else if (k === 'for') d[k] = Kind.name(v, ''); }
     else if (v && typeof v === 'object') kindScrub(v, depth + 1);
   }
   return d;
@@ -4289,6 +4301,15 @@ const Iv2 = (() => {
     const c = $id('ivOpenClose');
     if (c) c.click(); else { const o = $id('ivOpen'); if (o) o.classList.remove('show'); if (hooks.setInfo) hooks.setInfo(null); }
   }
+  // The open is told on the friend's first tap or key. A chat app's link preview loads this page too, but it
+  // never touches it, so a preview can't make a dare read "Opened".
+  let seenOff = null;
+  function seenOnTouch(code) {
+    if (seenOff) seenOff();
+    const go = () => { seenOff(); RemoteGame.opened(code); };
+    seenOff = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); seenOff = null; };
+    addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  }
   async function open(code, h) {
     hooks = h || {};
     if (hooks.online === false) { toastSafe('Friend matches are not switched on in this copy yet'); return; }
@@ -4297,6 +4318,8 @@ const Iv2 = (() => {
     if (info && !info.open && typeof Studio !== 'undefined' && Studio.isBrag(info.style)) { Studio.bragTaken(info); return; }
     if (!info || !info.open) { toastSafe('That match already has two players'); return; }
     if (hooks.setInfo) hooks.setInfo(info);
+    seenOnTouch(info.code || code);   // dare tracker: the sender's My Battles can say it was opened
+    const who = typeof info.for === 'string' ? info.for : '';   // the name the sender gave this friend, already checked by kindScrub
     const st = parseStyle(info.style), from = info.from || 'A friend', note = String(info.note || '').trim() || (typeof ivDefaultNote === 'function' ? ivDefaultNote(String(info.style || 'card').split(':')[0]) : 'Merry Christmas! My tree is waiting for yours.');
     const my = ++run;
     cleanupHit();
@@ -4310,7 +4333,7 @@ const Iv2 = (() => {
     see.onclick = () => { cleanupHit(); if (hooks.montage) hooks.montage(from); else console.warn('iv2: no montage hook'); };
     const later = el('button', 'linkBtn iv2Later', body); later.type = 'button'; later.textContent = 'Not now'; later.onclick = close;
     $id('ivOpen').classList.add('show');
-    const c = { stage, hint, next, later, from, note, info, st, my, head, sub };
+    const c = { stage, hint, next, later, from, who, note, info, st, my, head, sub };
     try { await OPEN[st.kind](c); }
     catch (e) { console.warn('iv2 opening failed, showing the button anyway', st.kind, e); if (st.kind === 'snow' || st.kind === 'brag') toAccept(c); else showNext(c); }
   }
@@ -4331,9 +4354,11 @@ const Iv2 = (() => {
       st.addEventListener('click', go); st.addEventListener('keydown', go);
     });
   }
+  // "MOM, DERRICK sent you a Christmas card": the headline greets the friend when the sender said who it is for.
+  const hi = (c, t) => (c.who ? `${c.who}, ${t}` : t);
   function showNext(c) {
     if (gone(c)) return;
-    c.head.textContent = `${c.from} challenged you to Tree Battle!`;
+    c.head.textContent = hi(c, `${c.from} challenged you to Tree Battle!`);
     c.sub.textContent = 'Decorate your tree, then snowball theirs. First to knock all 14 decorated spots wins.';
     c.next.classList.remove('ivHide');
     play(c.next, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' });
@@ -4347,7 +4372,7 @@ const Iv2 = (() => {
   /* Card: envelope, card slides out, unfolds onto the painted background. */
   async function openCard(c) {
     const { stage, from } = c, bg = c.st.bg;
-    c.head.textContent = `${from} sent you a Christmas card`;
+    c.head.textContent = hi(c, `${from} sent you a Christmas card`);
     c.sub.textContent = '';
     stage.innerHTML = '<canvas class="iv2EnvBack"></canvas><div class="iv2Card"><div class="iv2In"><canvas class="iv2Scene"></canvas><div class="iv2Paper iv2P-' + bg + '"></div><div class="iv2Shade"></div></div><div class="iv2Cover"><canvas></canvas><div class="iv2Mc">Merry Christmas</div><div class="iv2Fr"></div></div></div><canvas class="iv2EnvPocket"></canvas><div class="iv2EnvLabel"></div><div class="iv2Flap"><canvas class="o"></canvas><canvas class="i"></canvas></div><canvas class="iv2Seal"></canvas>';
     const q = s => stage.querySelector(s);
@@ -4416,7 +4441,7 @@ const Iv2 = (() => {
   /* Gift: wiggle, wiggle, POP. */
   async function openGift(c) {
     const { stage, from } = c;
-    c.head.textContent = `${from} sent you a gift`;
+    c.head.textContent = hi(c, `${from} sent you a gift`);
     c.sub.textContent = '';
     stage.innerHTML = '<canvas class="iv2Fx"></canvas><div class="iv2GTag"><div class="iv2Hole"></div></div><div class="iv2Box"><canvas class="iv2Body"></canvas><canvas class="iv2Lid"></canvas></div><canvas class="iv2Rib a"></canvas><canvas class="iv2Rib b"></canvas>';
     const q = s => stage.querySelector(s);
@@ -4469,7 +4494,7 @@ const Iv2 = (() => {
   /* Tree: dark night, the tree rises, lights string by string, the star drops on. */
   async function openTree(c) {
     const { stage, from } = c;
-    c.head.textContent = `${from} sent you a tree`;
+    c.head.textContent = hi(c, `${from} sent you a tree`);
     c.sub.textContent = '';
     stage.innerHTML = '<canvas class="iv2Bgc"></canvas><div class="iv2TreeWrap"><canvas class="iv2Tr"></canvas><canvas class="iv2Gl"></canvas></div><div class="iv2Flash"></div><canvas class="iv2Star"></canvas><div class="iv2Hang"><div class="iv2Swing"><div class="iv2Str"></div><div class="iv2TTag"></div></div></div>';
     const q = s => stage.querySelector(s);
@@ -4533,7 +4558,7 @@ const Iv2 = (() => {
     layer.setAttribute('role', 'dialog'); layer.setAttribute('aria-label', `${from} wants a snowball fight`);
     layer.innerHTML = '<canvas class="sp"></canvas><canvas class="fx"></canvas><div class="iv2HitUi"><div class="iv2Splat">SPLAT!</div><div class="iv2Want"></div><div class="iv2SnowNote"></div><button class="pill green big iv2Fight" type="button">FIGHT BACK!</button><button class="linkBtn iv2HitLater" type="button">Not now</button></div>';
     const q = s => layer.querySelector(s);
-    q('.iv2Want').textContent = `${from} wants a snowball fight!`;
+    q('.iv2Want').textContent = hi(c, `${from} wants a snowball fight!`);
     el('div', 'iv2Note', q('.iv2SnowNote')).textContent = c.note;
     el('div', 'iv2From', q('.iv2SnowNote')).textContent = '- From ' + from;
     q('.iv2HitLater').onclick = close;
@@ -7882,7 +7907,8 @@ function gentleMiss(m, mine) {
 }
 
 /* ---------------- Games ---------------- */
-const LS_LOCAL = 'TB_LOCAL_V3', LS_ONLINE = 'TB_ONLINE_V3', LS_PREFS = 'TB_PREFS_V2';
+const LS_LOCAL = 'TB_LOCAL_V3', LS_ONLINE = 'TB_ONLINE_V3', LS_PREFS = 'TB_PREFS_V2', LS_IV_OPENED = 'TB_IV_OPENED_V1';
+const ivOpening = new Set();   // invites whose "opened" is on its way to the server right now
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { console.warn('TB storage read failed', k, e); return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('TB save failed', k, e); } },
@@ -7982,6 +8008,27 @@ class RemoteGame {
   async nudge() { const r = await this.rpc('tree_nudge', { p_code: this.match.code, p_token: this.token }); this.accept(r); this.emit(); return !!(r && r.pinged); }
   static async peek(code) { const g = new RemoteGame(); return g.rpc('tree_peek_invite', { p_code: code }); }
   async setInvite(style, note, opening) { return this.rpc('tree_set_invite', { p_code: this.match.code, p_token: this.token, p_style: style, p_note: note, p_opening: opening || null }); }
+  // Dare tracker: who the dare is for, that it went out, and how. who: '' clears the name, null leaves it.
+  // It never holds up a send: when the server can't take it, the dare still goes and this is only logged.
+  async trackSent(who, via, again) {
+    const go = (async () => {
+      try { return await this.rpc('tree_invite_sent', { p_code: this.match.code, p_token: this.token, p_for: who == null ? null : String(who), p_via: via || null, p_resend: !!again }); }
+      catch (e) { console.warn('TB dare tracker: the send was not saved', e); return null; }
+    })();
+    this.trackP = Promise.all([this.trackP, go]);   // a read of the dare's name waits for every save from this phone to land first
+    return go;
+  }
+  // Dare tracker: this invite opened on this phone. Told to the server once per invite here, and never waited on.
+  // It is remembered only once the server has it, so a report that got lost goes again the next time.
+  static opened(code) {
+    const k = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!k) return;
+    if ((store.get(LS_IV_OPENED) || []).includes(k) || ivOpening.has(k)) return;
+    ivOpening.add(k);
+    new RemoteGame().rpc('tree_invite_opened', { p_code: code })
+      .then(() => store.set(LS_IV_OPENED, [k, ...(store.get(LS_IV_OPENED) || []).filter(x => x !== k)].slice(0, 40)))
+      .catch(e => console.warn('TB dare tracker: the open was not saved', e))
+      .finally(() => ivOpening.delete(k));
+  }
   // now: read even while the page is hidden (a live update, or a throw that may have landed). A read asked for
   // while one is on its way runs again right after, so no update is missed.
   async refresh(now) {
@@ -8012,13 +8059,13 @@ class RemoteGame {
   async join(code, name) { this.bind(await this.rpc('tree_join_match', { p_code: code, p_name: name })); return this.match; }
   bind(d) { this.seat = d.seat; this.token = d.token; this.match = d.match; this.save(); this.subscribe(); }
   // sent: the dare really went out (saved on the server, then shared), so home may say it is waiting
-  save() { store.set(LS_ONLINE, { code: this.match.code, seat: this.seat, token: this.token, pieces: this.pieces ? slimPieces(this.pieces) : null, sent: !!(this.inviteSent || this.rematchOf || this.mm) }); }
+  save() { store.set(LS_ONLINE, { code: this.match.code, seat: this.seat, token: this.token, pieces: this.pieces ? slimPieces(this.pieces) : null, sent: !!(this.inviteSent || this.rematchOf || this.mm), for: this.forName || undefined, sentAt: this.sentAt || undefined, via: this.sentVia || undefined }); }
   clear() { store.del(LS_ONLINE); }
   // Drop the saved match only if it is still the one that was checked (another tab may have saved a newer one).
   static forget(s0) { const s = store.get(LS_ONLINE); if (s && s.code === s0.code && s.token === s0.token) store.del(LS_ONLINE); }
   static async resume() {
     const s = store.get(LS_ONLINE); if (!s || !s.code) return null;
-    const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null });
+    const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null, forName: s.for && !Kind.unkind(s.for) ? String(s.for) : '', sentAt: s.sentAt || '', sentVia: s.via || '' });
     let data = null;
     try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) {
       // Only a match that is gone (or a seat that isn't ours) means "nothing to resume". A dropped connection
@@ -9389,7 +9436,7 @@ function paintKitLines(th) {
   const tx = document.getElementById('ivGiftTx'), ico = document.getElementById('ivGiftIco'), lab = document.getElementById('ivLoadLab');
   if (tx) tx.textContent = Holiday.calls(th).gift;
   if (ico && ico.dataset.k !== th) { ico.dataset.k = th; ico.innerHTML = Art.weaponIcon('blaster', th); }
-  if (lab) lab.textContent = `1. Load your opening ${Holiday.weaponName('snowball', th).toLowerCase()}`;
+  if (lab) lab.textContent = `2. Load your opening ${Holiday.weaponName('snowball', th).toLowerCase()}`;
 }
 // Height a shown shelf takes (its own height and its gap), for sizeBoards. 0 when hidden.
 function holiH(id) { const el = document.getElementById(id); if (!el || el.hidden) return 0; return ({ holiDec: 58, holiOpp: 44, holiMine: 38 }[id] || 44) + (id === 'holiOpp' ? 8 : 20); }
@@ -10184,7 +10231,7 @@ function renderDecorate() {
     const sender = game.seat === 'A', waiting = sender && !m.b_ready;
     $('btnShare').hidden = !(waiting && m.a_ready);
     if (sender && !m.a_ready) $('decStatus').textContent += game.challengeTo ? ` Then tap READY to send it to ${game.vsName}.` : ' Then send your challenge.';
-    else if (waiting) $('decStatus').textContent = m.b_name ? `${m.b_name} accepted! Waiting for them to decorate…` : (game.rematchOf ? `Rematch sent! Waiting for ${game.rematchOf} to tap REMATCH.` : game.inviteSent && game.vsName && !game.challengeTo ? `Battle sent to ${game.vsName}! It waits in their game until they take it.` : game.inviteSent ? `Challenge sent! Code ${m.code}. It waits here until your friend opens it.` : `Your tree is ready. Send your challenge, code ${m.code}.`);
+    else if (waiting) $('decStatus').textContent = m.b_name ? `${m.b_name} accepted! Waiting for them to decorate…` : (game.rematchOf ? `Rematch sent! Waiting for ${game.rematchOf} to tap REMATCH.` : game.inviteSent && game.vsName && !game.challengeTo ? `Battle sent to ${game.vsName}! It waits in their game until they take it.` : game.inviteSent ? `Challenge sent${game.forName ? ' to ' + game.forName : ''}! Code ${m.code}. It waits here until your friend opens it.` : `Your tree is ready. Send your challenge, code ${m.code}.`);
   } else { $('decSub').textContent = 'Hide your decorations from Frasty'; $('btnShare').hidden = true; }
   if (typeof MM !== 'undefined') MM.sync();
   if (typeof Defense !== 'undefined') Defense.sync();
@@ -10852,9 +10899,9 @@ const IvArt = {
   },
 };
 function ivTreeSeed(code) { let h = 7; for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; }
-function ivShareText(code, style, from, loaded) {
+function ivShareText(code, style, from, loaded, who) {
   const label = (IV_STYLES.find(x => x[0] === String(style).split(':')[0]) || IV_STYLES[0])[1].toLowerCase();
-  const t = `${from} challenged you to Tree Battle! I sent you a ${label}${loaded ? ' with a snowball already on the way' : ''}.`;
+  const t = `${who ? who + ', ' : ''}${from} challenged you to Tree Battle! I sent you a ${label}${loaded ? ' with a snowball already on the way' : ''}.`;
   // The link goes last, alone on its line: that is what Messages turns into a tap-to-play card.
   const link = inviteLink(code);
   return link ? `${t} Tap to play free (code ${code}):\n${link}` : `${t} Open Tree Battle, tap JOIN and type the code ${code}.`;
@@ -10863,13 +10910,21 @@ function ivShareText(code, style, from, loaded) {
 /* sender */
 const ivMk = { style: 'card', aim: null };
 function ivRenderStyles() { Iv2.renderStyles(ivMk); $('ivNote').placeholder = ivDefaultNote(String(ivMk.style).split(':')[0]); }
-function ivHonest() { Iv2.honest(ivMk); $('ivHonest').textContent += ' Leave it blank and they get the line shown in the box.'; }
+function ivWho() { const w = ($('ivFor').value || '').trim().toUpperCase().slice(0, 16); return w && !Kind.unkind(w) ? w : ''; }
+function ivHonest() {
+  Iv2.honest(ivMk);
+  const out = $('ivHonest'), w = ivWho();
+  if (w) out.textContent = out.textContent.replace(/^They'll/, w + ' will');   // "MOM will open a Christmas card from..."
+  out.textContent += ' Leave it blank and they get the line shown in the box.';
+}
 function openMaker() {
   if (!game || game.kind !== 'online') return;
   const m = game.match, p = prefsGet().inv || {};
   $('ivMakeCode').textContent = m.code;
   $('ivKeep').hidden = !FRAMED;
   ivMk.style = p.s || 'card'; ivMk.aim = null;
+  $('ivFor').value = game.forName || ''; ivForEdited = false;
+  ivForFromServer(game);
   $('ivNote').value = typeof p.n === 'string' && p.n !== IV_NOTE_OLD ? p.n : '';
   $('ivCount').textContent = `${$('ivNote').value.length}/140`;
   $('ivAimArt').innerHTML = Art.richTree(ivTreeSeed(m.code + 'x'), {});
@@ -10886,6 +10941,19 @@ $('ivAimGrid').addEventListener('click', e => {
 });
 $('ivStyles').addEventListener('click', e => { if (!Iv2.pick(ivMk, e)) return; ivRenderStyles(); ivHonest(); Sound.place(); });
 $('ivNote').addEventListener('input', () => { $('ivCount').textContent = `${$('ivNote').value.length}/140`; });
+let ivForEdited = false;   // the player changed the name on this visit to the send screen
+// The name the dare has on the server may be newer than this phone's copy: set, changed or wiped on another phone.
+// The box takes it unless the player has already started typing. Never waited on.
+function ivForFromServer(g) {
+  if (!g || !g.match || !g.match.code) return;
+  Promise.resolve(g.trackP).then(() => RemoteGame.peek(g.match.code)).then(info => {   // after this phone's own saves, so it never reads a name it is still sending
+    if (game !== g || ivForEdited || !$('ivMaker').classList.contains('show')) return;
+    const n = info && typeof info.for === 'string' ? info.for : '';
+    if (n === ($('ivFor').value || '')) return;
+    $('ivFor').value = n; g.forName = n; ivHonest();
+  }).catch(e => console.warn('TB dare tracker: could not read the name this dare has', e));
+}
+$('ivFor').addEventListener('input', () => { ivForEdited = true; ivHonest(); });
 $('ivMakeClose').onclick = () => $('ivMaker').classList.remove('show');
 // Inside TikTok, Instagram or Facebook a match is saved in that app only, so say how to open a real browser.
 const IN_APP_BROWSER = /FBAN|FBAV|Instagram|musical_ly|TikTok|BytedanceWebview/i.test(navigator.userAgent || '') || /[?&]iab=1(&|$)/.test(location.search); // ?iab=1 previews it
@@ -10896,9 +10964,17 @@ async function ivCommit() {
     $('ivNote').focus();
     const e = new Error("Some words in your note can't be sent. Try saying it another way."); e.unkind = true; throw e;
   }
+  const who = ($('ivFor').value || '').trim().toUpperCase().slice(0, 16);
+  if (who && Kind.unkind(who)) {
+    $('ivFor').focus();
+    const e = new Error("That name can't be sent. Try another one."); e.unkind = true; throw e;
+  }
   prefsSet({ inv: { s: ivMk.style, n: note } });
   await game.setInvite(ivMk.style, note, ivMk.aim);
-  return ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim);
+  // A name typed here, or one the player wiped here, is their choice and goes to the server. A box that was
+  // empty and never touched changes nothing: this phone may just not know the name the dare already has.
+  game.forName = who; game.forTyped = ivForEdited || !!who;
+  return ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim, who);
 }
 $('ivSend').onclick = async () => {
   if (busy) return; busy = true;
@@ -10907,7 +10983,7 @@ $('ivSend').onclick = async () => {
     $('ivMaker').classList.remove('show');
     ShareSheet.open({
       title: 'Tree Battle challenge', text, url: inviteLink(game.match.code),
-      subject: `${myName()} challenged you to Tree Battle`, kind: 'invite',
+      subject: `${myName()} challenged you to Tree Battle`, kind: 'invite', onShare: dareVia(game),
     });
     markInviteSent(); Sound.bells(); renderDecorate();
   } catch (e) { console.warn('TB action failed', e); toast(plainErr(e, 'Could not send the challenge. Try again.'), 2400); }
@@ -10916,8 +10992,8 @@ $('ivSend').onclick = async () => {
 $('ivCopy').onclick = async () => {
   if (busy) return; busy = true;
   let saved = false;
-  try { const text = await ivCommit(); saved = true; await navigator.clipboard.writeText(text); markInviteSent(); toast('Invite copied. Paste it in a text or post.', 2400); }
-  catch (e) { if (e.message === 'Decorate your tree first' || e.unkind) toast(plainErr(e, 'Decorate your tree first'), 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim), url: inviteLink(game.match.code), kind: 'invite' }); if (saved) markInviteSent(); } }
+  try { const text = await ivCommit(); saved = true; await navigator.clipboard.writeText(text); markInviteSent('copy'); toast('Invite copied. Paste it in a text or post.', 2400); }
+  catch (e) { if (e.message === 'Decorate your tree first' || e.unkind) toast(plainErr(e, 'Decorate your tree first'), 2600); else { console.warn('TB invite copy fell back to the share sheet', e); ShareSheet.open({ title: 'Tree Battle challenge', text: ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim, game.forName || ''), url: inviteLink(game.match.code), kind: 'invite', onShare: dareVia(game) }); if (saved) markInviteSent(); } }
   busy = false;
 };
 
@@ -11016,7 +11092,7 @@ async function ivMontage(from) {
     $('ivOpenHead').textContent = `SPLAT! Incoming ${W.name.toLowerCase()}!`;
     $('ivOpenSub').textContent = `${from} already threw ${W.one}. It lands on your tree after you decorate, so hide your star well.`;
   } else {
-    $('ivOpenHead').textContent = `${from} challenged you to Tree Battle!`;
+    $('ivOpenHead').textContent = `${typeof info.for === 'string' && info.for ? info.for + ', ' : ''}${from} challenged you to Tree Battle!`;
     $('ivOpenSub').textContent = 'Decorate your tree, then snowball theirs.';
   }
   paintKitLines(myTheme());
@@ -11533,9 +11609,16 @@ $('scCopy').onclick = () => { $('shareChoice').classList.remove('show'); const t
 // Saves from before the sent flag: a ready tree with the maker opened is the best sign the dare went out.
 function inviteWent(s, m) { return s.sent === true || (s.sent === undefined && !!(m && m.a_ready)); }
 // Called once the dare is saved on the server and shared (sheet opened or text copied).
-function markInviteSent() {
+// via: how it went, when that is already known (a copied link). A tapped share button reports it through dareVia.
+function markInviteSent(via) {
   if (!game || game.kind !== 'online') return;
-  const first = !game.inviteSent; game.inviteSent = true; game.save();
+  const first = !game.inviteSent; game.inviteSent = true;
+  // Dare tracker: kept on this phone at once, and with the dare on the server, so My Battles can say who, when and how.
+  game.sentAt = new Date().toISOString(); if (via) game.sentVia = via;
+  game.save();
+  // The name goes up only when it was typed on the send screen. Otherwise null leaves the server's name as it is,
+  // so a copy of the dare that doesn't know the name can never wipe it.
+  if (game.token && game.seat === 'A' && typeof game.trackSent === 'function') game.trackSent(game.forTyped ? game.forName || '' : null, via || null, !first);
   if (first) prefsSet({ invSent: (prefsGet().invSent | 0) + 1 });
   if (first && Notes) Notes.moment('dare', true);   // the moment a heads-up is worth asking about
 }
@@ -11782,7 +11865,7 @@ async function battlesHome(force) {
   // My Battles open: a new nudge shows on its row (redrawn only when something changed, so a tapped
   // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
   if ($('myBattles').classList.contains('show')) {
-    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}`).join('|');
+    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}:${dareFacts(r).who}${r.k === 'waiting' || r.k === 'draft' ? ':' + battleLine(r) + '/' + dareSeen(dareFacts(r)).t : ''}`).join('|');
     if (sig(rows) + ((typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '') !== sig(mbRows) + mbAsks) { mbRows = rows; renderBattles(); }
     live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
     TurnSeen.saw(rows);   // the rows on screen are the alert
@@ -11805,6 +11888,56 @@ setInterval(async () => {
   } catch (e) { console.warn('TB nudge check failed', e); }
   nudgeWatchBusy = false;
 }, 30000);
+/* ---------- dare tracker: a dare says who it is for, when and how it went, and whether it was opened ---------- */
+const DARE_VIA = { sms: 'text', email: 'email', whatsapp: 'whatsapp', messenger: 'messenger', facebook: 'facebook', x: 'x', qr: 'qr', copy: 'copy', more: 'share' };
+const DARE_BY = { text: 'by text', email: 'by email', whatsapp: 'on WhatsApp', messenger: 'on Messenger', facebook: 'on Facebook', x: 'on X', qr: 'with a QR code', copy: 'as a copied link' };
+// The share buttons report which one was tapped; that is kept with the dare. g: the dare's game (only its code and token are used).
+function dareVia(g) {
+  return ch => {
+    const via = DARE_VIA[ch]; if (!via || !g || typeof g.trackSent !== 'function') return;
+    g.sentVia = via; if (g === game) g.save();
+    g.trackSent(null, via, false);
+  };
+}
+// What is known about a dare. The server's row is the truth, and that includes "no name" after the name was
+// wiped on another phone. This phone's own copy only speaks while it is the newer one: a dare sent from here a
+// moment ago, before the server's row has caught up, or a row the server has not described at all.
+function dareFacts(r) {
+  const m = (r && r.m) || {}, s = (r && r.s) || {};
+  const mine = !('for' in m) || !!(s.sentAt && (!m.sent_at || Date.parse(s.sentAt) > Date.parse(m.sent_at)));
+  const name = String((mine ? s.for || m.for : m.for) || '');
+  return { who: name && !Kind.unkind(name) ? name : '', sent: (mine && s.sentAt) || m.sent_at || '', via: (mine && s.via) || m.sent_via || '', opened: m.opened_at || '', made: m.created_at || '' };
+}
+// "today", "yesterday", a weekday inside the last week, otherwise "Dec 4". Words anyone reads at a glance.
+function dareWhen(iso, now) {
+  const t = Date.parse(iso || ''); if (!isFinite(t)) return '';
+  const d = new Date(t), n = new Date(now == null ? Date.now() : now);
+  const day = x => Math.floor((x.getTime() - x.getTimezoneOffset() * 60000) / 86400000), ago = day(n) - day(d);
+  if (ago <= 0) return 'today';
+  if (ago === 1) return 'yesterday';
+  if (ago < 7) return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()];
+  return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate();
+}
+// The line under a dare nobody has joined yet: "Sent Tuesday by text", or "Made Dec 4" for one from before the tracker.
+function dareLine(f, k, now) {
+  const made = f.made ? `Made ${dareWhen(f.made, now)}` : '';
+  if (k === 'draft') return `${made ? made + '. ' : ''}Not sent yet. Tap to finish it`;
+  if (!f.sent) return made || 'Sent';
+  return `Sent ${dareWhen(f.sent, now)}${DARE_BY[f.via] ? ' ' + DARE_BY[f.via] : ''}`;
+}
+// Its receipt, like the one under a text message. on: the friend opened it. A dare from before the tracker has no
+// open on record either way, so it only says it is waiting.
+function dareSeen(f, now) {
+  if (f.opened) return { t: `Opened ${dareWhen(f.opened, now)}`, on: true };
+  return { t: f.sent ? 'Not opened yet' : 'Waiting for your friend to join', on: false };
+}
+// Repaints one dare's line and receipt where they stand, so a row that is on screen keeps its buttons as they are.
+function paintDare(row, r) {
+  if (!row || !row.isConnected) return;
+  const line = row.querySelector('.mbOpen span'), seenEl = row.querySelector('.mbSeen');
+  if (line) line.textContent = battleLine(r);
+  if (seenEl && !r.to) { const seen = dareSeen(dareFacts(r)); seenEl.textContent = seen.t; seenEl.classList.toggle('on', seen.on); }
+}
 function battleLine(r) {
   const o = r.opp || 'your friend';
   if (r.offer) return `${o} wants a rematch! Tap JOIN`;
@@ -11813,8 +11946,7 @@ function battleLine(r) {
   if (r.k === 'theirs') return `${o}'s turn`;
   if (r.k === 'waiting' && r.to && r.to.answer === 'no') return `${r.to.to} said not now. Send it to someone else?`;
   if (r.k === 'waiting' && r.to) return `Sent to ${r.to.to}. Waiting for them to take it`;
-  if (r.k === 'waiting') return 'Sent. Waiting for your friend to join';
-  if (r.k === 'draft') return 'Not sent yet. Tap to finish it';
+  if (r.k === 'waiting' || r.k === 'draft') return dareLine(dareFacts(r), r.k);
   return 'Finished. Tap to see the result';
 }
 let mbRows = [], mbAsks = '';
@@ -11824,14 +11956,22 @@ function renderBattles() {
   mbAsks = (typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '';
   if (!mbRows.length && !asks) { list.innerHTML = '<div class="mbEmpty">No friend battles yet. Tap NEW BATTLE and it shows up here.</div>'; return; }
   list.innerHTML = asks + mbRows.map(r => {
-    const code = esc(r.s.code), head = r.opp ? `VS ${esc(r.opp)}` : r.to ? `VS ${esc(r.to.to)}` : `NEW BATTLE ${code}`;
+    // A dare is named for the friend it is for. Once they join it shows their own name, with the sender's name for them beside it when the two differ.
+    const who = dareFacts(r).who;
+    const code = esc(r.s.code), head = r.opp ? (who && who !== String(r.opp).toUpperCase() ? `VS ${esc(r.opp)} (${esc(who)})` : `VS ${esc(r.opp)}`) : r.to ? `VS ${esc(r.to.to)}` : who ? `FOR ${esc(who)}` : `NEW BATTLE ${code}`;
     const act = r.offer ? `<button class="pill green mbAct" type="button" data-join="${code}">JOIN</button>`
       : r.k === 'theirs' && !r.m.mm ? `<button class="pill blue mbAct" type="button" data-nudge="${code}">NUDGE</button>`
       : r.k === 'waiting' ? `<button class="pill green mbAct" type="button" data-resend="${code}">SEND AGAIN</button>` : '';
     // Dares nobody joined and finished battles can come off the list. A battle still going stays, so the friend isn't left hanging.
     const drop = !r.offer && (r.k === 'waiting' || r.k === 'draft' || r.k === 'over')
-      ? `<button class="mbDrop" type="button" data-drop="${code}" aria-label="Remove ${esc(r.opp ? 'the battle vs ' + r.opp : 'this dare')} from My Battles" aria-live="polite">✕</button>` : '';
-    return `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${r.offer ? ' mbMine mbOffer' : ''}${freshNudge(r) ? ' mbNudged' : ''}"><button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>${act}${drop}</div>`;
+      ? `<button class="mbDrop" type="button" data-drop="${code}" aria-label="Remove ${esc(r.opp ? 'the battle vs ' + r.opp : who ? 'the dare for ' + who : 'this dare')} from My Battles" aria-live="polite">✕</button>` : '';
+    const open = `<button class="mbOpen" type="button" data-open="${code}"><b>${head}</b><span>${esc(battleLine(r))}</span></button>`;
+    const row = `<div class="mbRow mb${r.k[0].toUpperCase() + r.k.slice(1)}${r.offer ? ' mbMine mbOffer' : ''}${freshNudge(r) ? ' mbNudged' : ''}">${open}`;
+    if (r.k !== 'waiting') return `${row}${act}${drop}</div>`;
+    // A dare nobody has joined is one card: who it is for and when it went on top, its receipt and buttons along the bottom.
+    // One sent straight to a listed player has no link to open, so no receipt.
+    const seen = r.to ? null : dareSeen(dareFacts(r));
+    return `${row}<div class="mbFoot"><span class="mbSeen${seen && seen.on ? ' on' : ''}">${seen ? esc(seen.t) : ''}</span>${act}${drop}</div></div>`;
   }).join('');
 }
 async function openBattles() {
@@ -12243,7 +12383,8 @@ $('myBattles').addEventListener('keydown', e => {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 $('mbList').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const seenTap = e.target.closest('.mbSeen');   // the receipt is part of the dare's card: a tap on it opens the dare
+  const b = e.target.closest('button') || (seenTap && seenTap.closest('.mbRow').querySelector('.mbOpen')); if (!b) return;
   if (b.dataset.open) return openBattle(b.dataset.open);
   if (b.dataset.join) return openBattle(b.dataset.join, true);
   if (b.dataset.drop) return dropBattle(b);
@@ -12251,7 +12392,15 @@ $('mbList').addEventListener('click', async e => {
   if (!r) return;
   const typed = ($('nameInput').value || '').trim().slice(0, 16), named = myName() !== 'PLAYER' && typed;
   if (b.dataset.resend) {
-    ShareSheet.open({ title: 'Tree Battle challenge', text: `${named ? typed : 'A friend'} challenged you to Tree Battle! Tap to play free (code ${r.s.code}):`, url: inviteLink(r.s.code), subject: 'Tree Battle challenge', kind: 'invite' });
+    const g = Object.assign(new RemoteGame(), { seat: 'A', token: r.s.token, match: { code: r.s.code } }), who = dareFacts(r).who, row = b.closest('.mbRow');
+    // It counts as sent again when a share button is tapped, not when this menu opens. The row says so at once.
+    const sentAgain = ch => {
+      const via = DARE_VIA[ch]; if (!via || r.s.seat !== 'A' || !r.s.token) return;
+      g.trackSent(null, via, true);
+      if (r.m) { r.m.sent_at = new Date().toISOString(); r.m.sent_via = via; }
+      paintDare(row, r);
+    };
+    ShareSheet.open({ title: 'Tree Battle challenge', text: `${who ? who + ', ' : ''}${named ? typed : 'A friend'} challenged you to Tree Battle! Tap to play free (code ${r.s.code}):`, url: inviteLink(r.s.code), subject: 'Tree Battle challenge', kind: 'invite', onShare: sentAgain });
     return;
   }
   // A nudge shows in their game and sends them a notification; with no notification on its way, it hands this player a text too.
@@ -12999,8 +13148,11 @@ var Profile = (() => {
     if (!cred) { extras = out; paintStatus(); }
     return out;
   }
+  // The dare tracker's facts come along (only the sender's rows carry them), so a dare brought back from
+  // My Battles, or onto another phone, still knows who it is for and when it went out.
   const asLocal = x => Object.assign({ code: x.code, seat: x.seat, token: x.token, pieces: (x.state && Array.isArray(x.state.pieces)) ? x.state.pieces : null },
-    x.state && typeof x.state.sent === 'boolean' ? { sent: x.state.sent } : {});
+    x.state && typeof x.state.sent === 'boolean' ? { sent: x.state.sent } : {},
+    x.for ? { for: x.for } : {}, x.sent_at ? { sentAt: x.sent_at } : {}, x.sent_via ? { via: x.sent_via } : {});
   const seatWent = x => !!(x.state && (x.state.sent === true || (x.state.sent === undefined && x.a_ready)));
   // The match to bring back when this device holds none: the newest one still going that a friend
   // joined or that was sent (a dare that never went out stays put).
