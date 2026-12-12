@@ -152,6 +152,8 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .holiPick.slim .hpOpt{flex-direction:row;justify-content:center;gap:5px;padding:4px 6px;border-radius:12px}
 .holiPick.slim .hpOpt .hpIco{width:30px;height:22px;flex:none}
 .holiPick.slim .hpOpt b{font-size:12px}
+/* In a slim pill the name sits beside the picture and reaches the corner, so the picked dot hangs off the corner there. */
+.holiPick.slim .hpOpt[aria-checked="true"]::after{top:-6px;right:-6px;width:13px;height:13px}
 .mode.lights{background:linear-gradient(180deg,#123274,#06132f);box-shadow:inset 0 0 0 2px #dbe6f7,0 5px 0 #030a1c}
 .mode.lights.kw{background:linear-gradient(180deg,#5a1a10,#2a0a08);box-shadow:inset 0 0 0 2px #e8b24a,0 5px 0 #1a0504}
 .mode.lights .mArt{display:grid;place-items:center;padding:6px 4px}
@@ -327,6 +329,23 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .ivAim .grid div.on svg{width:90%;height:90%;animation:ivBob 1s ease-in-out infinite}
 @keyframes ivBob{50%{transform:translateY(-8%) scale(1.06)}}
 .ivBtns{display:grid;gap:8px;margin-top:12px}
+/* The way forward stays on screen. On a phone a tall card, or the decorate screen, used to push its main button
+   below the bottom edge of the screen. The button is pinned there now and the rest scrolls behind it. */
+.goPin{position:sticky;bottom:0;z-index:8;display:grid;gap:8px}
+.ivWrap .goPin{margin:12px -14px 0;padding:16px 14px max(10px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(8,22,52,0),rgba(8,22,52,.94) 16px,#081634 34px)}
+.ivWrap .goPin+.ivBtns{margin-top:0}
+.ivWrap>.goPin:last-child{margin-bottom:-18px;padding-bottom:max(18px,env(safe-area-inset-bottom));border-radius:0 0 18px 18px}
+#decGo{margin:auto -10px calc(-10px - env(safe-area-inset-bottom));padding:16px 10px calc(10px + env(safe-area-inset-bottom))}
+/* The night-sky strip behind it is drawn separately. On a phone it runs to the bottom edge of the screen;
+   on a wide screen its sides and its foot melt into the sky, since the button can rest in the middle of the page there. */
+#decGo::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(11,28,60,0),rgba(11,28,60,.92) 16px,rgba(11,28,60,.97))}
+@media (min-width:700px){
+  #decGo{margin-top:-6px}
+  #decGo::before{inset:0 -70px;background:linear-gradient(180deg,rgba(11,28,60,0),rgba(11,28,60,.92) 16px,rgba(11,28,60,.92) calc(100% - 16px),rgba(11,28,60,0));
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent);mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent)}
+}
+/* The challenge card's last step lays out as part of the card itself, so its button can pin anywhere on the card. */
+#ivAccept{display:contents}
 .ivFine{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.35}
 .iabTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:7px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
 .keepTip{font-size:13px;font-weight:700;color:#bfe3ff;background:rgba(10,30,70,.55);border:1px solid rgba(191,227,255,.28);border-radius:10px;padding:8px 10px 10px;margin:0 0 10px;line-height:1.35;text-align:center}
@@ -387,6 +406,8 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .ribbon.them{bottom:auto;top:-12px;font-size:14px;padding:3px 14px;background:linear-gradient(180deg,#5b8fd8,#2a5aa8);box-shadow:0 3px 0 #10306a}
 /* A long name ("GRANDMA ROSE'S Tree") steps down a size, and never runs wider than the board. */
 .ribbon{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* A name ribbon hangs over the edge of its tree. It is only a label, so a tap on it goes through to the spot underneath. */
+.ribbon{pointer-events:none}
 .ribbon.long{font-size:13px;padding:4px 12px}
 .ribbon.them.long{font-size:12px;padding:3px 10px}
 .nudgeBtn{font-size:14px;padding:6px 12px;flex:none}
@@ -663,6 +684,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
   #decorate{grid-template-areas:"bar bar" "board picker" "board status" "board row" "board ready" "board share";grid-template-rows:auto auto auto auto auto 1fr}
   #decorate>.field{grid-area:board;align-self:start;margin-top:14px!important}
   #picker{grid-area:picker;margin-top:14px}#decStatus{grid-area:status}#decorate>.row{grid-area:row}#btnReady{grid-area:ready}#btnShare{grid-area:share;align-self:start}
+  #decGo{display:contents}#decGo::before{content:none}
 }
 @media (min-width:1100px) and (min-height:560px){
   body[data-screen="lobby"] .app{max-width:none;padding-left:calc(58vw + 24px);padding-right:24px}
@@ -2103,8 +2125,10 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="pill ghost" id="btnAuto" type="button">SHUFFLE</button>
       <button class="pill ghost" id="btnClear" type="button">CLEAR</button>
     </div>
-    <button class="pill green big" id="btnReady" type="button" disabled>READY!</button>
-    <button class="pill blue" id="btnShare" type="button" hidden>SEND CHALLENGE</button>
+    <div class="goPin" id="decGo">
+      <button class="pill green big" id="btnReady" type="button" disabled>READY!</button>
+      <button class="pill blue" id="btnShare" type="button" hidden>SEND CHALLENGE</button>
+    </div>
   </section>
 
   <!-- BATTLE -->
@@ -2237,7 +2261,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="ivSub" id="kitSub"></div>
     <ul class="kitList" id="kitList"></ul>
     <div class="kitTip">Tap a weapon, then tap a spot on their tree.</div>
-    <div class="ivBtns"><button class="pill green big" id="kitGo" type="button">LET'S BATTLE!</button></div>
+    <div class="goPin"><button class="pill green big" id="kitGo" type="button">LET'S BATTLE!</button></div>
   </div>
 </div>
 <div class="overlay" id="battleSheet" role="dialog" aria-modal="true" aria-labelledby="bsHead">
@@ -2287,8 +2311,8 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <textarea class="ivNote" id="ivNote" maxlength="140" rows="3"></textarea>
     <div class="ivCount" id="ivCount">0/140</div>
     <div class="ivFine" id="ivHonest"></div>
+    <div class="goPin"><button class="pill green big" id="ivSend" type="button">SEND IT!</button></div>
     <div class="ivBtns">
-      <button class="pill green big" id="ivSend" type="button">SEND IT!</button>
       <button class="pill ghost" id="ivCopy" type="button">COPY THE INVITE</button>
       <button class="linkBtn" id="ivMakeClose" type="button">Not now</button>
     </div>
@@ -2301,14 +2325,12 @@ html.st-lock,html.st-lock body{overflow:hidden}
     <div class="iabTip" hidden>Tip: open this in Safari or Chrome so your match stays saved. Tap ••• then Open in browser.</div>
     <div id="ivOpenBody"></div>
     <div id="ivAccept" class="ivHide">
-      <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b><span id="ivGiftTx">Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></span></div>
       <div class="ivLab">Your name</div>
       <input class="nameIn" id="ivName" maxlength="16" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
+      <div class="ivGift"><span id="ivGiftIco"></span><span><b>Same weapons for both of you</b><span id="ivGiftTx">Snowballs, Tinsel, Wreath, Firework and a Snowball Blaster each. Land 3 hits in a row to call Santa.</span></span></div>
       <div class="ivTheirs" id="ivTheirs" hidden></div><div class="holiPick" id="holiPickIv" role="radiogroup" aria-label="Pick how you battle"><span class="hpQ">Pick how you battle</span><div class="hpRow"><button type="button" class="hpOpt" data-theme="tree" role="radio" aria-checked="true"><span class="hpIco" aria-hidden="true"></span><b>Christmas Tree</b></button><button type="button" class="hpOpt" data-theme="hanukkah" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Hanukkah</b></button><button type="button" class="hpOpt" data-theme="kwanzaa" role="radio" aria-checked="false"><span class="hpIco" aria-hidden="true"></span><b>Kwanzaa</b></button></div></div>
-      <div class="ivBtns">
-        <button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button>
-        <button class="linkBtn" id="ivOpenClose" type="button">Not now</button>
-      </div>
+      <div class="goPin"><button class="pill green big" id="ivGo" type="button">ACCEPT THE CHALLENGE</button></div>
+      <div class="ivBtns"><button class="linkBtn" id="ivOpenClose" type="button">Not now</button></div>
     </div>
   </div>
 </div>
@@ -4283,7 +4305,7 @@ const Iv2 = (() => {
     body.innerHTML = '';
     const stage = el('div', 'iv2Stage iv2-' + st.kind, body); stage.id = 'ivStage';
     const hint = el('div', 'iv2Hint', body);
-    const next = el('div', 'ivBtns ivHide', body); next.id = 'ivNext';
+    const next = el('div', 'ivBtns goPin ivHide', body); next.id = 'ivNext';
     const see = el('button', 'pill blue', next); see.id = 'ivSeeTree'; see.type = 'button'; see.textContent = `SEE ${from}'S TREE ▶`;
     see.onclick = () => { cleanupHit(); if (hooks.montage) hooks.montage(from); else console.warn('iv2: no montage hook'); };
     const later = el('button', 'linkBtn iv2Later', body); later.type = 'button'; later.textContent = 'Not now'; later.onclick = close;
