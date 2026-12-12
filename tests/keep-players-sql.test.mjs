@@ -159,3 +159,20 @@ test('quick reacts keep to the set, the limits and no push', { skip: !url && 'TB
        '-f', 'supabase/migrations/20261217000000_quick_reacts.sql', '-f', 'supabase/migrations/20261217000000_quick_reacts.sql',
        '-f', 'tests/sql/quick-reacts.test.sql');
 });
+
+test('dare tracker keeps who a dare is for, when it went out and when it was opened', { skip: !url && 'TB_PG_URL is not set' }, () => {
+  const psql = (...args) => execFileSync('psql', ['-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { stdio: 'pipe' });
+  psql('-c', 'drop schema if exists public cascade; create schema public;');
+  psql('-f', 'tests/sql/base.sql', '-f', 'tests/sql/fair-kit.base.sql', '-f', 'supabase/migrations/20261205000000_keep_players.sql');
+  psql('-c', 'alter default privileges in schema public grant execute on functions to anon, authenticated; alter default privileges in schema public grant all on tables to anon, authenticated;');
+  // Every earlier change first, then the new migration twice (it must be safe to run again).
+  psql('-f', 'supabase/migrations/20261209000000_notes.sql',
+       '-f', 'supabase/migrations/20261210000000_nudge_inapp.sql', '-f', 'supabase/migrations/20261211000000_push_test.sql',
+       '-f', 'supabase/migrations/20261212000000_holiday_modes.sql', '-f', 'supabase/migrations/20261213000000_battle_lobby.sql',
+       '-f', 'supabase/migrations/20261214000000_turn_reminder.sql', '-f', 'supabase/migrations/20261215000000_comeback_alerts.sql',
+       '-f', 'supabase/migrations/20261216000000_nudge_reminder.sql', '-f', 'supabase/migrations/20261217000000_quick_reacts.sql',
+       '-f', 'supabase/migrations/20261218000000_dare_tracker.sql', '-f', 'supabase/migrations/20261218000000_dare_tracker.sql',
+       '-f', 'tests/sql/dare-tracker.test.sql');
+  // The battles list still passes its own checks with the new fields on it.
+  psql('-f', 'tests/sql/keep-players.test.sql');
+});
