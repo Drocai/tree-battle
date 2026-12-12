@@ -197,8 +197,10 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .slot .lab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:10.5px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
 .slot.on{border-color:#ffe28a;box-shadow:0 0 0 2px rgba(255,226,138,.6),0 0 18px rgba(255,214,107,.75);background:radial-gradient(circle at 50% 35%,#3fa060,#14532d 75%)}
 .slot.off{filter:grayscale(.85) brightness(.6);cursor:not-allowed}
-.slot.ready{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 2px rgba(255,226,138,.7),0 0 22px rgba(255,214,107,.9)}}
+.slot.ready::before,.slot.try::before{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;opacity:0;animation:glowBeat 1.2s ease-in-out infinite}
+.slot.ready::before{box-shadow:0 0 0 2px rgba(255,226,138,.7),0 0 22px rgba(255,214,107,.9)}
+/* A glow that breathes: the whole glow is painted once on its own layer and only its opacity moves, so nothing is repainted. */
+@keyframes glowBeat{50%{opacity:1}}
 .tipRow{display:flex;align-items:center;gap:8px;margin-top:4px}.tipRow .tip{flex:1;margin-top:0}
 #decBox .cell{cursor:pointer}
 .tip{min-height:16px;text-align:center;font-size:14px;font-weight:800;color:#ffe9a8;margin-top:6px;padding:0 6px}
@@ -214,7 +216,6 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 .pill.ghost{color:#fff;background-color:#0d2042;background-image:linear-gradient(#0d2042,#0d2042),linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12);background-origin:padding-box,border-box;background-clip:padding-box,border-box;font-size:15px;padding:8px 12px;box-shadow:0 3px 0 rgba(0,0,0,.4)}
 .pill.big{font-size:23px;padding:13px 20px}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
 /* lobby */
 .lvl{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:20px;color:#3a2000;background:radial-gradient(circle at 35% 30%,#fff6c8,#f3c440 55%,#a86a0c);border:2px solid #fff1b0}
@@ -230,7 +231,6 @@ html.tb-framed body{overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling
 @keyframes wig{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(10deg)}30%{transform:rotate(0)}}
 .nameIn{width:100%;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,214,107,.45);background:rgba(4,14,34,.6);color:#fff;outline:none;font:inherit;font-weight:900;font-size:16px;letter-spacing:.6px;text-transform:uppercase}
 .nameIn:focus{border-color:var(--gold)}
-.lab2{font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:0 0 4px 4px}
 .how{font-size:12.5px;color:var(--muted);text-align:center;line-height:1.4;padding:0 8px}
 .set{font-size:11px;font-weight:900;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,214,107,.4);background:rgba(4,14,34,.5);cursor:pointer;color:#fff}
 .set.on{background:linear-gradient(180deg,#ffe28a,#e2a93a);color:#3a2000}
@@ -303,7 +303,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .vic .fire{height:96px;margin-top:4px}
 .vic .fire svg{width:100%;height:100%;display:block}
 .linkBtn{background:none;border:0;color:var(--muted);font-weight:900;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 10px}
-@media (prefers-reduced-motion:reduce){.shake,.banner.show,.slot.ready,.giftBtn.has svg,.boardBox.attacked{animation:none}.banner.show{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.shake,.banner.show,.slot.ready::before,.giftBtn.has svg,.boardBox.attacked{animation:none}.banner.show{opacity:1;transform:none}}
 /* ---------- invites ---------- */
 .ivWrap{position:relative;margin:auto;width:min(94vw,420px);padding:14px 14px 18px;border-radius:22px;text-align:center;border:4px solid transparent;
   background:radial-gradient(500px 320px at 50% 0%,#1f4a8a,#10275a 60%,#081634) padding-box,linear-gradient(180deg,#fff1b0,#e2ad3a 45%,#8a5a12) border-box;box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--snow)}
@@ -379,13 +379,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 #lobbyKeep{max-width:420px;margin:8px auto 0}
 .ivStage{position:relative;width:min(80vw,320px);aspect-ratio:10/11;margin:0 auto;perspective:1200px;cursor:pointer;border-radius:18px}
 .ivStage>*{position:absolute;inset:0}
-.ivTapHint{position:absolute;left:0;right:0;bottom:-2px;inset:auto 0 -2px 0;font-family:var(--disp);color:#fff;font-size:18px;text-shadow:0 2px 0 #000;animation:ivPulse 1.2s ease-in-out infinite;pointer-events:none}
 @keyframes ivPulse{50%{transform:scale(1.08);opacity:.75}}
-.noteTxt{font-family:'Nunito',system-ui,sans-serif;font-weight:800;font-style:italic;font-size:clamp(16px,4.6vw,19px);line-height:1.32;white-space:pre-wrap;overflow-wrap:anywhere}
-.noteFrom{font-family:var(--disp);margin-top:10px;font-size:18px;color:#a5122b}
-.noteKind{font-family:var(--disp);font-size:14px;color:#1d7a32;margin-bottom:8px}
-.ivTag{position:absolute;left:12%;right:12%;top:18%;padding:14px 14px 12px;background:linear-gradient(170deg,#fffaf0,#f1e2c0);border-radius:14px;box-shadow:inset 0 0 0 3px #e9c15a,0 10px 30px rgba(0,0,0,.5);color:#3a2410;opacity:0;transform:translateY(40%) scale(.6);transition:transform .8s cubic-bezier(.2,.9,.3,1.3) .35s,opacity .5s .35s;inset:18% 12% auto 12%}
-.open .ivTag,.ivTag.show{opacity:1;transform:none}
 .ivMont{position:relative;width:min(80vw,320px);aspect-ratio:1;margin:0 auto;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#1c3d78,#0a1838)}
 .ivMont>*{position:absolute;inset:0}
 .ivMont .treeL{transform:translateY(105%);transition:transform 1s cubic-bezier(.2,.9,.3,1.1)}
@@ -411,9 +405,8 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .ribbon.long{font-size:13px;padding:4px 12px}
 .ribbon.them.long{font-size:12px;padding:3px 10px}
 .nudgeBtn{font-size:14px;padding:6px 12px;flex:none}
-.board.teach .cell.open[data-k="3,4"],.board.teach .cell.open[data-k="4,3"]{animation:teachPulse 1s ease-in-out infinite}
-@keyframes teachPulse{50%{background:rgba(255,214,107,.55);box-shadow:inset 0 0 0 3px #ffd66b}}
-@media (prefers-reduced-motion:reduce){.board.teach .cell.open{animation:none!important}}
+.board.teach .cell.open[data-k="3,4"]::before,.board.teach .cell.open[data-k="4,3"]::before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(170,157,77,.85);box-shadow:inset 0 0 0 3px #ffd66b;opacity:0;animation:glowBeat 1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.board.teach .cell.open::before{animation:none!important}}
 .joinRow{display:grid;grid-template-columns:1fr auto;gap:8px}.joinRow .pill{padding-inline:22px}
 .shotClock{--p:1;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:conic-gradient(#ffd66b calc(var(--p)*360deg),rgba(255,255,255,.15) 0);box-shadow:0 2px 0 #7a4a08}
 .shotClock span{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#0b1a3a;color:#fff;font-family:var(--disp);font-size:24px}
@@ -458,7 +451,6 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .wMove{font-size:13px;font-weight:800;color:var(--muted);text-align:center}
 .wMove summary{cursor:pointer;text-decoration:underline;padding:6px}
 .wMove p{margin:4px 6px 8px}
-.shareRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.shareRow .pill{flex:1 1 140px}
 .vStreak{margin:8px auto 0;display:inline-block;padding:4px 14px;border-radius:999px;font-family:var(--disp);font-size:18px;color:#3a2000;background:linear-gradient(180deg,#fff1b8,#ffc93c)}
 .vNext{margin:10px 26px 0;text-align:left}
 .vNextLab{font-size:14px;font-weight:900;color:#ffe9a8;margin-bottom:5px}
@@ -481,10 +473,10 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .kitList span{display:block;font-size:15px;font-weight:700;color:#f4f8ff;line-height:1.3}
 .kitTip{font-size:16px;font-weight:900;color:#9cf0b8;margin:10px 0 4px}
 .mini-btn.kitHelp{font-family:var(--disp);font-size:20px;line-height:1;padding-top:3px}
-.slot.try{border-color:#9cf0b8;animation:tryGlow 1.1s ease-in-out infinite}
+.slot.try{border-color:#9cf0b8}
+.slot.try::before{box-shadow:0 0 0 4px rgba(156,240,184,.55),0 0 22px rgba(156,240,184,.8);animation-duration:1.1s}
 .slot .tryTag{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:999px;font-family:var(--disp);font-size:12px;color:#06331a;background:#9cf0b8;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none;z-index:2}
-@keyframes tryGlow{0%,100%{box-shadow:0 0 0 0 rgba(156,240,184,0)}50%{box-shadow:0 0 0 4px rgba(156,240,184,.55),0 0 22px rgba(156,240,184,.8)}}
-@media (prefers-reduced-motion:reduce){#overlay.show .vic h2,#overlay.show .stars span,.slot.try{animation:none}}
+@media (prefers-reduced-motion:reduce){#overlay.show .vic h2,#overlay.show .stars span,.slot.try::before{animation:none}}
 .pill.resumeTurn{animation:ivPulse 1.2s ease-in-out infinite}
 .rcPic{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:14px;margin:4px 0 10px;background:#0b1a2e;box-shadow:0 4px 0 rgba(0,0,0,.3)}
 .mbList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-height:min(52vh,460px);overflow:auto;padding:2px 2px 4px;text-align:left}
@@ -539,15 +531,11 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .fbLane .fbYou{background:#ffd66b;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 1px 2px #000a);z-index:1}
 .fbLane em{position:absolute;right:-34px;top:-2px;font-style:normal;font-size:11.5px;font-weight:900;color:#fff3c4}
 .fbRow .mbAct{font-size:14px;padding:8px 11px}
-.fbWait{flex:none;font-size:12.5px;font-weight:900;color:var(--muted);text-align:center;line-height:1.2;max-width:74px}
 #friendsBoard .fbList{max-height:min(56vh,480px);overflow:auto;padding:2px}
 @media (prefers-reduced-motion:reduce){.fbRow{transition:none}}
-.advBtn{font-size:17px;padding:9px 14px;position:relative}
 .advBadge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:6px;border-radius:12px;background:var(--gold);color:#5a2a00;font-size:15px;text-shadow:none;padding:0 5px}
-.advBtn.has{animation:ivPulse 1.2s ease-in-out infinite}
 .vic .h2h{font-family:var(--disp);font-size:22px;color:var(--gold);margin-top:2px}
 .vic .advNote{font-size:14px;color:#fff3c4;min-height:0}
-@media (prefers-reduced-motion:reduce){.advBtn.has{animation:none!important}}
 
 
 /* ===== home: painted battle stage, title lockup, guided modes ===== */
@@ -9284,22 +9272,81 @@ function sizeBoards() {
 addEventListener('resize', () => sizeBoards());
 LANDSCAPE.addEventListener('change', () => sizeBoards());
 
-/* snowfall */
+/* Pop-up screens cover the page: most with a dark, blurred backdrop, two with one you can't see through at all.
+   Whatever moves behind one can't be seen, and behind a blurred one it makes the phone blur the whole screen
+   again on every frame. The background animations ask here and rest while one is open.
+   The page is looked at 4 times a second at most, however often is() is asked. */
+const Cover = (() => {
+  // Every such screen, written the way it reads while it is open (a test keeps this list complete).
+  const OPEN = '.overlay.show,.lk-ov.show,.lk-rv.show,.mmOv.show,.sa-ov.show,.dfOv.show,.st-ov.show,.rd-ov.show,.sg-map.sg-show,.pfOv.pfShow,.shWrap:not([hidden]),.mmSheetOv,.st-pickOv';
+  const subs = []; let at = -1e9, on = false, rested = [];
+  // Read from the markup alone. Asking an element for its size would make the phone measure the page again each time.
+  const look = () => !!document.querySelector(OPEN);
+  // Only the page's own animations that loop for ever (glows, bobbing): nothing in the game waits for one of those to end.
+  const loops = a => { try { return a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity; } catch (e) { console.warn('Cover: could not read an animation', e); return false; } };
+  const hush = list => { for (const a of list) if (!rested.includes(a) && loops(a)) { a.pause(); rested.push(a); } };
+  // One that starts while the pop-up is open (a friend's move redraws the weapon shelf) rests as well.
+  function late(e) {
+    const app = document.querySelector('.app'), t = e.target;
+    if (app && t && t.getAnimations && app.contains(t)) hush(t.getAnimations({ subtree: true }));
+  }
+  function rest() {
+    const app = document.querySelector('.app'); if (!app || !document.getAnimations) return;
+    hush(document.getAnimations().filter(a => a.effect && a.effect.target && app.contains(a.effect.target)));
+    document.addEventListener('animationstart', late, true);
+  }
+  function wake() {
+    document.removeEventListener('animationstart', late, true);
+    for (const a of rested) if (a.playState === 'paused') a.play();   // one whose element has left the page since stays stopped
+    rested = [];
+  }
+  function is() {
+    const t = performance.now(); if (t - at < 250) return on;
+    const was = on; at = t; on = look();
+    if (on && !was) rest();
+    if (was && !on) { wake(); for (const f of subs) { try { f(); } catch (e) { console.warn('Cover: a wake-up call failed', e); } } }
+    return on;
+  }
+  // Under reduced motion the snow and the home scene stand still and never ask. Cover then keeps its own slow
+  // watch, so the few things that still loop (a waiting turn's pulse) rest behind a pop-up all the same.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!document.hidden) is(); }, 500);
+  return { is, onClear: f => { subs.push(f); } };
+})();
+
+/* snowfall: drawn about 30 times a second on any screen, and only while it can be seen */
 (() => {
-  const cv = $('snow'), cx = cv.getContext('2d'); let fl = [];
+  const cv = $('snow'), cx = cv.getContext('2d'); let fl = [], W = 0, H = 0;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function rs() {
-    const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d;
-    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; cx.setTransform(d, 0, 0, d, 0, 0);
-    const n = Math.min(120, Math.floor(innerWidth * .25));
-    fl = Array.from({ length: n }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: .8 + Math.random() * 2.4, v: .3 + Math.random() * 1.1, d: Math.random() * 6.28 }));
+    // Twice the screen's own dots is plenty for soft flakes; three times only costs more to clear on every frame.
+    const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, n = Math.min(120, Math.floor(w * .25));
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cx.setTransform(d, 0, 0, d, 0, 0);
+    // A new width deals the flakes again. A new height alone (the address bar sliding away) leaves them where they are.
+    if (w !== W || fl.length !== n) fl = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: .8 + Math.random() * 2.4, v: .3 + Math.random() * 1.1, d: Math.random() * 6.28 }));
+    W = w; H = h; draw();
   }
-  function loop() {
-    cx.clearRect(0, 0, innerWidth, innerHeight); cx.fillStyle = 'rgba(255,255,255,.85)';
-    for (const p of fl) { if (!reduce) { p.y += p.v; p.x += Math.sin(p.d) * .3; p.d += .01; } if (p.y > innerHeight + 6) { p.y = -6; p.x = Math.random() * innerWidth; } cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill(); }
-    requestAnimationFrame(loop);
+  function draw() {   // every flake in one shape, filled once
+    cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(255,255,255,.85)'; cx.beginPath();
+    for (const p of fl) { cx.moveTo(p.x + p.r, p.y); cx.arc(p.x, p.y, p.r, 0, 6.283); }
+    cx.fill();
   }
-  addEventListener('resize', rs); rs(); loop();
+  let last = 0, timer = 0, raf = 0;
+  function step(now) {
+    raf = 0;
+    // k: how many 60ths of a second went by. The snow falls at one speed whether the screen runs at 60 or 120.
+    const k = last ? Math.min(6, (now - last) / 16.667) : 1; last = now;
+    for (const p of fl) { p.y += p.v * k; p.x += Math.sin(p.d) * .3 * k; p.d += .01 * k; if (p.y > H + 6) { p.y = -6; p.x = Math.random() * W; } }
+    draw(); next();
+  }
+  function next() {
+    clearTimeout(timer); if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (reduce || document.hidden) { last = 0; return; }                    // a still picture, or nobody is looking
+    if (Cover.is()) { last = 0; timer = setTimeout(next, 250); return; }    // hidden behind a pop-up: look again shortly
+    timer = setTimeout(() => { raf = requestAnimationFrame(step); }, 26);   // the next frame at least 26 ms on: 30 a second
+  }
+  addEventListener('resize', rs); document.addEventListener('visibilitychange', next);
+  rs(); next();
 })();
 
 /* ---------- helpers ---------- */
@@ -9706,7 +9753,10 @@ const HeroScene = (() => {
     for (const p of shards) { p.age += dt; p.vy += 520 * s * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.fillStyle = p.c || '#fff'; ctx.globalAlpha = Math.max(0, 1 - p.age / p.life); ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
     ctx.globalAlpha = 1; shards = shards.filter(p => p.age < p.life);
   }
-  const live = () => ok && !document.hidden && !$('lobby').hidden && !reduce;
+  // Scrolled out of sight, the home scene rests; it picks up as soon as any of it is back on screen.
+  let inView = true;
+  if (typeof IntersectionObserver === 'function') new IntersectionObserver(es => { inView = es[es.length - 1].isIntersecting; if (inView) wake(); }).observe(stage);
+  const live = () => ok && inView && !document.hidden && !$('lobby').hidden && !reduce && !Cover.is();
   function loop(now) {
     raf = 0; if (!live()) return;
     const dt = Math.min(.05, last ? (now - last) / 1000 : .016);
@@ -9734,6 +9784,7 @@ const HeroScene = (() => {
     if (!raf) { last = 0; raf = requestAnimationFrame(loop); }
   }
   document.addEventListener('visibilitychange', wake);
+  Cover.onClear(wake);   // it rests behind a pop-up screen and picks up when that closes
   // Phones only repaint on a width change, so the address bar sliding away doesn't cost a repaint.
   // The big-screen home is as tall as the window, so there a height change repaints too.
   const tall = matchMedia('(min-width:1100px) and (min-height:560px)');
@@ -9769,7 +9820,6 @@ const HeroScene = (() => {
     get look() { return { ...look }; },
   };
 })();
-HeroScene.rebuild();
 const LEVEL_XP = 500;
 function renderProfile() {
   const p = profile(), lv = Math.floor(p.xp / LEVEL_XP) + 1, into = p.xp % LEVEL_XP;
@@ -9796,7 +9846,7 @@ function lockerLook() {
   lockerCard();
 }
 Cosmetics.onChange(e => { renderProfile(); if (e.type === 'equip' || e.type === 'grant') lockerLook(); });
-lockerLook();
+lockerLook();   // the first painting of the home scene, in the player's own look (it used to be painted once before this, in the stock look, and thrown away)
 function goLobby() {
   if (game && game.stop) game.stop();
   if (typeof Reacts !== 'undefined') Reacts.leave();
@@ -10279,10 +10329,6 @@ function nudgeLink(code) { const l = inviteLink(code); return l ? l + '?n=1' : '
 function isNudgeLink(code) {
   try { const m = /^\/i\/([A-Za-z0-9-]{8,9})\/?$/.exec(location.pathname); return !!m && sameCode(m[1], code) && new URLSearchParams(location.search).get('n') === '1'; }
   catch (e) { console.warn('TB link check failed', e); return false; }
-}
-function inviteText(code) {
-  const link = inviteLink(code);
-  return link ? `I decorated my tree. Think you can find my ornaments? Play Tree Battle with me: ${link} (code ${code})` : `Tree Battle! Join my match with code ${code}`;
 }
 $('btnShare').onclick = () => { if (!(typeof MM !== 'undefined' && MM.isRandom())) openMaker(); };
 function goDecorate() { setScreen('decorate'); renderDecorate(); }
