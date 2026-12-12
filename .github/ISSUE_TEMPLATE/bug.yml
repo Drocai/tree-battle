@@ -7,8 +7,19 @@ body:
     attributes:
       label: Which game?
       options: [Tree Battle, RNGERS]
+      default: 0
     validations:
       required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you playing?
+      options:
+        - tree-battle.netlify.app in a browser
+        - Installed on the home screen
+        - itch.io page
+        - Inside Facebook, Instagram or TikTok
+        - Not sure
   - type: textarea
     id: what
     attributes:
@@ -20,7 +31,12 @@ body:
     id: device
     attributes:
       label: Phone or browser
-      placeholder: e.g. iPhone 13, Safari
+      placeholder: e.g. iPhone 13, Chrome
+  - type: input
+    id: when
+    attributes:
+      label: When (date and rough time)
+      placeholder: e.g. Dec 11 around 8 PM ET
   - type: markdown
     attributes:
       value: "Please don't post invite codes, transfer codes or anyone's real name here."

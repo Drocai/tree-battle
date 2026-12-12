@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest something new for Tree Battle or RNGERS
+labels: [feature]
+body:
+  - type: dropdown
+    id: game
+    attributes:
+      label: Which game?
+      options: [Tree Battle, RNGERS]
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+      description: Short is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter?
+      description: Who it helps, and what it gets them (more battles finished, players coming back, money).

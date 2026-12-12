@@ -1,0 +1,26 @@
+name: Player feedback
+description: Log what a player said or did (a complaint, a drop-off, a request)
+labels: [player-feedback]
+body:
+  - type: input
+    id: who
+    attributes:
+      label: Player
+      description: In-game name only. No real names, codes or contact details.
+      placeholder: e.g. GIGI
+  - type: textarea
+    id: what
+    attributes:
+      label: What they said or did
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where it came from
+      options: [In person or phone, Text or message, itch.io comment, Game data, Other]
+  - type: textarea
+    id: next
+    attributes:
+      label: What would fix it
+      description: Optional.
