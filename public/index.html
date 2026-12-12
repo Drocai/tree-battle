@@ -276,7 +276,7 @@ body[data-screen="battle"] .toast.show{transform:translateX(-50%) translateY(0)}
 .rewards svg{width:48px;height:48px}
 .vstats{font-size:12.5px;font-weight:800;color:var(--muted);margin-top:8px}
 .vbtns{display:grid;gap:12px;padding:14px 26px 8px}
-.vDare{display:grid;gap:5px}.vDare[hidden]{display:none}.vDareSub{font-size:12.5px;font-weight:800;color:var(--muted)}
+.vDare{display:grid;gap:5px}.vDare[hidden]{display:none}.vRate{display:grid;gap:5px}.vRate[hidden]{display:none}.vDareSub{font-size:12.5px;font-weight:800;color:var(--muted)}
 #battleSheet{z-index:55}
 .bsWrap{max-width:440px}
 .bsSec{margin:12px 0 0;text-align:left}
@@ -2169,6 +2169,7 @@ html.st-lock,html.st-lock body{overflow:hidden}
       <button class="pill blue big" id="btnShareResult" type="button">SHARE</button>
       <div class="vDare" id="vDare" hidden><button class="pill red" id="btnDareResult" type="button">BATTLE A FRIEND</button><div class="vDareSub">Send your tree. See if they can knock it down.</div></div>
       <div class="vReact" id="vReact" hidden><button class="pill green" id="vReactGG" type="button">GOOD GAME!</button><button class="mini-btn rxBtn" id="vReactMore" type="button" aria-label="More quick reacts" title="More quick reacts"></button></div>
+      <div class="vRate" id="vRate" hidden><a class="pill blue" id="vRateGo" href="https://destroytheworld.itch.io/tree-battle#comments" target="_blank" rel="noopener">RATE TREE BATTLE</a><div class="vDareSub">Liked it? A rating or a comment on itch.io helps other families find it.</div></div>
       <button class="linkBtn" id="btnResultLobby" type="button">Back to lobby</button>
     </div>
     <div class="fire" id="vicFire"></div>
@@ -10529,6 +10530,8 @@ function onMatch(m) {
 /* ---------- result ---------- */
 let lastResult = null;
 let lastTree = null;
+// True only when the game runs inside itch.io's own player frame.
+function onItch() { try { return /(^|\.)itch\.zone$/.test(location.hostname); } catch (e) { console.warn('TB host check failed', e); return false; } }
 function showResult(m) {
   lastResult = m;
   const soloDare = game.kind === 'cpu' && !(window.Saga && Saga.isTrail(game)) && ONLINE && !CFG.PORTAL;
@@ -10558,6 +10561,9 @@ function showResult(m) {
   $('rXp').textContent = view ? 'Already counted' : `+${rew.xp} XP`;
   $('rXp').classList.toggle('done', view);
   $('vic').querySelector('.rewardLab').hidden = view; $('vic').querySelector('.rewards').hidden = view;
+  // Inside itch.io's page (html-classic.itch.zone): after a counted battle, ask for a rating or comment there,
+  // because ratings and comments are what itch shows players when they choose a Christmas game.
+  $('vRate').hidden = view || !onItch();
   $('rCoins').textContent = `×${rew.coins}`; $('rGifts').textContent = `×${rew.gifts}`;
   $('rStats').textContent = `${shots} ${shots === 1 ? 'throw' : 'throws'} · ${acc}% accuracy` + (game.kind === 'cpu' ? ` · ${p.rec.w}-${p.rec.l} vs Frasty` : '');
   $('rH2H').textContent = game.kind === 'online' ? h2hLine(m) : '';
