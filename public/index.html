@@ -8061,7 +8061,7 @@ class RemoteGame {
   static forget(s0) { const s = store.get(LS_ONLINE); if (s && s.code === s0.code && s.token === s0.token) store.del(LS_ONLINE); }
   static async resume() {
     const s = store.get(LS_ONLINE); if (!s || !s.code) return null;
-    const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null, forName: s.for || '', sentAt: s.sentAt || '', sentVia: s.via || '' });
+    const g = new RemoteGame(); Object.assign(g, { seat: s.seat, token: s.token, pieces: s.pieces ? fatPieces(s.pieces) : null, forName: s.for && !Kind.unkind(s.for) ? String(s.for) : '', sentAt: s.sentAt || '', sentVia: s.via || '' });
     let data = null;
     try { data = await g.rpc('tree_get_match', { p_code: s.code, p_token: s.token }); } catch (e) {
       // Only a match that is gone (or a seat that isn't ours) means "nothing to resume". A dropped connection
@@ -10919,7 +10919,7 @@ function openMaker() {
   $('ivMakeCode').textContent = m.code;
   $('ivKeep').hidden = !FRAMED;
   ivMk.style = p.s || 'card'; ivMk.aim = null;
-  $('ivFor').value = game.forName || '';
+  $('ivFor').value = game.forName || ''; ivForEdited = false;
   $('ivNote').value = typeof p.n === 'string' && p.n !== IV_NOTE_OLD ? p.n : '';
   $('ivCount').textContent = `${$('ivNote').value.length}/140`;
   $('ivAimArt').innerHTML = Art.richTree(ivTreeSeed(m.code + 'x'), {});
@@ -10936,7 +10936,8 @@ $('ivAimGrid').addEventListener('click', e => {
 });
 $('ivStyles').addEventListener('click', e => { if (!Iv2.pick(ivMk, e)) return; ivRenderStyles(); ivHonest(); Sound.place(); });
 $('ivNote').addEventListener('input', () => { $('ivCount').textContent = `${$('ivNote').value.length}/140`; });
-$('ivFor').addEventListener('input', ivHonest);
+let ivForEdited = false;   // the player changed the name on this visit to the send screen
+$('ivFor').addEventListener('input', () => { ivForEdited = true; ivHonest(); });
 $('ivMakeClose').onclick = () => $('ivMaker').classList.remove('show');
 // Inside TikTok, Instagram or Facebook a match is saved in that app only, so say how to open a real browser.
 const IN_APP_BROWSER = /FBAN|FBAV|Instagram|musical_ly|TikTok|BytedanceWebview/i.test(navigator.userAgent || '') || /[?&]iab=1(&|$)/.test(location.search); // ?iab=1 previews it
@@ -10954,7 +10955,9 @@ async function ivCommit() {
   }
   prefsSet({ inv: { s: ivMk.style, n: note } });
   await game.setInvite(ivMk.style, note, ivMk.aim);
-  game.forName = who;
+  // A name typed here, or one the player wiped here, is their choice and goes to the server. A box that was
+  // empty and never touched changes nothing: this phone may just not know the name the dare already has.
+  game.forName = who; game.forTyped = ivForEdited || !!who;
   return ivShareText(game.match.code, ivMk.style, myName(), !!ivMk.aim, who);
 }
 $('ivSend').onclick = async () => {
@@ -11597,7 +11600,9 @@ function markInviteSent(via) {
   // Dare tracker: kept on this phone at once, and with the dare on the server, so My Battles can say who, when and how.
   game.sentAt = new Date().toISOString(); if (via) game.sentVia = via;
   game.save();
-  if (game.token && game.seat === 'A' && typeof game.trackSent === 'function') game.trackSent(game.forName == null ? null : game.forName, via || null, !first);
+  // The name goes up only when it was typed on the send screen. Otherwise null leaves the server's name as it is,
+  // so a copy of the dare that doesn't know the name can never wipe it.
+  if (game.token && game.seat === 'A' && typeof game.trackSent === 'function') game.trackSent(game.forTyped ? game.forName || '' : null, via || null, !first);
   if (first) prefsSet({ invSent: (prefsGet().invSent | 0) + 1 });
   if (first && Notes) Notes.moment('dare', true);   // the moment a heads-up is worth asking about
 }
@@ -11844,7 +11849,7 @@ async function battlesHome(force) {
   // My Battles open: a new nudge shows on its row (redrawn only when something changed, so a tapped
   // NUDGED button keeps its state). The row is the alert there, so the banner behind the dialog is skipped.
   if ($('myBattles').classList.contains('show')) {
-    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}${r.k === 'waiting' || r.k === 'draft' ? ':' + battleLine(r) + '/' + dareSeen(dareFacts(r)).t : ''}`).join('|');
+    const sig = list => list.map(r => `${battleKey(r.s.code)}:${r.k}:${freshNudge(r)}:${r.offer ? 1 : 0}:${dareFacts(r).who}${r.k === 'waiting' || r.k === 'draft' ? ':' + battleLine(r) + '/' + dareSeen(dareFacts(r)).t : ''}`).join('|');
     if (sig(rows) + ((typeof Lobby !== 'undefined' && Lobby) ? Lobby.sig() : '') !== sig(mbRows) + mbAsks) { mbRows = rows; renderBattles(); }
     live.forEach(r => { const f = freshNudge(r); if (f) NudgeSeen.tell(r.s.code, r.s.seat, f); });
     TurnSeen.saw(rows);   // the rows on screen are the alert
@@ -11905,6 +11910,13 @@ function dareLine(f, k, now) {
 function dareSeen(f, now) {
   if (f.opened) return { t: `Opened ${dareWhen(f.opened, now)}`, on: true };
   return { t: f.sent ? 'Not opened yet' : 'Waiting for your friend to join', on: false };
+}
+// Repaints one dare's line and receipt where they stand, so a row that is on screen keeps its buttons as they are.
+function paintDare(row, r) {
+  if (!row || !row.isConnected) return;
+  const line = row.querySelector('.mbOpen span'), seenEl = row.querySelector('.mbSeen');
+  if (line) line.textContent = battleLine(r);
+  if (seenEl && !r.to) { const seen = dareSeen(dareFacts(r)); seenEl.textContent = seen.t; seenEl.classList.toggle('on', seen.on); }
 }
 function battleLine(r) {
   const o = r.opp || 'your friend';
@@ -12366,7 +12378,7 @@ $('mbList').addEventListener('click', async e => {
       const via = DARE_VIA[ch]; if (!via || r.s.seat !== 'A' || !r.s.token) return;
       g.trackSent(null, via, true);
       if (r.m) { r.m.sent_at = new Date().toISOString(); r.m.sent_via = via; }
-      const line = row && row.isConnected ? row.querySelector('.mbOpen span') : null; if (line) line.textContent = battleLine(r);
+      paintDare(row, r);
     };
     ShareSheet.open({ title: 'Tree Battle challenge', text: `${who ? who + ', ' : ''}${named ? typed : 'A friend'} challenged you to Tree Battle! Tap to play free (code ${r.s.code}):`, url: inviteLink(r.s.code), subject: 'Tree Battle challenge', kind: 'invite', onShare: sentAgain });
     return;
@@ -13116,8 +13128,11 @@ var Profile = (() => {
     if (!cred) { extras = out; paintStatus(); }
     return out;
   }
+  // The dare tracker's facts come along (only the sender's rows carry them), so a dare brought back from
+  // My Battles, or onto another phone, still knows who it is for and when it went out.
   const asLocal = x => Object.assign({ code: x.code, seat: x.seat, token: x.token, pieces: (x.state && Array.isArray(x.state.pieces)) ? x.state.pieces : null },
-    x.state && typeof x.state.sent === 'boolean' ? { sent: x.state.sent } : {});
+    x.state && typeof x.state.sent === 'boolean' ? { sent: x.state.sent } : {},
+    x.for ? { for: x.for } : {}, x.sent_at ? { sentAt: x.sent_at } : {}, x.sent_via ? { via: x.sent_via } : {});
   const seatWent = x => !!(x.state && (x.state.sent === true || (x.state.sent === undefined && x.a_ready)));
   // The match to bring back when this device holds none: the newest one still going that a friend
   // joined or that was sent (a dare that never went out stays put).

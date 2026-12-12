@@ -95,7 +95,7 @@ test('a dare nobody has joined is one card, with its receipt and buttons along t
   // a tap on the receipt opens the dare, like the rest of its card
   assert.match(game, /const b = e\.target\.closest\('button'\) \|\| \(seenTap && seenTap\.closest\('\.mbRow'\)\.querySelector\('\.mbOpen'\)\); if \(!b\) return;/);
   // the list repaints when a dare's words change, so "Opened today" turns up while My Battles is on screen
-  assert.match(game, /\$\{r\.k === 'waiting' \|\| r\.k === 'draft' \? ':' \+ battleLine\(r\) \+ '\/' \+ dareSeen\(dareFacts\(r\)\)\.t : ''\}`\)\.join\('\|'\);/);
+  assert.match(game, /:\$\{dareFacts\(r\)\.who\}\$\{r\.k === 'waiting' \|\| r\.k === 'draft' \? ':' \+ battleLine\(r\) \+ '\/' \+ dareSeen\(dareFacts\(r\)\)\.t : ''\}`\)\.join\('\|'\);/, 'the name, the line and the receipt');
 });
 
 test('the battles list never runs off the side of the phone, and a long name wraps instead of being cut', () => {
@@ -116,7 +116,23 @@ test('the send screen asks who it is for, first, and the name is checked like a 
   assert.match(game, /if \(lab\) lab\.textContent = `2\. Load your opening /);   // the holiday looks renumber with it
   const commit = pick('async function ivCommit() {', '\n}\n');
   assert.match(commit, /if \(who && Kind\.unkind\(who\)\) \{\n    \$\('ivFor'\)\.focus\(\);/);
-  assert.match(commit, /game\.forName = who;\n  return ivShareText\(game\.match\.code, ivMk\.style, myName\(\), !!ivMk\.aim, who\);/);
+  assert.match(commit, /game\.forName = who; game\.forTyped = ivForEdited \|\| !!who;\n  return ivShareText\(game\.match\.code, ivMk\.style, myName\(\), !!ivMk\.aim, who\);/);
+});
+
+test('a dare brought back from My Battles, or onto another phone, keeps its name, and a phone that never knew it cannot wipe it', () => {
+  // The seat the server hands back carries the tracker's facts into this phone's copy.
+  const asLocal = new Function(pick('  const asLocal = x =>', '\n') .replace('  const asLocal', 'const asLocal') + pick("    x.state && typeof x.state.sent === 'boolean'", ';\n') + 'return asLocal;')();
+  assert.deepEqual(asLocal({ code: 'AAAA-1111', seat: 'A', token: 't', state: { pieces: [], sent: true }, for: 'MOM', sent_at: '2026-12-08T10:00:00Z', sent_via: 'text', opened_at: null }),
+    { code: 'AAAA-1111', seat: 'A', token: 't', pieces: [], sent: true, for: 'MOM', sentAt: '2026-12-08T10:00:00Z', via: 'text' });
+  assert.deepEqual(asLocal({ code: 'BBBB-2222', seat: 'B', token: 't', state: null, for: null, sent_at: null, sent_via: null }),
+    { code: 'BBBB-2222', seat: 'B', token: 't', pieces: null }, "the friend's own copy carries none of it");
+  // and what is saved back to the server for a seat is still only the pieces and the sent flag
+  assert.match(game, /const seatState = s => Object\.assign\(\{ pieces: Array\.isArray\(s\.pieces\) \? s\.pieces : null \}, typeof s\.sent === 'boolean' \? \{ sent: s\.sent \} : \{\}\);/);
+  assert.match(game, /forName: s\.for && !Kind\.unkind\(s\.for\) \? String\(s\.for\) : ''/);
+  // The name goes to the server only when the player typed it (or wiped it) on the send screen. null leaves it alone.
+  assert.match(pick('function markInviteSent(via) {', '\n}\n'), /game\.trackSent\(game\.forTyped \? game\.forName \|\| '' : null, via \|\| null, !first\);/);
+  assert.match(game, /\$\('ivFor'\)\.value = game\.forName \|\| ''; ivForEdited = false;/);
+  assert.match(game, /\$\('ivFor'\)\.addEventListener\('input', \(\) => \{ ivForEdited = true; ivHonest\(\); \}\);/);
 });
 
 test('the words that go out greet the friend by that name, and are unchanged without one', () => {
@@ -130,7 +146,6 @@ test('the words that go out greet the friend by that name, and are unchanged wit
 test('a send is kept with the dare: once when it goes out, again with the button that was tapped', () => {
   const mark = pick('function markInviteSent(via) {', '\n}\n');
   assert.match(mark, /game\.sentAt = new Date\(\)\.toISOString\(\); if \(via\) game\.sentVia = via;/);
-  assert.match(mark, /game\.trackSent\(game\.forName == null \? null : game\.forName, via \|\| null, !first\);/);
   assert.match(game, /kind: 'invite', onShare: dareVia\(game\),\n    \}\);\n    markInviteSent\(\);/);
   assert.match(game, /await navigator\.clipboard\.writeText\(text\); markInviteSent\('copy'\);/);
   // every share button has a plain name for how it went
@@ -142,8 +157,17 @@ test('SEND AGAIN counts when a share button is tapped, not when its menu opens',
   assert.match(again, /const sentAgain = ch => \{\n      const via = DARE_VIA\[ch\]; if \(!via \|\| r\.s\.seat !== 'A' \|\| !r\.s\.token\) return;\n      g\.trackSent\(null, via, true\);/);
   assert.match(again, /kind: 'invite', onShare: sentAgain \}\);\n    return;/);
   assert.equal(again.split('trackSent(').length - 1, 1, 'nothing is saved just for opening the menu');
-  // the row says so at once, without waiting for the server
-  assert.match(again, /if \(line\) line\.textContent = battleLine\(r\);/);
+  // the row says so at once, without waiting for the server: its line and its receipt together
+  assert.match(again, /paintDare\(row, r\);/);
+  const el = (text, cls) => ({ textContent: text, cls: new Set(cls), classList: { toggle(c, on) { on ? this.s.add(c) : this.s.delete(c); }, s: null } });
+  const line = el('Made Dec 4', []), seenEl = el('Waiting for your friend to join', []); seenEl.classList.s = seenEl.cls;
+  const row = { isConnected: true, querySelector: q => (q === '.mbSeen' ? seenEl : line) };
+  const paintDare = new Function('battleLine', 'dareSeen', 'dareFacts', pick('function paintDare(row, r) {', '\n}\n') + 'return paintDare;')(
+    () => 'Sent today by text', () => ({ t: 'Not opened yet', on: false }), r => r);
+  paintDare(row, {});
+  assert.equal(line.textContent, 'Sent today by text');
+  assert.equal(seenEl.textContent, 'Not opened yet', 'a dare from before the tracker stops saying "Waiting" once it is sent again');
+  paintDare({ isConnected: false, querySelector() { throw new Error('a row that left the screen is not touched'); } }, {});
 });
 
 test('saving a send never holds up the dare', () => {
