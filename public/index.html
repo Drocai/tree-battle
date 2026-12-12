@@ -9272,22 +9272,31 @@ function sizeBoards() {
 addEventListener('resize', () => sizeBoards());
 LANDSCAPE.addEventListener('change', () => sizeBoards());
 
-/* Pop-up screens cover the page with a dark, blurred backdrop. Whatever moves behind one can't be seen, and it
-   makes the phone blur the whole screen again on every frame. The background animations ask here and rest
-   while one is open. The page is looked at 4 times a second at most, however often is() is asked. */
+/* Pop-up screens cover the page: most with a dark, blurred backdrop, two with one you can't see through at all.
+   Whatever moves behind one can't be seen, and behind a blurred one it makes the phone blur the whole screen
+   again on every frame. The background animations ask here and rest while one is open.
+   The page is looked at 4 times a second at most, however often is() is asked. */
 const Cover = (() => {
-  // Every full-screen, blurred backdrop, written the way it reads while it is open (a test keeps this list complete).
-  const OPEN = '.overlay.show,.lk-ov.show,.mmOv.show,.sa-ov.show,.dfOv.show,.st-ov.show,.rd-ov.show,.pfOv.pfShow,.shWrap:not([hidden]),.mmSheetOv,.st-pickOv';
+  // Every such screen, written the way it reads while it is open (a test keeps this list complete).
+  const OPEN = '.overlay.show,.lk-ov.show,.lk-rv.show,.mmOv.show,.sa-ov.show,.dfOv.show,.st-ov.show,.rd-ov.show,.sg-map.sg-show,.pfOv.pfShow,.shWrap:not([hidden]),.mmSheetOv,.st-pickOv';
   const subs = []; let at = -1e9, on = false, rested = [];
   // Read from the markup alone. Asking an element for its size would make the phone measure the page again each time.
   const look = () => !!document.querySelector(OPEN);
   // Only the page's own animations that loop for ever (glows, bobbing): nothing in the game waits for one of those to end.
+  const loops = a => { try { return a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity; } catch (e) { console.warn('Cover: could not read an animation', e); return false; } };
+  const hush = list => { for (const a of list) if (!rested.includes(a) && loops(a)) { a.pause(); rested.push(a); } };
+  // One that starts while the pop-up is open (a friend's move redraws the weapon shelf) rests as well.
+  function late(e) {
+    const app = document.querySelector('.app'), t = e.target;
+    if (app && t && t.getAnimations && app.contains(t)) hush(t.getAnimations({ subtree: true }));
+  }
   function rest() {
     const app = document.querySelector('.app'); if (!app || !document.getAnimations) return;
-    rested = document.getAnimations().filter(a => { try { const e = a.effect, t = e && e.target; return a.playState === 'running' && t && app.contains(t) && e.getComputedTiming().iterations === Infinity; } catch (err) { console.warn('Cover: could not read an animation', err); return false; } });
-    for (const a of rested) a.pause();
+    hush(document.getAnimations().filter(a => a.effect && a.effect.target && app.contains(a.effect.target)));
+    document.addEventListener('animationstart', late, true);
   }
   function wake() {
+    document.removeEventListener('animationstart', late, true);
     for (const a of rested) if (a.playState === 'paused') a.play();   // one whose element has left the page since stays stopped
     rested = [];
   }
@@ -9298,6 +9307,9 @@ const Cover = (() => {
     if (was && !on) { wake(); for (const f of subs) { try { f(); } catch (e) { console.warn('Cover: a wake-up call failed', e); } } }
     return on;
   }
+  // Under reduced motion the snow and the home scene stand still and never ask. Cover then keeps its own slow
+  // watch, so the few things that still loop (a waiting turn's pulse) rest behind a pop-up all the same.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!document.hidden) is(); }, 500);
   return { is, onClear: f => { subs.push(f); } };
 })();
 

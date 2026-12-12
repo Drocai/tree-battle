@@ -19,15 +19,18 @@ const styles = [...game.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m
 /* ---------- Cover: is a pop-up screen covering the page? ---------- */
 const coverSrc = pick('const Cover = (() => {', '\n})();');
 const OPEN = /const OPEN = '([^']+)';/.exec(coverSrc)[1];
-function makeCover({ shown = { on: false }, anims = [], clock = { t: 1000 } } = {}) {
+function makeCover({ shown = { on: false }, anims = [], clock = { t: 1000 }, reduce = false } = {}) {
   const app = { contains: t => t && t.inApp };
   const document = {
-    looks: 0,
+    looks: 0, hidden: false, on: {},
     querySelector(sel) { if (sel === '.app') return app; assert.equal(sel, OPEN); this.looks++; return shown.on ? {} : null; },
     getAnimations: () => anims,
+    addEventListener(ev, fn) { this.on[ev] = fn; }, removeEventListener(ev, fn) { if (this.on[ev] === fn) delete this.on[ev]; },
   };
-  const Cover = new Function('document', 'performance', 'console', coverSrc + '\nreturn Cover;')(document, { now: () => clock.t }, { warn() {} });
-  return { Cover, document, clock, shown, anims };
+  const watch = [];
+  const Cover = new Function('document', 'performance', 'console', 'matchMedia', 'setInterval', coverSrc + '\nreturn Cover;')(
+    document, { now: () => clock.t }, { warn() {} }, () => ({ matches: reduce }), (fn, ms) => { watch.push({ fn, ms }); });
+  return { Cover, document, clock, shown, anims, watch };
 }
 const anim = (o = {}) => ({ playState: 'running', paused: 0, played: 0,
   effect: { target: { inApp: o.inApp !== false }, getComputedTiming: () => ({ iterations: o.iterations === undefined ? Infinity : o.iterations }) },
@@ -58,14 +61,45 @@ test('behind a pop-up, only the looping animations of the page itself rest, and 
   assert.equal(woke, 1, 'and the other listeners still hear about it');
 });
 
+test('a glow that starts while the pop-up is open rests too, and wakes with the others', () => {
+  const c = makeCover({ shown: { on: true } });
+  assert.equal(c.Cover.is(), true);
+  assert.equal(typeof c.document.on.animationstart, 'function', 'while covered, new animations are listened for');
+  const fresh = anim(), short = anim({ iterations: 1 });
+  c.document.on.animationstart({ target: { inApp: true, getAnimations: o => { assert.deepEqual(o, { subtree: true }, 'the glow layers are ::before layers'); return [fresh, short]; } } });
+  assert.equal(fresh.playState, 'paused'); assert.equal(short.playState, 'running');
+  const outside = anim();
+  c.document.on.animationstart({ target: { inApp: false, getAnimations: () => [outside] } });
+  assert.equal(outside.playState, 'running', "the pop-up's own animations are left alone");
+  c.shown.on = false; c.clock.t += 300; assert.equal(c.Cover.is(), false);
+  assert.equal(fresh.playState, 'running');
+  assert.equal(c.document.on.animationstart, undefined, 'and once it closes nothing is listened for');
+});
+
+test('under reduced motion, when the snow and the home scene never ask, Cover keeps its own slow watch', () => {
+  assert.equal(makeCover().watch.length, 0, 'with motion on, the snow asks and no extra timer runs');
+  const glow = anim(), c = makeCover({ reduce: true, anims: [glow] });
+  assert.equal(c.watch.length, 1); assert.equal(c.watch[0].ms, 500);
+  c.shown.on = true; c.clock.t += 600; c.watch[0].fn();
+  assert.equal(glow.playState, 'paused', 'a pulse that still loops under reduced motion rests behind the pop-up');
+  c.document.hidden = true; c.shown.on = false; c.clock.t += 600; c.watch[0].fn();
+  assert.equal(glow.playState, 'paused', 'a tab in the background is not looked at');
+  c.document.hidden = false; c.watch[0].fn(); assert.equal(glow.playState, 'running');
+});
+
 test('an open pop-up is read from the markup alone, never by measuring the page', () => {
   assert.doesNotMatch(coverSrc, /getClientRects|getBoundingClientRect|getComputedStyle|offset(Width|Height|Parent)/, 'asking for a size makes the phone lay the page out again, several times a second');
 });
 
-test('every full-screen, blurred backdrop in the game is on the list, written the way it reads while open', () => {
+test('every full-screen pop-up that hides the page is on the list, written the way it reads while open', () => {
   const rules = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
-  const backdrops = [...new Set(rules.filter(([sel, body]) => /^\.[\w-]+$/.test(sel) && /position:fixed;inset:0/.test(body) && /backdrop-filter:blur/.test(body)).map(([sel]) => sel.slice(1)))];
-  assert.ok(backdrops.length >= 11, `found ${backdrops.length} backdrops`);
+  // A cover: a fixed, full-screen layer that takes taps and either blurs what is behind it or can't be seen through
+  // (a see-through dark scrim with no blur, like the install sheet's, is not one: the snow still shows behind it).
+  const hides = body => /backdrop-filter:blur/.test(body) || (/background:[^;]*#[0-9a-f]{3,6}/i.test(body) && !/background:[^;]*rgba\(/.test(body));
+  const backdrops = [...new Set(rules.filter(([sel, body]) => /^\.[\w-]+$/.test(sel) && /position:fixed;inset:0/.test(body) && !/pointer-events:none/.test(body) && hides(body)).map(([sel]) => sel.slice(1)))];
+  assert.ok(backdrops.length >= 13, `found ${backdrops.length} covers: ${backdrops}`);
+  for (const cls of ['overlay', 'lk-rv', 'sg-map', 'shWrap']) assert.ok(backdrops.includes(cls), `${cls} was found`);
+  assert.ok(!backdrops.includes('instSheet') && !backdrops.includes('rxOv'), 'see-through layers are not covers');
   const listed = OPEN.split(',');
   for (const cls of backdrops) {
     const own = rules.filter(([sel]) => new RegExp('^\\.' + cls + '(?![\\w-])').test(sel));
